@@ -1,0 +1,21 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Imported translations
+*.translation
+
+# Mono/C# cache
+.mono/
+[Bb]in/
+[Oo]bj/
+
+# OS specific ignores
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+
+# Export output folders (agar build output tidak memenuhi repo)
+/build/
+/dist/
