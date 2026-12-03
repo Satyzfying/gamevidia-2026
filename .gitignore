@@ -17,5 +17,5 @@ Thumbs.db
 *.swp
 
 # Export output folders (agar build output tidak memenuhi repo)
-/build/
-/dist/
+build/
+dist/
