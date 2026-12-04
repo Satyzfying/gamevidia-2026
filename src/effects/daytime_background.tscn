@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://dwmagnu7vhorb"]
+
+[ext_resource type="Script" path="res://src/effects/daytime_background.gd" id="1_ddf3d"]
+
+[node name="DaytimeBackground" type="CanvasLayer" unique_id=223696070]
+layer = -100
+script = ExtResource("1_ddf3d")
+
+[node name="StaticBackground" type="Sprite2D" parent="." unique_id=934137370]
+
+[node name="CloudParallax" type="Parallax2D" parent="." unique_id=1477068280]
+scroll_scale = Vector2(0, 0)
+ignore_camera_scroll = true
+
+[node name="CloudSprite" type="Sprite2D" parent="CloudParallax" unique_id=476522804]
+centered = false
