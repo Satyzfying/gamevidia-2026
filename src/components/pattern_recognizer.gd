@@ -33,8 +33,9 @@ extends Resource
 ## A zigzag travels far from its origin, so this separates it from a loop far
 ## more reliably than total_turn, whose alternating turns do not fully cancel.
 @export_range(0.0, 1.0, 0.01) var love_max_closure: float = 0.45
-## Turn-direction flips needed before a stroke reads as lightning.
-@export_range(1, 8, 1) var lightning_min_reversals: int = 2
+## Straight segments a lightning bolt is drawn with. The bolt must be exactly
+## this many segments: fewer is a V or a straight line, more is a scribble.
+@export_range(3, 9, 1) var lightning_strokes: int = 3
 ## Straight strokes must be at least this direct to be horizontal/vertical.
 @export_range(0.0, 1.0, 0.01) var straight_min_directness: float = 0.70
 ## The dominant axis must exceed the other by this factor.
@@ -56,7 +57,9 @@ func recognize(points: PackedVector2Array) -> StringName:
 
 	if directness < love_max_directness and absf(total_turn) > love_min_total_turn and closure < love_max_closure:
 		return &"love"
-	if reversals >= lightning_min_reversals:
+	# A bolt of N segments has N-1 corners, and the merge above makes adjacent
+	# corners alternate by construction, so a same-sign staircase cannot pass.
+	if int(features["strokes"]) == lightning_strokes:
 		return &"lightning"
 	if directness >= straight_min_directness:
 		if absf(delta.x) >= absf(delta.y) * axis_dominance:
@@ -73,6 +76,8 @@ func recognize(points: PackedVector2Array) -> StringName:
 ##   directness  float   — chord / path_length, clamped to 0..1
 ##   total_turn  float   — signed sum of turns, radians
 ##   reversals   int     — turn-direction flips above [member turn_threshold]
+##   turn_count  int     — corners, merging consecutive same-sign turns
+##   strokes     int     — straight segments implied by turn_count
 ##   closure     float   — end-to-start distance / bounding-box diagonal
 ##   resampled_count int — points used for feature extraction
 ##   bounds      Rect2   — axis-aligned bounds of the raw stroke
@@ -85,6 +90,8 @@ func extract(points: PackedVector2Array) -> Dictionary:
 		"directness": 0.0,
 		"total_turn": 0.0,
 		"reversals": 0,
+		"turn_count": 0,
+		"strokes": 1,
 		"closure": 1.0,
 		"resampled_count": 0,
 		"bounds": Rect2(),
@@ -103,17 +110,24 @@ func extract(points: PackedVector2Array) -> Dictionary:
 	var bounds: Rect2 = _bounds(points)
 	var bbox_diagonal: float = bounds.size.length()
 
+	# A corner is not one resampled point: resampling smears each sharp bend
+	# across several neighbouring points, all turning the same way. Consecutive
+	# same-sign turns are therefore one corner, and a new sign starts the next.
+	# Counting raw turns would report a 2-segment zigzag as 5 strokes.
 	var total_turn: float = 0.0
 	var reversals: int = 0
+	var corner_count: int = 0
 	var previous_sign: int = 0
 	for turn: float in turns:
 		total_turn += turn
 		if absf(turn) < turn_threshold:
 			continue
 		var current_sign: int = 1 if turn > 0.0 else -1
-		if previous_sign != 0 and current_sign != previous_sign:
-			reversals += 1
-		previous_sign = current_sign
+		if current_sign != previous_sign:
+			corner_count += 1
+			if previous_sign != 0:
+				reversals += 1
+			previous_sign = current_sign
 
 	features["valid"] = true
 	features["path_length"] = path_length
@@ -121,6 +135,8 @@ func extract(points: PackedVector2Array) -> Dictionary:
 	features["directness"] = clampf(delta.length() / path_length, 0.0, 1.0)
 	features["total_turn"] = total_turn
 	features["reversals"] = reversals
+	features["turn_count"] = corner_count
+	features["strokes"] = corner_count + 1
 	features["closure"] = 0.0 if bbox_diagonal <= 0.0 else clampf(delta.length() / bbox_diagonal, 0.0, 1.0)
 	features["resampled_count"] = resampled.size()
 	features["bounds"] = _bounds(points)

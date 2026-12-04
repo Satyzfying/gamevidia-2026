@@ -68,12 +68,12 @@ func _describe(recognizer: PatternRecognizer, features: Dictionary, spell: Strin
 	lines.append("features")
 	lines.append("  directness  %5.3f   straight >= %.2f" % [directness, recognizer.straight_min_directness])
 	lines.append("  total_turn  %5.3f   loop     >  %.2f" % [total_turn, recognizer.love_min_total_turn])
-	lines.append("  reversals   %5d   zap      >= %d" % [reversals, recognizer.lightning_min_reversals])
+	lines.append("  strokes     %5d   zap      == %d" % [features["strokes"], recognizer.lightning_strokes])
 	lines.append("  closure     %5.3f   loop     <  %.2f" % [closure, recognizer.love_max_closure])
 	lines.append("")
 	lines.append("rules (in evaluation order)")
 	lines.append("  love       %s" % _verdict(_is_love(recognizer, directness, total_turn, closure)))
-	lines.append("  lightning  %s" % _verdict(reversals >= recognizer.lightning_min_reversals))
+	lines.append("  lightning  %s" % _verdict(int(features["strokes"]) == recognizer.lightning_strokes))
 	lines.append("  straight   %s" % _verdict(directness >= recognizer.straight_min_directness))
 	lines.append("")
 	lines.append("chord      %+.0f, %+.0f" % [features["delta"].x, features["delta"].y])
@@ -207,11 +207,10 @@ func _add_guides() -> void:
 
 	_add_guide_label(guides, "lightning", Vector2(220.0, 430.0))
 	var zig: PackedVector2Array = PackedVector2Array([
-		Vector2(150.0, 520.0),
-		Vector2(185.0, 450.0),
-		Vector2(220.0, 520.0),
-		Vector2(255.0, 450.0),
-		Vector2(290.0, 520.0),
+		Vector2(150.0, 540.0),
+		Vector2(205.0, 440.0),
+		Vector2(260.0, 540.0),
+		Vector2(315.0, 440.0),
 	])
 	_make_polyline(guides, "GuideLightning", zig)
 
