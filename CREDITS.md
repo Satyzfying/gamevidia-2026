@@ -27,6 +27,20 @@ Sumber: berkas Figma *Game Design*, frame *Main Menu* (`29:52`).
 
 ---
 
+## Karya Tim — Latar dan HUD Gameplay
+
+Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
+
+| Aset | Pembuat | Node Figma |
+| --- | --- | --- |
+| Latar siang (`daytime_bg.png`) | Ivy | `82:225` |
+| Awan siang (`daytime_clouds.png`) | Ivy | `82:226` |
+| Ikon HP (`heart_full.png`, `heart_empty.png`) | Akbar | `82:232` |
+| Bar Ultimate (`ult_gauge_bg.png`, `ult_gauge_fill.png`) | Akbar | `82:229` |
+| Ikon Ultimate siap (`ult_ready_icon.png`) | Akbar | `82:306` |
+
+---
+
 ## Aset Pihak Ketiga (Third-Party Assets)
 
 ### 1. Grafis & Visual (Sprites, Textures, Tilesets)
