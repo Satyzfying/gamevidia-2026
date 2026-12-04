@@ -41,6 +41,22 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 
 ---
 
+## Karya Tim — Karakter, Maskot, dan Menu Jeda
+
+Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
+
+| Aset | Pembuat | Node Figma |
+| --- | --- | --- |
+| Pose pemain diam (`player_idle.png`) | Quinta | `82:222` |
+| Pose pemain menyerang (`player_attack.png`) | Quinta | `82:263` |
+| Pose pemain saat Ultimate siap (`player_ult_ready.png`) | Quinta | `82:307` |
+| Pose maskot diam (`mascot_idle.png`) | Quinta | `82:41`, `82:248` |
+| Pose maskot saat Ultimate siap (`mascot_ult_ready.png`) | Quinta | `82:309` |
+| Tombol jeda (`pause_button.png`) | Akbar | `82:258`, `82:344` |
+| Sorotan menu jeda (`pause_menu_highlight.png`) | Akbar | `82:359` |
+
+---
+
 ## Aset Pihak Ketiga (Third-Party Assets)
 
 ### 1. Grafis & Visual (Sprites, Textures, Tilesets)
