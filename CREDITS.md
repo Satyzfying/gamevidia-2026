@@ -1,7 +1,7 @@
 # Gamevidia 2026 - Attribution & Credits
 
 > **Pernyataan Orisinalitas & Kepatuhan Aturan Arkavidia 11.0:**
-> Seluruh anggota tim menyatakan bahwa game ini dikembangkan tanpa menggunakan aset yang dihasilkan oleh **Generative AI** (gambar, audio, teks, maupun kode generator AI). Semua aset pihak ketiga yang digunakan memiliki lisensi legal (CC0, CC-BY, Open Source) dan dicantumkan secara lengkap di bawah ini.
+> Tim menggunakan bantuan AI dalam pemrograman game ini, termasuk untuk penulisan dan peninjauan kode. Tim tidak menggunakan aset hasil AI generatif yang dilarang oleh peraturan kompetisi. Untuk setiap aset pihak ketiga, tim memastikan lisensinya mengizinkan penggunaan dalam game ini dan mencantumkan nama aset, pembuat, sumber, serta lisensi pada bagian Aset Pihak Ketiga di bawah. Tim juga memenuhi ketentuan atribusi dan menyertakan pemberitahuan yang diwajibkan oleh setiap lisensi.
 
 ---
 
