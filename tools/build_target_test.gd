@@ -37,6 +37,7 @@ const ROOT_SCRIPT_SOURCE: String = """extends Node2D
 @export var lock_range: float = 600.0
 
 var _target: Node2D
+var _tracking: bool = true
 
 
 func _ready() -> void:
@@ -44,6 +45,17 @@ func _ready() -> void:
 		selector.max_lock_range = lock_range
 	EventBus.target_switched.connect(_on_target_switched)
 	reticle.visible = false
+
+
+## Space pauses pursuit, so the candidate order can be inspected without the
+## enemies converging on the player mid-read.
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed(&"ui_accept"):
+		return
+	_tracking = not _tracking
+	for enemy: Node in get_tree().get_nodes_in_group(&"enemies"):
+		enemy.set(&"tracking_enabled", _tracking)
+	get_viewport().set_input_as_handled()
 
 
 func _on_target_switched(target: Node2D) -> void:
@@ -73,6 +85,7 @@ func _describe() -> String:
 
 	lines.append("range      %d px" % int(selector.max_lock_range))
 	lines.append("arc        %d deg" % int(selector.facing_cone_degrees))
+	lines.append("tracking   %s" % ("ON" if _tracking else "PAUSED"))
 	lines.append("")
 	lines.append("candidates (nearest first)")
 	lines.append("")
@@ -86,7 +99,7 @@ func _describe() -> String:
 		lines.append("  %s %-8s %4d px" % [mark, enemy.name, int(origin.distance_to(enemy.global_position))])
 
 	lines.append("")
-	lines.append("E to cycle  |  WASD to move")
+	lines.append("E cycle  |  Space pause tracking  |  WASD move")
 	return "\\n".join(lines)
 """
 

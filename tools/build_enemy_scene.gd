@@ -11,10 +11,11 @@ extends SceneTree
 const SCENE_PATH: String = "res://src/entities/enemies/enemy.tscn"
 const SCRIPT_PATH: String = "res://src/entities/enemies/enemy.gd"
 
-## Enemies sit on layer 2 and collide with nothing. Targeting finds them by the
-## `enemies` group, not by collision, so the player can walk over them.
+## Enemies sit on layer 2. They collide with layer 1 (walls and the player) so
+## pursuit stops at geometry instead of passing through it, but not with each
+## other, so a pack can overlap rather than jamming into a single-file queue.
 const COLLISION_LAYER: int = 2
-const COLLISION_MASK: int = 0
+const COLLISION_MASK: int = 1
 
 const RADIUS: float = 20.0
 const BODY_COLOR: Color = Color(0.92, 0.36, 0.38, 1.0)

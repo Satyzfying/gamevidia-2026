@@ -5,18 +5,17 @@
 [sub_resource type="CircleShape2D" id="CircleShape2D_bxar5"]
 radius = 20.0
 
-[node name="Enemy" type="CharacterBody2D" unique_id=119120691]
+[node name="Enemy" type="CharacterBody2D" unique_id=101946589]
 collision_layer = 2
-collision_mask = 0
 script = ExtResource("1_x525q")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1023452569]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1157799053]
 shape = SubResource("CircleShape2D_bxar5")
 
-[node name="Body" type="Polygon2D" parent="." unique_id=798366234]
+[node name="Body" type="Polygon2D" parent="." unique_id=1478224655]
 color = Color(0.92, 0.36, 0.38, 1)
 polygon = PackedVector2Array(20, 0, 19.021132, 6.18034, 16.18034, 11.755705, 11.755705, 16.18034, 6.18034, 19.021132, 1.2246468e-15, 20, -6.18034, 19.021132, -11.755705, 16.18034, -16.18034, 11.755705, -19.021132, 6.18034, -20, 2.4492936e-15, -19.021132, -6.18034, -16.18034, -11.755705, -11.755705, -16.18034, -6.18034, -19.021132, -3.67394e-15, -20, 6.18034, -19.021132, 11.755705, -16.18034, 16.18034, -11.755705, 19.021132, -6.18034)
 
-[node name="Core" type="Polygon2D" parent="." unique_id=1656326577]
+[node name="Core" type="Polygon2D" parent="." unique_id=2071310138]
 color = Color(0.99, 0.72, 0.68, 1)
 polygon = PackedVector2Array(8.4, 0, 7.7605877, 3.2145407, 5.939697, 5.939697, 3.2145407, 7.7605877, 5.1435165e-16, 8.4, -3.2145407, 7.7605877, -5.939697, 5.939697, -7.7605877, 3.2145407, -8.4, 1.0287033e-15, -7.7605877, -3.2145407, -5.939697, -5.939697, -3.2145407, -7.7605877, -1.5430548e-15, -8.4, 3.2145407, -7.7605877, 5.939697, -5.939697, 7.7605877, -3.2145407)

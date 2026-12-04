@@ -30,6 +30,8 @@ var input_enabled: bool = true
 
 
 func _ready() -> void:
+	# Enemies pursue whatever is in this group; see Enemy._resolve_target().
+	add_to_group(&"player")
 	EventBus.phase_changed.connect(_on_phase_changed)
 
 

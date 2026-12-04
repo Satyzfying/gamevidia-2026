@@ -7,28 +7,28 @@
 [sub_resource type="CircleShape2D" id="CircleShape2D_0mfjg"]
 radius = 16.0
 
-[node name="Player" type="CharacterBody2D" unique_id=1610483762]
+[node name="Player" type="CharacterBody2D" unique_id=942195282]
 script = ExtResource("1_muk8e")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1737563883]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=174234471]
 shape = SubResource("CircleShape2D_0mfjg")
 
-[node name="Body" type="Polygon2D" parent="." unique_id=1013429525]
+[node name="Body" type="Polygon2D" parent="." unique_id=57722548]
 color = Color(0.25, 0.88, 0.62, 1)
 polygon = PackedVector2Array(16, 0, 15.454813, 4.1411047, 13.856406, 8, 11.313708, 11.313708, 8, 13.856406, 4.1411047, 15.454813, 9.797175e-16, 16, -4.1411047, 15.454813, -8, 13.856406, -11.313708, 11.313708, -13.856406, 8, -15.454813, 4.1411047, -16, 1.959435e-15, -15.454813, -4.1411047, -13.856406, -8, -11.313708, -11.313708, -8, -13.856406, -4.1411047, -15.454813, -2.9391522e-15, -16, 4.1411047, -15.454813, 8, -13.856406, 11.313708, -11.313708, 13.856406, -8, 15.454813, -4.1411047)
 
-[node name="FacingMark" type="Polygon2D" parent="." unique_id=2092241133]
+[node name="FacingMark" type="Polygon2D" parent="." unique_id=14633591]
 color = Color(0.95, 0.98, 1, 1)
 polygon = PackedVector2Array(8.8, 0, 30.4, -6.72, 30.4, 6.72)
 
-[node name="SpellDrawer" type="Node2D" parent="." unique_id=88731155]
+[node name="SpellDrawer" type="Node2D" parent="." unique_id=382179334]
 top_level = true
 script = ExtResource("2_wrxq6")
 
-[node name="Trail" type="Line2D" parent="SpellDrawer" unique_id=988442884]
+[node name="Trail" type="Line2D" parent="SpellDrawer" unique_id=1240808094]
 z_index = 10
 width = 4.0
 default_color = Color(0.62, 0.92, 1, 0.9)
 
-[node name="TargetSelector" type="Node" parent="." unique_id=1755994192]
+[node name="TargetSelector" type="Node" parent="." unique_id=1782712418]
 script = ExtResource("3_ketdh")
