@@ -11,6 +11,7 @@ extends SceneTree
 const SCENE_PATH: String = "res://src/entities/player/player.tscn"
 const SCRIPT_PATH: String = "res://src/entities/player/player.gd"
 const DRAWER_SCRIPT_PATH: String = "res://src/components/spell_drawer.gd"
+const SELECTOR_SCRIPT_PATH: String = "res://src/components/target_selector.gd"
 
 ## Collision layer 1 = world/actors. Walls and the player share it so
 ## move_and_slide() resolves against arena geometry.
@@ -49,6 +50,7 @@ func _build() -> int:
 	_add_body_visual()
 	_add_facing_mark()
 	_add_spell_drawer()
+	_add_target_selector()
 
 	var packed: PackedScene = PackedScene.new()
 	var err: Error = packed.pack(_root_node)
@@ -125,3 +127,13 @@ func _add_spell_drawer() -> void:
 	trail.z_index = 10
 	drawer.add_child(trail)
 	trail.owner = _root_node
+
+
+## Ace Combat style lock-on. Sits under the player so its parent transform is
+## the origin for distance and facing tests.
+func _add_target_selector() -> void:
+	var selector: Node = Node.new()
+	selector.name = "TargetSelector"
+	selector.set_script(load(SELECTOR_SCRIPT_PATH))
+	_root_node.add_child(selector)
+	selector.owner = _root_node

@@ -1,30 +1,34 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://src/entities/player/player.gd" id="1_vt6n5"]
-[ext_resource type="Script" path="res://src/components/spell_drawer.gd" id="2_muk8e"]
+[ext_resource type="Script" path="res://src/entities/player/player.gd" id="1_muk8e"]
+[ext_resource type="Script" path="res://src/components/spell_drawer.gd" id="2_wrxq6"]
+[ext_resource type="Script" path="res://src/components/target_selector.gd" id="3_ketdh"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_wrxq6"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_0mfjg"]
 radius = 16.0
 
-[node name="Player" type="CharacterBody2D" unique_id=567011626]
-script = ExtResource("1_vt6n5")
+[node name="Player" type="CharacterBody2D" unique_id=1610483762]
+script = ExtResource("1_muk8e")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2026599957]
-shape = SubResource("CircleShape2D_wrxq6")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1737563883]
+shape = SubResource("CircleShape2D_0mfjg")
 
-[node name="Body" type="Polygon2D" parent="." unique_id=1876551489]
+[node name="Body" type="Polygon2D" parent="." unique_id=1013429525]
 color = Color(0.25, 0.88, 0.62, 1)
 polygon = PackedVector2Array(16, 0, 15.454813, 4.1411047, 13.856406, 8, 11.313708, 11.313708, 8, 13.856406, 4.1411047, 15.454813, 9.797175e-16, 16, -4.1411047, 15.454813, -8, 13.856406, -11.313708, 11.313708, -13.856406, 8, -15.454813, 4.1411047, -16, 1.959435e-15, -15.454813, -4.1411047, -13.856406, -8, -11.313708, -11.313708, -8, -13.856406, -4.1411047, -15.454813, -2.9391522e-15, -16, 4.1411047, -15.454813, 8, -13.856406, 11.313708, -11.313708, 13.856406, -8, 15.454813, -4.1411047)
 
-[node name="FacingMark" type="Polygon2D" parent="." unique_id=1443725225]
+[node name="FacingMark" type="Polygon2D" parent="." unique_id=2092241133]
 color = Color(0.95, 0.98, 1, 1)
 polygon = PackedVector2Array(8.8, 0, 30.4, -6.72, 30.4, 6.72)
 
-[node name="SpellDrawer" type="Node2D" parent="." unique_id=1872340840]
+[node name="SpellDrawer" type="Node2D" parent="." unique_id=88731155]
 top_level = true
-script = ExtResource("2_muk8e")
+script = ExtResource("2_wrxq6")
 
-[node name="Trail" type="Line2D" parent="SpellDrawer" unique_id=1104808587]
+[node name="Trail" type="Line2D" parent="SpellDrawer" unique_id=988442884]
 z_index = 10
 width = 4.0
 default_color = Color(0.62, 0.92, 1, 0.9)
+
+[node name="TargetSelector" type="Node" parent="." unique_id=1755994192]
+script = ExtResource("3_ketdh")
