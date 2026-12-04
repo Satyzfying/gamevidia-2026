@@ -1,0 +1,78 @@
+[gd_scene format=3 uid="uid://dibj8vsa6q2tv"]
+
+[ext_resource type="Script" uid="uid://gowg26yewioi" path="res://src/ui/menus/main_menu.gd" id="1_7lrnf"]
+
+[node name="MainMenu" type="Control" unique_id=469477899]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_7lrnf")
+
+[node name="Background" type="ColorRect" parent="." unique_id=670416834]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.09, 0.11, 0.15, 1)
+
+[node name="SafeAreaMargin" type="MarginContainer" parent="." unique_id=2041904556]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 48
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 48
+
+[node name="CenterContainer" type="CenterContainer" parent="SafeAreaMargin" unique_id=601700276]
+layout_mode = 2
+
+[node name="ContentPanel" type="PanelContainer" parent="SafeAreaMargin/CenterContainer" unique_id=901532510]
+custom_minimum_size = Vector2(720, 0)
+layout_mode = 2
+
+[node name="ContentMargin" type="MarginContainer" parent="SafeAreaMargin/CenterContainer/ContentPanel" unique_id=139182199]
+layout_mode = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 40
+
+[node name="ContentVBox" type="VBoxContainer" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin" unique_id=1855144549]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="SubtitleLabel" type="Label" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin/ContentVBox" unique_id=755156027]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Arkavidia 11.0 • Back to Basics"
+horizontal_alignment = 1
+
+[node name="TitleLabel" type="Label" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin/ContentVBox" unique_id=267924906]
+layout_mode = 2
+theme_override_font_sizes/font_size = 40
+text = "I Was Teleported Into an AI Generated World as An Artist"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="PlayButton" type="Button" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin/ContentVBox" unique_id=16550335]
+custom_minimum_size = Vector2(260, 56)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 24
+text = "Play"
+
+[node name="HintLabel" type="Label" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin/ContentVBox" unique_id=475735205]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Press Enter / Space or Click Play"
+horizontal_alignment = 1
+autowrap_mode = 3
