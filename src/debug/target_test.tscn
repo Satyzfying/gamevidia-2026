@@ -1,0 +1,243 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/debug/target_test.gd" id="1_acb1s"]
+[ext_resource type="PackedScene" path="res://src/entities/player/player.tscn" id="2_5bgud"]
+[ext_resource type="Script" path="res://src/entities/player/player.gd" id="3_e0dem"]
+[ext_resource type="PackedScene" path="res://src/entities/enemies/enemy.tscn" id="4_80xaj"]
+[ext_resource type="Script" path="res://src/entities/enemies/enemy.gd" id="5_yr5xi"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_75q3a"]
+size = Vector2(1280, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tmtvn"]
+size = Vector2(1280, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_m3cfy"]
+size = Vector2(40, 640)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ocmp7"]
+size = Vector2(40, 640)
+
+[node name="TargetTest" type="Node2D" unique_id=656598989]
+script = ExtResource("1_acb1s")
+
+[node name="Background" type="Polygon2D" parent="." unique_id=1057280969]
+z_index = -10
+position = Vector2(640, 360)
+color = Color(0.055, 0.067, 0.09, 1)
+polygon = PackedVector2Array(-640, -360, 640, -360, 640, 360, -640, 360)
+
+[node name="Grid" type="Node2D" parent="." unique_id=1782310431]
+z_index = -9
+
+[node name="V120" type="Line2D" parent="Grid" unique_id=813197647]
+points = PackedVector2Array(120, 40, 120, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V200" type="Line2D" parent="Grid" unique_id=492911259]
+points = PackedVector2Array(200, 40, 200, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V280" type="Line2D" parent="Grid" unique_id=570487031]
+points = PackedVector2Array(280, 40, 280, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V360" type="Line2D" parent="Grid" unique_id=2047055734]
+points = PackedVector2Array(360, 40, 360, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V440" type="Line2D" parent="Grid" unique_id=1522353818]
+points = PackedVector2Array(440, 40, 440, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V520" type="Line2D" parent="Grid" unique_id=129057816]
+points = PackedVector2Array(520, 40, 520, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V600" type="Line2D" parent="Grid" unique_id=1241998459]
+points = PackedVector2Array(600, 40, 600, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V680" type="Line2D" parent="Grid" unique_id=1737442865]
+points = PackedVector2Array(680, 40, 680, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V760" type="Line2D" parent="Grid" unique_id=569997330]
+points = PackedVector2Array(760, 40, 760, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V840" type="Line2D" parent="Grid" unique_id=819256542]
+points = PackedVector2Array(840, 40, 840, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V920" type="Line2D" parent="Grid" unique_id=1642738419]
+points = PackedVector2Array(920, 40, 920, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V1000" type="Line2D" parent="Grid" unique_id=357382007]
+points = PackedVector2Array(1000, 40, 1000, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V1080" type="Line2D" parent="Grid" unique_id=1419473435]
+points = PackedVector2Array(1080, 40, 1080, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V1160" type="Line2D" parent="Grid" unique_id=1834198808]
+points = PackedVector2Array(1160, 40, 1160, 680)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H120" type="Line2D" parent="Grid" unique_id=218481920]
+points = PackedVector2Array(40, 120, 1240, 120)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H200" type="Line2D" parent="Grid" unique_id=707084090]
+points = PackedVector2Array(40, 200, 1240, 200)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H280" type="Line2D" parent="Grid" unique_id=1819036655]
+points = PackedVector2Array(40, 280, 1240, 280)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H360" type="Line2D" parent="Grid" unique_id=508680470]
+points = PackedVector2Array(40, 360, 1240, 360)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H440" type="Line2D" parent="Grid" unique_id=1572232795]
+points = PackedVector2Array(40, 440, 1240, 440)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H520" type="Line2D" parent="Grid" unique_id=15735839]
+points = PackedVector2Array(40, 520, 1240, 520)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H600" type="Line2D" parent="Grid" unique_id=1442697124]
+points = PackedVector2Array(40, 600, 1240, 600)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="Walls" type="Node2D" parent="." unique_id=312212794]
+
+[node name="WallTop" type="StaticBody2D" parent="Walls" unique_id=2010889975]
+position = Vector2(640, 20)
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Walls/WallTop" unique_id=264864181]
+shape = SubResource("RectangleShape2D_75q3a")
+
+[node name="Visual" type="Polygon2D" parent="Walls/WallTop" unique_id=1986422957]
+color = Color(0.38, 0.44, 0.56, 1)
+polygon = PackedVector2Array(-640, -20, 640, -20, 640, 20, -640, 20)
+
+[node name="WallBottom" type="StaticBody2D" parent="Walls" unique_id=172583673]
+position = Vector2(640, 700)
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Walls/WallBottom" unique_id=6796330]
+shape = SubResource("RectangleShape2D_tmtvn")
+
+[node name="Visual" type="Polygon2D" parent="Walls/WallBottom" unique_id=271335890]
+color = Color(0.38, 0.44, 0.56, 1)
+polygon = PackedVector2Array(-640, -20, 640, -20, 640, 20, -640, 20)
+
+[node name="WallLeft" type="StaticBody2D" parent="Walls" unique_id=1800743317]
+position = Vector2(20, 360)
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Walls/WallLeft" unique_id=398255474]
+shape = SubResource("RectangleShape2D_m3cfy")
+
+[node name="Visual" type="Polygon2D" parent="Walls/WallLeft" unique_id=1323887741]
+color = Color(0.38, 0.44, 0.56, 1)
+polygon = PackedVector2Array(-20, -320, 20, -320, 20, 320, -20, 320)
+
+[node name="WallRight" type="StaticBody2D" parent="Walls" unique_id=1642738418]
+position = Vector2(1260, 360)
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Walls/WallRight" unique_id=1545788125]
+shape = SubResource("RectangleShape2D_ocmp7")
+
+[node name="Visual" type="Polygon2D" parent="Walls/WallRight" unique_id=1929958667]
+color = Color(0.38, 0.44, 0.56, 1)
+polygon = PackedVector2Array(-20, -320, 20, -320, 20, 320, -20, 320)
+
+[node name="Player" type="CharacterBody2D" parent="." unique_id=942195282 instance=ExtResource("2_5bgud")]
+position = Vector2(640, 360)
+script = ExtResource("3_e0dem")
+
+[node name="Enemies" type="Node2D" parent="." unique_id=1563126265]
+
+[node name="Enemy1" type="CharacterBody2D" parent="Enemies" unique_id=101946589 instance=ExtResource("4_80xaj")]
+position = Vector2(640, 240)
+collision_layer = 2
+script = ExtResource("5_yr5xi")
+
+[node name="Enemy2" type="CharacterBody2D" parent="Enemies" unique_id=1626643483 instance=ExtResource("4_80xaj")]
+position = Vector2(820, 360)
+collision_layer = 2
+script = ExtResource("5_yr5xi")
+
+[node name="Enemy3" type="CharacterBody2D" parent="Enemies" unique_id=819260513 instance=ExtResource("4_80xaj")]
+position = Vector2(640, 560)
+collision_layer = 2
+script = ExtResource("5_yr5xi")
+
+[node name="Enemy4" type="CharacterBody2D" parent="Enemies" unique_id=1435193839 instance=ExtResource("4_80xaj")]
+position = Vector2(900, 560)
+collision_layer = 2
+script = ExtResource("5_yr5xi")
+
+[node name="Enemy5" type="CharacterBody2D" parent="Enemies" unique_id=565098856 instance=ExtResource("4_80xaj")]
+position = Vector2(1150, 120)
+collision_layer = 2
+script = ExtResource("5_yr5xi")
+
+[node name="Enemy6" type="CharacterBody2D" parent="Enemies" unique_id=1315070845 instance=ExtResource("4_80xaj")]
+position = Vector2(1250, 700)
+collision_layer = 2
+script = ExtResource("5_yr5xi")
+
+[node name="Reticle" type="Line2D" parent="." unique_id=1287448027]
+z_index = 5
+points = PackedVector2Array(34, 0, 33.14755, 7.5657115, 30.63294, 14.752047, 26.582272, 21.198652, 21.198652, 26.582272, 14.752047, 30.63294, 7.5657115, 33.14755, 2.0818996e-15, 34, -7.5657115, 33.14755, -14.752047, 30.63294, -21.198652, 26.582272, -26.582272, 21.198652, -30.63294, 14.752047, -33.14755, 7.5657115, -34, 4.1637992e-15, -33.14755, -7.5657115, -30.63294, -14.752047, -26.582272, -21.198652, -21.198652, -26.582272, -14.752047, -30.63294, -7.5657115, -33.14755, -6.2456987e-15, -34, 7.5657115, -33.14755, 14.752047, -30.63294, 21.198652, -26.582272, 26.582272, -21.198652, 30.63294, -14.752047, 33.14755, -7.5657115, 34, -8.3275985e-15)
+width = 2.0
+default_color = Color(0.35, 0.95, 1, 1)
+
+[node name="Hud" type="CanvasLayer" parent="." unique_id=1500675559]
+
+[node name="Panel" type="ColorRect" parent="Hud" unique_id=1534749665]
+offset_left = 880.0
+offset_top = 20.0
+offset_right = 1260.0
+offset_bottom = 320.0
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.05, 0.92)
+
+[node name="Readout" type="Label" parent="Hud" unique_id=941721856]
+offset_left = 898.0
+offset_top = 36.0
+offset_right = 898.0
+offset_bottom = 36.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.62, 0.92, 0.78, 1)
+text = "TARGET LOCK"

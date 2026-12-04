@@ -1,0 +1,221 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/debug/pattern_test.gd" id="1_2gyia"]
+[ext_resource type="Script" path="res://src/components/spell_drawer.gd" id="2_jwyxw"]
+
+[node name="PatternTest" type="Node2D" unique_id=1855408209]
+script = ExtResource("1_2gyia")
+
+[node name="Background" type="Polygon2D" parent="." unique_id=770950324]
+z_index = -10
+position = Vector2(640, 360)
+color = Color(0.055, 0.067, 0.09, 1)
+polygon = PackedVector2Array(-640, -360, 640, -360, 640, 360, -640, 360)
+
+[node name="Grid" type="Node2D" parent="." unique_id=669723329]
+z_index = -9
+
+[node name="V100" type="Line2D" parent="Grid" unique_id=15992401]
+points = PackedVector2Array(100, 20, 100, 700)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V180" type="Line2D" parent="Grid" unique_id=1402685863]
+points = PackedVector2Array(180, 20, 180, 700)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V260" type="Line2D" parent="Grid" unique_id=1491823851]
+points = PackedVector2Array(260, 20, 260, 700)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V340" type="Line2D" parent="Grid" unique_id=869369904]
+points = PackedVector2Array(340, 20, 340, 700)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V420" type="Line2D" parent="Grid" unique_id=1627256793]
+points = PackedVector2Array(420, 20, 420, 700)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V500" type="Line2D" parent="Grid" unique_id=1437965159]
+points = PackedVector2Array(500, 20, 500, 700)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V580" type="Line2D" parent="Grid" unique_id=837704121]
+points = PackedVector2Array(580, 20, 580, 700)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V660" type="Line2D" parent="Grid" unique_id=1127842690]
+points = PackedVector2Array(660, 20, 660, 700)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V740" type="Line2D" parent="Grid" unique_id=1663659358]
+points = PackedVector2Array(740, 20, 740, 700)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="V820" type="Line2D" parent="Grid" unique_id=1959662039]
+points = PackedVector2Array(820, 20, 820, 700)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H100" type="Line2D" parent="Grid" unique_id=402410736]
+points = PackedVector2Array(20, 100, 870, 100)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H180" type="Line2D" parent="Grid" unique_id=14299320]
+points = PackedVector2Array(20, 180, 870, 180)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H260" type="Line2D" parent="Grid" unique_id=1387315470]
+points = PackedVector2Array(20, 260, 870, 260)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H340" type="Line2D" parent="Grid" unique_id=730848730]
+points = PackedVector2Array(20, 340, 870, 340)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H420" type="Line2D" parent="Grid" unique_id=1731514214]
+points = PackedVector2Array(20, 420, 870, 420)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H500" type="Line2D" parent="Grid" unique_id=1729897348]
+points = PackedVector2Array(20, 500, 870, 500)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H580" type="Line2D" parent="Grid" unique_id=734470630]
+points = PackedVector2Array(20, 580, 870, 580)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="H660" type="Line2D" parent="Grid" unique_id=1120412112]
+points = PackedVector2Array(20, 660, 870, 660)
+width = 1.0
+default_color = Color(0.14, 0.17, 0.22, 1)
+
+[node name="Guides" type="Node2D" parent="." unique_id=179874636]
+z_index = -8
+
+[node name="LabelHorizontal" type="Label" parent="Guides" unique_id=637855865]
+offset_left = 180.0
+offset_top = 176.0
+offset_right = 180.0
+offset_bottom = 176.0
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.58, 0.66, 0.8, 1)
+text = "horizontal"
+
+[node name="GuideHorizontal" type="Line2D" parent="Guides" unique_id=2054518741]
+points = PackedVector2Array(130, 210, 310, 210)
+width = 2.0
+default_color = Color(0.42, 0.52, 0.68, 0.85)
+
+[node name="LabelVertical" type="Label" parent="Guides" unique_id=861687570]
+offset_left = 660.0
+offset_top = 86.0
+offset_right = 660.0
+offset_bottom = 86.0
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.58, 0.66, 0.8, 1)
+text = "vertical"
+
+[node name="GuideVertical" type="Line2D" parent="Guides" unique_id=609054711]
+points = PackedVector2Array(700, 120, 700, 250)
+width = 2.0
+default_color = Color(0.42, 0.52, 0.68, 0.85)
+
+[node name="LabelLightning" type="Label" parent="Guides" unique_id=134402082]
+offset_left = 180.0
+offset_top = 420.0
+offset_right = 180.0
+offset_bottom = 420.0
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.58, 0.66, 0.8, 1)
+text = "lightning"
+
+[node name="GuideLightning" type="Line2D" parent="Guides" unique_id=1512443316]
+points = PackedVector2Array(150, 540, 205, 440, 260, 540, 315, 440)
+width = 2.5
+default_color = Color(0.42, 0.52, 0.68, 0.85)
+
+[node name="LabelLove" type="Label" parent="Guides" unique_id=1292638423]
+offset_left = 620.0
+offset_top = 420.0
+offset_right = 620.0
+offset_bottom = 420.0
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.58, 0.66, 0.8, 1)
+text = "love"
+
+[node name="GuideLove" type="Line2D" parent="Guides" unique_id=843762229]
+points = PackedVector2Array(660, 475, 660.3063, 472.53183, 662.36066, 465.82968, 667.48566, 456.79846, 676.246, 448.00406, 688.2843, 441.96698, 702.36066, 440.51288, 716.5891, 444.37402, 728.8191, 453.14337, 737.0814, 465.56052, 740, 480, 737.0814, 494.9768, 728.8191, 509.49594, 716.5891, 523.14655, 702.36066, 535.9461, 688.2843, 548.033, 676.246, 559.3566, 667.48566, 569.5006, 662.36066, 577.7113, 660.3063, 583.1112, 660, 585, 659.6937, 583.1112, 657.63934, 577.7113, 652.51434, 569.5006, 643.754, 559.3566, 631.7157, 548.033, 617.63934, 535.9461, 603.4109, 523.14655, 591.1809, 509.49594, 582.9186, 494.9768, 580, 480, 582.9186, 465.56052, 591.1809, 453.14337, 603.4109, 444.37402, 617.63934, 440.51288, 631.7157, 441.96698, 643.754, 448.00406, 652.51434, 456.79846, 657.63934, 465.82968, 659.6937, 472.53183, 660, 475)
+width = 2.5
+default_color = Color(0.42, 0.52, 0.68, 0.85)
+
+[node name="Drawer" type="Node2D" parent="." unique_id=1634249630]
+top_level = true
+script = ExtResource("2_jwyxw")
+
+[node name="Trail" type="Line2D" parent="Drawer" unique_id=75512250]
+z_index = 10
+width = 4.0
+default_color = Color(0.62, 0.92, 1, 0.9)
+
+[node name="Hud" type="CanvasLayer" parent="." unique_id=1594472194]
+
+[node name="Panel" type="ColorRect" parent="Hud" unique_id=1648759203]
+offset_left = 890.0
+offset_top = 20.0
+offset_right = 1260.0
+offset_bottom = 520.0
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.05, 0.92)
+
+[node name="Readout" type="Label" parent="Hud" unique_id=407598862]
+offset_left = 908.0
+offset_top = 36.0
+offset_right = 908.0
+offset_bottom = 36.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.62, 0.92, 0.78, 1)
+text = "PATTERN RECOGNIZER
+
+draw a stroke to begin"
+
+[node name="HistoryPanel" type="ColorRect" parent="Hud" unique_id=1302118943]
+offset_left = 890.0
+offset_top = 536.0
+offset_right = 1260.0
+offset_bottom = 700.0
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.05, 0.92)
+
+[node name="History" type="Label" parent="Hud" unique_id=1572251401]
+offset_left = 908.0
+offset_top = 550.0
+offset_right = 908.0
+offset_bottom = 550.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.55, 0.72, 0.95, 1)
+text = "history"
+
+[node name="Hint" type="Label" parent="Hud" unique_id=631262132]
+offset_left = 24.0
+offset_top = 704.0
+offset_right = 24.0
+offset_bottom = 704.0
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.58, 0.66, 0.8, 1)
+text = "drag to draw  |  trace the guides or freehand"
