@@ -10,6 +10,7 @@ extends SceneTree
 
 const SCENE_PATH: String = "res://src/entities/player/player.tscn"
 const SCRIPT_PATH: String = "res://src/entities/player/player.gd"
+const DRAWER_SCRIPT_PATH: String = "res://src/components/spell_drawer.gd"
 
 ## Collision layer 1 = world/actors. Walls and the player share it so
 ## move_and_slide() resolves against arena geometry.
@@ -47,6 +48,7 @@ func _build() -> int:
 	_add_collision()
 	_add_body_visual()
 	_add_facing_mark()
+	_add_spell_drawer()
 
 	var packed: PackedScene = PackedScene.new()
 	var err: Error = packed.pack(_root_node)
@@ -104,3 +106,22 @@ func _circle_points(radius: float, segments: int) -> PackedVector2Array:
 		var angle: float = TAU * float(i) / float(segments)
 		points.append(Vector2(cos(angle), sin(angle)) * radius)
 	return points
+
+
+## Freehand spell input. top_level keeps the stroke trail in world space and
+## stops it from rotating with the player's face_velocity.
+func _add_spell_drawer() -> void:
+	var drawer: Node2D = Node2D.new()
+	drawer.name = "SpellDrawer"
+	drawer.set_script(load(DRAWER_SCRIPT_PATH))
+	drawer.top_level = true
+	_root_node.add_child(drawer)
+	drawer.owner = _root_node
+
+	var trail: Line2D = Line2D.new()
+	trail.name = "Trail"
+	trail.width = 4.0
+	trail.default_color = Color(0.62, 0.92, 1.0, 0.9)
+	trail.z_index = 10
+	drawer.add_child(trail)
+	trail.owner = _root_node

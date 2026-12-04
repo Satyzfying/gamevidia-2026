@@ -1,20 +1,30 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://src/entities/player/player.gd" id="1_4m8ck"]
+[ext_resource type="Script" path="res://src/entities/player/player.gd" id="1_vt6n5"]
+[ext_resource type="Script" path="res://src/components/spell_drawer.gd" id="2_muk8e"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_vt6n5"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_wrxq6"]
 radius = 16.0
 
-[node name="Player" type="CharacterBody2D" unique_id=2067551070]
-script = ExtResource("1_4m8ck")
+[node name="Player" type="CharacterBody2D" unique_id=567011626]
+script = ExtResource("1_vt6n5")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1475662955]
-shape = SubResource("CircleShape2D_vt6n5")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2026599957]
+shape = SubResource("CircleShape2D_wrxq6")
 
-[node name="Body" type="Polygon2D" parent="." unique_id=1874340421]
+[node name="Body" type="Polygon2D" parent="." unique_id=1876551489]
 color = Color(0.25, 0.88, 0.62, 1)
 polygon = PackedVector2Array(16, 0, 15.454813, 4.1411047, 13.856406, 8, 11.313708, 11.313708, 8, 13.856406, 4.1411047, 15.454813, 9.797175e-16, 16, -4.1411047, 15.454813, -8, 13.856406, -11.313708, 11.313708, -13.856406, 8, -15.454813, 4.1411047, -16, 1.959435e-15, -15.454813, -4.1411047, -13.856406, -8, -11.313708, -11.313708, -8, -13.856406, -4.1411047, -15.454813, -2.9391522e-15, -16, 4.1411047, -15.454813, 8, -13.856406, 11.313708, -11.313708, 13.856406, -8, 15.454813, -4.1411047)
 
-[node name="FacingMark" type="Polygon2D" parent="." unique_id=1277109283]
+[node name="FacingMark" type="Polygon2D" parent="." unique_id=1443725225]
 color = Color(0.95, 0.98, 1, 1)
 polygon = PackedVector2Array(8.8, 0, 30.4, -6.72, 30.4, 6.72)
+
+[node name="SpellDrawer" type="Node2D" parent="." unique_id=1872340840]
+top_level = true
+script = ExtResource("2_muk8e")
+
+[node name="Trail" type="Line2D" parent="SpellDrawer" unique_id=1104808587]
+z_index = 10
+width = 4.0
+default_color = Color(0.62, 0.92, 1, 0.9)

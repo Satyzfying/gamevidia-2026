@@ -25,17 +25,28 @@ const ROOT_SCRIPT_SOURCE: String = """extends Node2D
 @onready var player: CharacterBody2D = $Player
 @onready var readout: Label = $Hud/Readout
 
+var _last_spell: StringName = &""
+
+
+func _ready() -> void:
+	EventBus.spell_casted.connect(_on_spell_casted)
+
+
+func _on_spell_casted(spell_type: StringName) -> void:
+	_last_spell = spell_type
+
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(player):
 		return
-	readout.text = "pos   %7.1f, %7.1f\\nvel   %7.1f, %7.1f\\nspeed %7.1f px/s\\ninput %s" % [
+	readout.text = "pos   %7.1f, %7.1f\\nvel   %7.1f, %7.1f\\nspeed %7.1f px/s\\ninput %s\\nspell %s" % [
 		player.position.x,
 		player.position.y,
 		player.velocity.x,
 		player.velocity.y,
 		player.velocity.length(),
 		"ON" if player.get("input_enabled") else "OFF",
+		"none" if _last_spell == &"" else String(_last_spell),
 	]
 """
 
@@ -216,7 +227,7 @@ func _add_hud() -> void:
 	var panel: ColorRect = ColorRect.new()
 	panel.name = "Panel"
 	panel.position = Vector2(40.0, 40.0)
-	panel.size = Vector2(268.0, 96.0)
+	panel.size = Vector2(300.0, 124.0)
 	panel.color = Color(0.02, 0.03, 0.05, 0.82)
 	layer.add_child(panel)
 	panel.owner = _root_node
@@ -232,14 +243,14 @@ func _add_hud() -> void:
 	var hint_panel: ColorRect = ColorRect.new()
 	hint_panel.name = "HintPanel"
 	hint_panel.position = Vector2(40.0, 630.0)
-	hint_panel.size = Vector2(268.0, 34.0)
+	hint_panel.size = Vector2(340.0, 34.0)
 	hint_panel.color = Color(0.02, 0.03, 0.05, 0.82)
 	layer.add_child(hint_panel)
 	hint_panel.owner = _root_node
 
 	var hint: Label = Label.new()
 	hint.name = "Hint"
-	hint.text = "WASD to move"
+	hint.text = "WASD to move  |  drag mouse to draw a spell"
 	hint.position = Vector2(56.0, 638.0)
 	hint.add_theme_font_size_override("font_size", 15)
 	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.68, 1.0))
