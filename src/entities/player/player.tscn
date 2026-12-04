@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/entities/player/player.gd" id="1_4m8ck"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_vt6n5"]
+radius = 16.0
+
+[node name="Player" type="CharacterBody2D" unique_id=2067551070]
+script = ExtResource("1_4m8ck")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1475662955]
+shape = SubResource("CircleShape2D_vt6n5")
+
+[node name="Body" type="Polygon2D" parent="." unique_id=1874340421]
+color = Color(0.25, 0.88, 0.62, 1)
+polygon = PackedVector2Array(16, 0, 15.454813, 4.1411047, 13.856406, 8, 11.313708, 11.313708, 8, 13.856406, 4.1411047, 15.454813, 9.797175e-16, 16, -4.1411047, 15.454813, -8, 13.856406, -11.313708, 11.313708, -13.856406, 8, -15.454813, 4.1411047, -16, 1.959435e-15, -15.454813, -4.1411047, -13.856406, -8, -11.313708, -11.313708, -8, -13.856406, -4.1411047, -15.454813, -2.9391522e-15, -16, 4.1411047, -15.454813, 8, -13.856406, 11.313708, -11.313708, 13.856406, -8, 15.454813, -4.1411047)
+
+[node name="FacingMark" type="Polygon2D" parent="." unique_id=1277109283]
+color = Color(0.95, 0.98, 1, 1)
+polygon = PackedVector2Array(8.8, 0, 30.4, -6.72, 30.4, 6.72)

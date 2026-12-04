@@ -19,3 +19,6 @@ Thumbs.db
 # Export output folders (agar build output tidak memenuhi repo)
 build/
 dist/
+
+# Dev-only sandboxes — regenerate with `godot --headless --script res://tools/build_movement_test.gd`
+src/debug/
