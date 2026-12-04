@@ -1,5 +1,5 @@
 class_name PatternRecognizer
-extends RefCounted
+extends Resource
 
 ## PatternRecognizer.gd — classifies a freehand stroke as one of the four spells
 ## on the EventBus contract: horizontal, vertical, lightning, love.
@@ -20,25 +20,25 @@ extends RefCounted
 ## which reads as one reversal, is not demoted to lightning.
 
 ## Shortest stroke that can count as a pattern, in pixels.
-var min_path_length: float = 40.0
+@export var min_path_length: float = 40.0
 ## Points the stroke is resampled to before feature extraction.
-var resample_count: int = 32
+@export_range(8, 128, 1) var resample_count: int = 32
 ## Turns smaller than this (radians) are treated as drawing noise.
-var turn_threshold: float = 0.30
+@export_range(0.0, 1.5, 0.01) var turn_threshold: float = 0.30
 ## A stroke must be at most this direct to be considered a closed loop.
-var love_max_directness: float = 0.55
+@export_range(0.0, 1.0, 0.01) var love_max_directness: float = 0.55
 ## ...must wrap at least this far (radians) to be love...
-var love_min_total_turn: float = 3.5
+@export_range(0.0, 7.0, 0.1) var love_min_total_turn: float = 3.5
 ## ...and must end near where it started, relative to its bounding box.
 ## A zigzag travels far from its origin, so this separates it from a loop far
 ## more reliably than total_turn, whose alternating turns do not fully cancel.
-var love_max_closure: float = 0.45
+@export_range(0.0, 1.0, 0.01) var love_max_closure: float = 0.45
 ## Turn-direction flips needed before a stroke reads as lightning.
-var lightning_min_reversals: int = 2
+@export_range(1, 8, 1) var lightning_min_reversals: int = 2
 ## Straight strokes must be at least this direct to be horizontal/vertical.
-var straight_min_directness: float = 0.70
+@export_range(0.0, 1.0, 0.01) var straight_min_directness: float = 0.70
 ## The dominant axis must exceed the other by this factor.
-var axis_dominance: float = 1.0
+@export_range(0.0, 3.0, 0.01) var axis_dominance: float = 1.0
 
 
 ## Classifies [param points] as a spell type, or returns &"" if the stroke is
@@ -73,6 +73,9 @@ func recognize(points: PackedVector2Array) -> StringName:
 ##   directness  float   — chord / path_length, clamped to 0..1
 ##   total_turn  float   — signed sum of turns, radians
 ##   reversals   int     — turn-direction flips above [member turn_threshold]
+##   closure     float   — end-to-start distance / bounding-box diagonal
+##   resampled_count int — points used for feature extraction
+##   bounds      Rect2   — axis-aligned bounds of the raw stroke
 ##   delta       Vector2 — end minus start
 func extract(points: PackedVector2Array) -> Dictionary:
 	var features: Dictionary = {
@@ -83,6 +86,8 @@ func extract(points: PackedVector2Array) -> Dictionary:
 		"total_turn": 0.0,
 		"reversals": 0,
 		"closure": 1.0,
+		"resampled_count": 0,
+		"bounds": Rect2(),
 		"delta": Vector2.ZERO,
 	}
 	if points.size() < 2:
@@ -95,7 +100,8 @@ func extract(points: PackedVector2Array) -> Dictionary:
 	var resampled: PackedVector2Array = _resample(points, resample_count)
 	var delta: Vector2 = resampled[resampled.size() - 1] - resampled[0]
 	var turns: Array[float] = _turns(resampled)
-	var bbox_diagonal: float = _bounds(points).size.length()
+	var bounds: Rect2 = _bounds(points)
+	var bbox_diagonal: float = bounds.size.length()
 
 	var total_turn: float = 0.0
 	var reversals: int = 0
@@ -116,6 +122,8 @@ func extract(points: PackedVector2Array) -> Dictionary:
 	features["total_turn"] = total_turn
 	features["reversals"] = reversals
 	features["closure"] = 0.0 if bbox_diagonal <= 0.0 else clampf(delta.length() / bbox_diagonal, 0.0, 1.0)
+	features["resampled_count"] = resampled.size()
+	features["bounds"] = _bounds(points)
 	features["delta"] = delta
 	return features
 
@@ -129,10 +137,10 @@ func _path_length(points: PackedVector2Array) -> float:
 
 ## Axis-aligned bounds of the stroke.
 func _bounds(points: PackedVector2Array) -> Rect2:
-	var bounds: Rect2 = Rect2(points[0], Vector2.ZERO)
+	var rect: Rect2 = Rect2(points[0], Vector2.ZERO)
 	for point: Vector2 in points:
-		bounds = bounds.expand(point)
-	return bounds
+		rect = rect.expand(point)
+	return rect
 
 
 ## Resamples the stroke to [param count] points spaced evenly along its arc, so

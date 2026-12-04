@@ -14,6 +14,10 @@ extends Node2D
 ## Emitted locally for visual feedback. Cross-system consumers listen to
 ## EventBus.spell_casted instead.
 signal stroke_resolved(spell_type: StringName)
+## Emitted with the raw stroke the moment the mouse is released, before
+## classification. Debug views use it to explain a decision; gameplay should
+## use [signal stroke_resolved] or EventBus instead.
+signal stroke_drawn(points: PackedVector2Array)
 
 @export_group("Trail")
 ## Stroke thickness in pixels.
@@ -28,18 +32,22 @@ signal stroke_resolved(spell_type: StringName)
 @export_group("Input")
 ## Minimum distance between captured points, in pixels. Filters mouse jitter.
 @export var min_point_spacing: float = 3.0
+## Classifier used to turn a stroke into a spell. Leave null to use the
+## built-in defaults; assign one to tune thresholds per scene.
+@export var recognizer: PatternRecognizer
 
 ## When false, mouse input is ignored and any stroke in progress is dropped.
 var input_enabled: bool = true
 
 var _drawing: bool = false
 var _points: PackedVector2Array = PackedVector2Array()
-var _recognizer: PatternRecognizer = PatternRecognizer.new()
 var _trail: Line2D
 var _fade_tween: Tween
 
 
 func _ready() -> void:
+	if recognizer == null:
+		recognizer = PatternRecognizer.new()
 	_trail = _resolve_trail()
 	_trail.width = trail_width
 	_trail.default_color = trail_color
@@ -102,7 +110,8 @@ func _finish_stroke() -> void:
 		return
 	_drawing = false
 
-	var spell_type: StringName = _recognizer.recognize(_points)
+	stroke_drawn.emit(_points)
+	var spell_type: StringName = recognizer.recognize(_points)
 	_trail.default_color = trail_color if spell_type != &"" else rejected_color
 	if spell_type != &"":
 		EventBus.spell_casted.emit(spell_type)
@@ -121,3 +130,9 @@ func _on_phase_changed(is_player_turn: bool) -> void:
 		_drawing = false
 		_points.clear()
 		_trail.clear_points()
+
+
+## The classifier in use. Exposed so debug views can show the exact features and
+## thresholds that produced a decision.
+func get_recognizer() -> PatternRecognizer:
+	return recognizer
