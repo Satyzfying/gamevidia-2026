@@ -14,6 +14,19 @@
 
 ---
 
+## Karya Tim — Menu Utama
+
+Sumber: berkas Figma *Game Design*, frame *Main Menu* (`29:52`).
+
+| Aset | Pembuat | Node Figma |
+| --- | --- | --- |
+| Latar menu (`main_menu_bg.png`) | Ivy / Akbar | `30:74` |
+| Ilustrasi karakter (`main_menu_character.png`) | Quinta | `31:86` |
+| Logo judul (`title_logo.png`) | Akbar | `30:55` |
+| Sorotan tombol (`menu_button_highlight.png`) | Akbar | `31:107` |
+
+---
+
 ## Aset Pihak Ketiga (Third-Party Assets)
 
 ### 1. Grafis & Visual (Sprites, Textures, Tilesets)
