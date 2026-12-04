@@ -2,8 +2,8 @@ class_name DaytimeBackground
 extends CanvasLayer
 
 ## Reusable decorative daytime background for the one-stage gameplay MVP.
-## Composes a static daytime background Sprite2D, an optional Parallax2D cloud layer,
-## and a lightweight native ColorRect sky fallback while approved art is pending.
+## Composes Ivy's static daytime background Sprite2D, a Parallax2D moving cloud layer,
+## and a lightweight native ColorRect sky fallback when textures are explicitly cleared.
 ## Independent of gameplay, combat, camera rig, and input/collision systems.
 
 enum FitMode {
@@ -14,6 +14,8 @@ enum FitMode {
 
 const TARGET_VIEWPORT_SIZE: Vector2 = Vector2(1280.0, 720.0)
 const DEFAULT_PLACEHOLDER_SKY_COLOR: Color = Color(0.68, 0.87, 0.98, 1.0)
+const DEFAULT_BACKGROUND_TEXTURE: Texture2D = preload("res://assets/sprites/backgrounds/daytime_bg.png")
+const DEFAULT_CLOUD_TEXTURE: Texture2D = preload("res://assets/sprites/backgrounds/daytime_clouds.png")
 const AXIS_EPSILON: float = 0.0001
 const MIN_MOVING_REPEAT_TIMES: int = 2
 
@@ -24,9 +26,11 @@ const MIN_MOVING_REPEAT_TIMES: int = 2
 @export var reference_viewport_size: Vector2 = TARGET_VIEWPORT_SIZE
 
 @export_group("Assets (Ivy)")
-## Optional convenience override for StaticBackground.texture (leave null to assign directly on StaticBackground).
+## Automatically applies Ivy's approved daytime background and cloud PNGs on _ready() when unassigned.
+@export var use_default_assets_when_unassigned: bool = true
+## Optional convenience override for StaticBackground.texture (leave null to use default or Sprite2D assignment).
 @export var background_texture: Texture2D = null
-## Optional convenience override for CloudSprite.texture (leave null to assign directly on CloudSprite).
+## Optional convenience override for CloudSprite.texture (leave null to use default or Sprite2D assignment).
 @export var cloud_texture: Texture2D = null
 
 @export_group("Static Background")
@@ -39,7 +43,7 @@ const MIN_MOVING_REPEAT_TIMES: int = 2
 
 @export_group("Moving Cloud Layer")
 ## Cloud drift speed in pixels per second. Set to 0.0 to pause cloud movement.
-@export_range(0.0, 1000.0, 1.0, "suffix:px/s") var cloud_speed: float = 28.0
+@export_range(0.0, 1000.0, 1.0, "suffix:px/s") var cloud_speed: float = 24.0
 ## Cloud drift direction vector (normalized automatically). Default moves right-to-left.
 @export var cloud_direction: Vector2 = Vector2(-1.0, 0.0)
 ## How CloudSprite scales relative to the viewport before computing seamless Parallax2D repeat_size.
@@ -78,6 +82,7 @@ func _ready() -> void:
 	set_process_unhandled_key_input(false)
 
 	_resolve_or_create_nodes()
+	_apply_default_assets_if_unassigned()
 	_connect_viewport_resize()
 	refresh_background()
 
@@ -176,6 +181,15 @@ func _connect_viewport_resize() -> void:
 
 func _on_viewport_size_changed() -> void:
 	refresh_background()
+
+
+func _apply_default_assets_if_unassigned() -> void:
+	if not use_default_assets_when_unassigned:
+		return
+	if _static_sprite != null and _static_sprite.texture == null and background_texture == null:
+		_static_sprite.texture = DEFAULT_BACKGROUND_TEXTURE
+	if _cloud_sprite != null and _cloud_sprite.texture == null and cloud_texture == null:
+		_cloud_sprite.texture = DEFAULT_CLOUD_TEXTURE
 
 
 func _apply_exported_textures() -> void:
