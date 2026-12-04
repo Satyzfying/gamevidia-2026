@@ -25,7 +25,7 @@ class FixtureStage extends Node2D:
 		_bus.phase_changed.emit(true)
 		_bus.target_switched.emit(_scout)
 		if preview:
-			_add_preview_label("QA fixture · 1 Reset HUD · 2 Low HP / enemy turn · 3 Ultimate ready / player turn",
+			_add_preview_label("QA fixture · 1 Reset HUD · 2 Low HP · 3 Ultimate ready (phase badge hidden by default)",
 				Vector2(26, 636))
 			_add_preview_label("4 Target boss · 5 Remove boss · V Victory · B Defeat",
 				Vector2(26, 666))
@@ -159,8 +159,17 @@ func _check_standalone_hud() -> void:
 	root.add_child(hud)
 	await process_frame
 	_expect(hud.is_bound_to_controller(), "Standalone scene binds to SYS-03")
-	_expect(_label(hud, "HpValueLabel").text == "-- / --" and _label(hud, "UltValueLabel").text == "-- / --"
-		and _label(hud, "PhaseLabel").text == "STANDBY", "Standalone scene awaits actual gameplay state")
+	var phase_panel: PanelContainer = hud.find_child("PhasePanel", true, false) as PanelContainer
+	_expect(not hud.show_phase_indicator and phase_panel != null and not phase_panel.visible,
+		"Production HUD hides the phase indicator by default")
+	_expect(_label(hud, "HpValueLabel").text == "-- / --" and _label(hud, "UltValueLabel").text == "-- / --",
+		"Standalone scene awaits actual gameplay state")
+	hud.set_phase_indicator_visible(true)
+	_expect(phase_panel != null and phase_panel.visible and _label(hud, "PhaseLabel").text == "STANDBY",
+		"Optional phase indicator displays STANDBY when explicitly enabled")
+	hud.set_phase_indicator_visible(false)
+	_expect(phase_panel != null and not phase_panel.visible,
+		"Optional phase indicator hides again when disabled")
 	_check_controls(hud)
 	hud.queue_free()
 	await process_frame
@@ -212,8 +221,13 @@ func _check_initial_presentation(wrapper: Node, hud: GameplayHud, binding: HudBi
 	_check_hud_listeners(1)
 	_expect(binding.state_changed.get_connections().size() == 1, "The saved view subscribes once to SYS-03")
 	_expect(_label(hud, "HpValueLabel").text == "80 / 120", "HUD captured HP during stage entry")
-	_expect(_label(hud, "UltValueLabel").text == "12 / 50" and _label(hud, "PhaseLabel").text == "PLAYER TURN"
-		and _label(hud, "TargetValueLabel").text == "Scout", "Stage ready updates ultimate, phase and target")
+	var phase_panel: PanelContainer = hud.find_child("PhasePanel", true, false) as PanelContainer
+	_expect(not hud.show_phase_indicator and phase_panel != null and not phase_panel.visible,
+		"Production session HUD keeps the phase indicator hidden by default")
+	hud.set_phase_indicator_visible(true)
+	_expect(phase_panel != null and phase_panel.visible and _label(hud, "UltValueLabel").text == "12 / 50"
+		and _label(hud, "PhaseLabel").text == "PLAYER TURN" and _label(hud, "TargetValueLabel").text == "Scout",
+		"Stage ready updates ultimate, optional phase and target")
 	var background: DaytimeBackground = wrapper.get_node(^"DaytimeBackground") as DaytimeBackground
 	background.set_textures(null, null)
 	var sky: ColorRect = background.get_node(^"PlaceholderSky") as ColorRect
