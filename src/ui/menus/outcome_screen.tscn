@@ -1,0 +1,95 @@
+[gd_scene format=3 uid="uid://djav0mvk1tqxm"]
+
+[ext_resource type="Script" uid="uid://ca2byli5goyge" path="res://src/ui/menus/outcome_screen.gd" id="1_f0wer"]
+
+[node name="OutcomeScreen" type="Control" unique_id=1212031952]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_f0wer")
+
+[node name="Background" type="ColorRect" parent="." unique_id=298077977]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.09, 0.11, 0.15, 1)
+
+[node name="SafeAreaMargin" type="MarginContainer" parent="." unique_id=1207557625]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 48
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 48
+
+[node name="CenterContainer" type="CenterContainer" parent="SafeAreaMargin" unique_id=814307537]
+layout_mode = 2
+
+[node name="ContentPanel" type="PanelContainer" parent="SafeAreaMargin/CenterContainer" unique_id=780433211]
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+
+[node name="ContentMargin" type="MarginContainer" parent="SafeAreaMargin/CenterContainer/ContentPanel" unique_id=611618741]
+layout_mode = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 40
+
+[node name="ContentVBox" type="VBoxContainer" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin" unique_id=1820268631]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="StatusBadgeLabel" type="Label" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin/ContentVBox" unique_id=1404218858]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "STAGE CLEARED"
+horizontal_alignment = 1
+
+[node name="OutcomeTitleLabel" type="Label" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin/ContentVBox" unique_id=30541133]
+layout_mode = 2
+theme_override_font_sizes/font_size = 48
+text = "Victory"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="OutcomeMessageLabel" type="Label" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin/ContentVBox" unique_id=465440726]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "You completed the stage. Play again or return to the main menu."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ButtonGroup" type="VBoxContainer" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin/ContentVBox" unique_id=1613879580]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 14
+
+[node name="RestartButton" type="Button" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin/ContentVBox/ButtonGroup" unique_id=1344023528]
+custom_minimum_size = Vector2(260, 54)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Restart"
+
+[node name="MainMenuButton" type="Button" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin/ContentVBox/ButtonGroup" unique_id=1539305834]
+custom_minimum_size = Vector2(260, 54)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Main Menu"
+
+[node name="HintLabel" type="Label" parent="SafeAreaMargin/CenterContainer/ContentPanel/ContentMargin/ContentVBox" unique_id=927933463]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Up / Down or Tab to Navigate • Enter / Space to Select"
+horizontal_alignment = 1
+autowrap_mode = 3
