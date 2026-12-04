@@ -69,6 +69,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Safety net for a swallowed release. A Control sitting over the canvas (a HUD
+## panel, a dialog) consumes the mouse button events it covers, so the release
+## that ends a stroke may never reach [method _unhandled_input] and the stroke
+## would hang unresolved. Polling the button state closes the stroke regardless
+## of who consumed the event.
+func _process(_delta: float) -> void:
+	if _drawing and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_finish_stroke()
+
+
 ## Converts a viewport-space event position into world space.
 func _viewport_to_world(viewport_point: Vector2) -> Vector2:
 	return get_canvas_transform().affine_inverse() * viewport_point

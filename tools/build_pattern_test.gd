@@ -278,6 +278,7 @@ func _add_hud() -> void:
 	panel.name = "Panel"
 	panel.position = Vector2(HUD_MIN_X, 20.0)
 	panel.size = Vector2(370.0, 500.0)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.color = PANEL_COLOR
 	layer.add_child(panel)
 	panel.owner = _root_node
@@ -295,6 +296,7 @@ func _add_hud() -> void:
 	history_panel.name = "HistoryPanel"
 	history_panel.position = Vector2(HUD_MIN_X, 536.0)
 	history_panel.size = Vector2(370.0, 164.0)
+	history_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	history_panel.color = PANEL_COLOR
 	layer.add_child(history_panel)
 	history_panel.owner = _root_node

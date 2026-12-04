@@ -228,6 +228,7 @@ func _add_hud() -> void:
 	panel.name = "Panel"
 	panel.position = Vector2(40.0, 40.0)
 	panel.size = Vector2(300.0, 124.0)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.color = Color(0.02, 0.03, 0.05, 0.82)
 	layer.add_child(panel)
 	panel.owner = _root_node
@@ -244,6 +245,7 @@ func _add_hud() -> void:
 	hint_panel.name = "HintPanel"
 	hint_panel.position = Vector2(40.0, 630.0)
 	hint_panel.size = Vector2(340.0, 34.0)
+	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_panel.color = Color(0.02, 0.03, 0.05, 0.82)
 	layer.add_child(hint_panel)
 	hint_panel.owner = _root_node
