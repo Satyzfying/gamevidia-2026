@@ -1,13 +1,14 @@
 class_name GameplayHud
 extends CanvasLayer
 
-## Artist gameplay HUD presentation layer for the one-stage MVP (VIS-03B).
+## Artist gameplay HUD presentation layer for the one-stage MVP (VIS-03B / VIS-06).
 ## Pure view layer aligned with Codex's SYS-03 HudBinding contract:
 ##   - Connects to a child HudBinding node's state_changed() signal in _ready().
 ##   - Reads read-only presentation fields (current_hp, max_hp, current_ult_points,
 ##     max_ult_points, phase, target) without owning combat state or duplicating EventBus listeners.
 ##   - Renders Akbar's approved top-left HP hearts, bottom-center Ultimate brush gauge + ready emblem,
-##     and non-overlapping functional phase and target indicators.
+##     and non-overlapping target indicator (legacy phase badge retained as opt-in, hidden by default
+##     for real-time phase-based combat).
 ##   - All visual Controls use MOUSE_FILTER_IGNORE and FOCUS_NONE so gameplay input is never blocked.
 
 const PHASE_UNKNOWN: int = 0
@@ -63,6 +64,13 @@ const COLOR_SPELL_CANCELED: Color = Color(0.98, 0.48, 0.48, 1.0)
 
 ## Hides the Target card when target is null/unavailable instead of showing "None".
 @export var hide_target_when_none: bool = false
+
+## Displays the optional legacy phase indicator when true.
+## Disabled by default because combat is real-time phase-based rather than turn-based.
+@export var show_phase_indicator: bool = false:
+	set(value):
+		show_phase_indicator = value
+		_apply_phase_visibility()
 
 ## Visual heart slot count for presentation mapping. Independent of gameplay max_hp authority:
 ##   - max_hp <= 0: unavailable (all hearts dimmed empty)
@@ -141,6 +149,7 @@ func _ready() -> void:
 
 	_resolve_or_create_nodes()
 	_sync_artist_textures()
+	_apply_phase_visibility()
 	_enforce_non_blocking_controls(_hud_root)
 	if apply_placeholder_theme and (_hud_root == null or _hud_root.theme == null):
 		_apply_hud_styling()
@@ -307,7 +316,12 @@ func set_ult_display(current_ult: int, max_ult: int) -> void:
 		_set_label_color(_ult_value_label, COLOR_LABEL_BRIGHT)
 
 
+func set_phase_indicator_visible(enabled: bool) -> void:
+	show_phase_indicator = enabled
+
+
 func set_phase_display(phase_value: int) -> void:
+	_apply_phase_visibility()
 	if _phase_label == null:
 		return
 
@@ -520,6 +534,7 @@ func _build_artist_hud_layout() -> void:
 	_phase_panel = PanelContainer.new()
 	_phase_panel.name = "PhasePanel"
 	_phase_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_phase_panel.visible = show_phase_indicator
 	center_vbox.add_child(_phase_panel)
 
 	var phase_margin: MarginContainer = MarginContainer.new()
@@ -686,6 +701,11 @@ func _create_ult_ready_glow_texture() -> GradientTexture2D:
 	tex.height = 64
 	tex.gradient = grad
 	return tex
+
+
+func _apply_phase_visibility() -> void:
+	if _phase_panel != null:
+		_phase_panel.visible = show_phase_indicator
 
 
 func _enforce_non_blocking_controls(node: Node) -> void:
