@@ -3,6 +3,9 @@ extends Node
 
 enum State { MAIN_MENU, PLAYING, VICTORY, GAME_OVER }
 
+signal state_changed(state: State)
+signal menu_action_taken()
+
 const EVENT_BUS_SCRIPT: GDScript = preload("res://src/core/event_bus.gd")
 
 @export var main_menu_scene: PackedScene
@@ -41,7 +44,8 @@ func request_pause() -> void:
 
 
 func _on_stage_pause_requested(stage: Node) -> void:
-	if stage == _active_scene:
+	if stage == _active_scene and not _transition_pending:
+		menu_action_taken.emit()
 		request_pause()
 
 
@@ -85,11 +89,13 @@ func _open_pause_menu(stage_id: int) -> void:
 
 func _on_pause_resume_requested(menu: Node) -> void:
 	if menu == _pause_menu and not _transition_pending:
+		menu_action_taken.emit()
 		_close_pause_menu()
 
 
 func _on_pause_transition_requested(menu: Node, next_state: State) -> void:
-	if menu == _pause_menu:
+	if menu == _pause_menu and not _transition_pending:
+		menu_action_taken.emit()
 		_request_transition(next_state)
 
 
@@ -136,7 +142,8 @@ func _request_outcome(outcome: State) -> void:
 
 
 func _on_screen_requested(screen: Node, next_state: State) -> void:
-	if screen == _active_scene:
+	if screen == _active_scene and not _transition_pending:
+		menu_action_taken.emit()
 		_request_transition(next_state)
 
 
@@ -170,6 +177,7 @@ func _apply_transition(next_state: State) -> void:
 	add_child(next_scene)
 	if next_state == State.VICTORY or next_state == State.GAME_OVER:
 		next_scene.call(&"set_outcome", next_state == State.VICTORY)
+	state_changed.emit(_state)
 
 
 func _instantiate_scene(next_state: State) -> Node:

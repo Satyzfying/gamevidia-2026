@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://2tl1ld5yry7e" path="res://src/levels/daytime_stage.tscn" id="3_din6x"]
 [ext_resource type="PackedScene" uid="uid://djav0mvk1tqxm" path="res://src/ui/menus/outcome_screen.tscn" id="4_bfi28"]
 [ext_resource type="PackedScene" uid="uid://ldhd0l8ryx2k" path="res://src/ui/menus/pause_overlay.tscn" id="5_blutp"]
+[ext_resource type="Script" uid="uid://buw8wj84eavos" path="res://src/levels/daytime_audio.gd" id="6_h24ad"]
 
 [node name="DaytimeSession" type="Node" unique_id=1735282659]
 script = ExtResource("1_wvvg1")
@@ -12,3 +13,6 @@ main_menu_scene = ExtResource("2_h24ad")
 gameplay_scene = ExtResource("3_din6x")
 outcome_scene = ExtResource("4_bfi28")
 pause_menu_scene = ExtResource("5_blutp")
+
+[node name="DaytimeAudio" type="Node" parent="." unique_id=1818642325]
+script = ExtResource("6_h24ad")
