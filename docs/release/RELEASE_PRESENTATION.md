@@ -16,13 +16,13 @@
 
 All `.png` files are tracked via Git LFS. `docs/release/.gdignore` keeps promotional itch.io graphics out of exported Godot `.pck` game builds while `assets/sprites/ui/game_icon.png` is imported cleanly by Godot for optional `application/config/icon` assignment.
 
-| Asset | Path | Dimensions | Purpose | Source Team Artwork Used (Non-Generative Layout Only) |
+| Asset | Path | Dimensions | Purpose | Status & Source Team Artwork (Figma `1wdxDVaUARFfnFLKqxwKqh`) |
 |---|---|---|---|---|
-| Game Icon | `assets/sprites/ui/game_icon.png` | 256×256 RGBA | Windows/Web app icon & favicon | Ivy (`daytime_bg.png`), Quinta (`main_menu_character.png`) |
-| itch.io Cover | `docs/release/assets/itch_cover_630x500.png` | 630×500 RGBA | itch.io catalog cover thumbnail | Ivy (`main_menu_bg.png`), Akbar (`title_logo.png`), Quinta (`main_menu_character.png`, `mascot_ult_ready.png`) |
-| itch.io Banner | `docs/release/assets/itch_banner_960x240.png` | 960×240 RGBA | itch.io page header banner | Ivy (`daytime_bg.png`, `daytime_clouds.png`), Akbar (`title_logo.png`), Quinta (`main_menu_character.png`, `mascot_ult_ready.png`) |
-| Standalone Logo | `docs/release/assets/game_logo.png` | 996×298 RGBA | Transparent title logo for press/store overlays | Akbar (`title_logo.png`, exact lossless copy) |
-| Key Art Promo | `docs/release/assets/main_menu_promo_1280x720.png` | 1280×720 RGBA | High-res key art promotional image (NOT a gameplay screenshot) | Ivy (`main_menu_bg.png`), Akbar (`title_logo.png`), Quinta (`main_menu_character.png`, `mascot_ult_ready.png`) |
+| itch.io Cover | `docs/release/assets/itch_cover_630x500.png` | 630×500 RGBA | itch.io catalog cover thumbnail | **Final human-authored artwork** (`Additional > Cover` `120:9`, node `120:8` `Untitled87_20261205175833 1`, native `1260×1000` scaled `0.5×` with zero cropping; individual artist confirmation pending from Satya) |
+| itch.io Banner | `docs/release/assets/itch_banner_960x240.png` | 960×240 RGBA | itch.io page header banner | **Final human-authored composition** (`Additional > Banner` `118:4`, nodes `118:7` landscape + `120:18` Akbar white-outlined title lockup, native `2472×618` scaled cleanly `4:1` with zero artwork cropping; landscape artist confirmation pending from Satya) |
+| Standalone Logo | `docs/release/assets/game_logo.png` | 996×298 RGBA | Transparent title logo for press/store overlays | **Final human-authored vector export** — Akbar (`Main Menu` `30:55`, soft-glow variant, exact lossless copy of `title_logo.png`). *(New white-outlined banner title variant `120:18` also exported at `1386×370` RGBA to local `release-assets/itchio/` for manual upload choice.)* |
+| Game Icon | `assets/sprites/ui/game_icon.png` | 256×256 RGBA | Windows/Web app icon & favicon (`project.godot` `config/icon`) | **Temporary scripted composite preserved** (Ivy `daytime_bg.png` + Quinta `main_menu_character.png`) — no dedicated `1:1` square icon in `Additional`; awaiting dedicated square artist icon or Satya crop approval |
+| Key Art Promo | `docs/release/assets/main_menu_promo_1280x720.png` | 1280×720 RGBA | High-res key art promotional image (NOT a gameplay screenshot) | **Temporary scripted composite preserved** (Ivy `main_menu_bg.png`, Akbar `title_logo.png`, Quinta `main_menu_character.png`, `mascot_ult_ready.png`) — no `16:9` replacement in `Additional`; replace with final live Main Menu capture or artist export |
 
 ---
 
@@ -112,12 +112,13 @@ Each defeated scout grants 75 charge, up to the 100-point gauge maximum. Lightni
   - `assets/sprites/enemies/suited_pose_1.png`, `suited_pose_2.png`, `suited_silhouette_1.png`, `suited_silhouette_2.png`
 
   The enemy poses come from *Mobs Sprite* (`56:11`). [CREDITS.md](../../CREDITS.md) records the node IDs.
-- **Release Graphic Composites (Non-Generative Cropping/Layout of Approved Team Art above):**
-  - `assets/sprites/ui/game_icon.png` (Ivy + Quinta)
-  - `docs/release/assets/itch_cover_630x500.png` (Ivy + Akbar + Quinta)
-  - `docs/release/assets/itch_banner_960x240.png` (Ivy + Akbar + Quinta)
-  - `docs/release/assets/game_logo.png` (Akbar)
-  - `docs/release/assets/main_menu_promo_1280x720.png` (Ivy + Akbar + Quinta)
+- **Final Human-Authored Promotional Assets (`ASSET-10`, Figma `1wdxDVaUARFfnFLKqxwKqh` → `Moodboard 0:1` → `Additional 118:3`):**
+  - `docs/release/assets/itch_cover_630x500.png` — Final human-authored cover illustration (`120:8` `Untitled87_20261205175833 1`, native `1260×1000` downscaled `0.5×` with zero cropping). Confirmed human-authored Gamevidia 2026 team artwork; individual artist authorship (ibisPaint source filename; Quinta/Ivy/team) flagged for Satya's confirmation.
+  - `docs/release/assets/itch_banner_960x240.png` — Final human-authored banner composition (`118:4`: landscape `118:7` `Untitled84_20261205145846 2` + Akbar white-outlined title lockup `120:18`, native `2472×618` downscaled `4:1` with zero artwork cropping). Title lockup by Akbar; individual artist authorship for landscape `Untitled84_20261205145846` flagged for Satya's confirmation.
+  - `docs/release/assets/game_logo.png` — Akbar (`Main Menu` `30:55`, lossless copy of `title_logo.png`). New white-outlined title variant (`120:18`) exported alongside it to local `D:\Project\gamevidia\release-assets\itchio\game_logo_outlined_1386x370.png`.
+- **Remaining Temporary Scripted Composites (Awaiting Final Human-Authored Replacements):**
+  - `assets/sprites/ui/game_icon.png` (Ivy + Quinta — temporary scripted `256×256` icon; no dedicated `1:1` icon in `Additional`)
+  - `docs/release/assets/main_menu_promo_1280x720.png` (Ivy + Akbar + Quinta — temporary scripted `1280×720` composite; replace with final live capture or artist export)
 
 ### B. Third-Party Audio Assets (`AUD-01` — 100% CC0 1.0 Universal, Pre-AI Human-Authored, Unmodified)
 
