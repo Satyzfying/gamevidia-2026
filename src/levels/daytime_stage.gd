@@ -56,8 +56,8 @@ func _ready() -> void:
 	add_child(_combat)
 	_build_interface()
 	EventBus.spell_casted.connect(_on_spell_casted)
-	_spawn_enemy(&"Scout 1", Vector2(870, 255), false)
-	_spawn_enemy(&"Scout 2", Vector2(1030, 485), false)
+	_spawn_enemy(&"Scout 1", Vector2(870, 255), false, EnemyVisual.EnemyPreset.ROBOT)
+	_spawn_enemy(&"Scout 2", Vector2(1030, 485), false, EnemyVisual.EnemyPreset.STRAWBERRY)
 	_selector.acquire_nearest()
 
 
@@ -112,7 +112,12 @@ func _spawn_player() -> void:
 	add_child(_player)
 
 
-func _spawn_enemy(enemy_name: StringName, spawn: Vector2, boss: bool) -> Enemy:
+func _spawn_enemy(
+	enemy_name: StringName,
+	spawn: Vector2,
+	boss: bool,
+	preset: EnemyVisual.EnemyPreset = EnemyVisual.EnemyPreset.NONE,
+) -> Enemy:
 	var enemy: Enemy = ENEMY_SCENE.instantiate() as Enemy
 	enemy.name = enemy_name
 	enemy.position = spawn
@@ -136,6 +141,7 @@ func _spawn_enemy(enemy_name: StringName, spawn: Vector2, boss: bool) -> Enemy:
 	var visual: EnemyVisual = EnemyVisual.new()
 	visual.name = &"EnemyVisual"
 	visual.set_archetype(EnemyVisual.Archetype.BOSS if boss else EnemyVisual.Archetype.MOB)
+	visual.set_enemy_preset(preset)
 	enemy.add_child(visual)
 	enemy.attack_telegraphed.connect(visual.play_telegraph)
 	enemy.attack_fired.connect(_on_enemy_fired.bind(visual))

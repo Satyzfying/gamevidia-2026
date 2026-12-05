@@ -53,6 +53,11 @@ func _run() -> void:
 	var scout: Node2D = opponents.get_child(0) as Node2D
 	var scout_visual: Node = scout.get_node(^"EnemyVisual")
 	_expect(bool(scout_visual.call(&"is_targeted")), "The selected scout shows a real lock-on reticle")
+	var second_visual: Node = opponents.get_child(1).get_node(^"EnemyVisual")
+	_expect(bool(scout_visual.call(&"uses_artist_textures"))
+		and bool(second_visual.call(&"uses_artist_textures"))
+		and scout_visual.call(&"get_enemy_preset") != second_visual.call(&"get_enemy_preset"),
+		"Both production scouts load distinct approved artist sprites")
 	scout.position = player.position + Vector2(150.0, 0.0)
 	await _frames(42)
 	var shot: Node2D = _shot_from(scout)
