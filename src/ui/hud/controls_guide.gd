@@ -41,6 +41,9 @@ const GLYPH_LOVE: Color = Color(0.40, 0.92, 0.56, 1.0)
 @export var bottom_left_margin: Vector2 = Vector2(20.0, 18.0)
 @export_range(0, 1000, 1) var scout_kill_charge: int = 0
 @export_range(0, 100, 1) var heal_charge_cost: int = 0
+## UI-CLEANUP-01: Uses unstyled native Godot PanelContainer/Label controls without
+## AI-designed colors, borders, or drawn glyph diagrams until human-authored UI arrives.
+@export var use_minimal_placeholder_ui: bool = true
 
 var _root_control: Control = null
 var _expanded_panel: PanelContainer = null
@@ -107,7 +110,10 @@ func is_guide_visible() -> bool:
 
 
 ## Optional feedback hook: briefly pulses the matching spell badge in the guide.
+## Disabled in minimal native placeholder mode (no AI-designed highlight styling).
 func highlight_pattern(pattern: StringName, duration: float = 0.55) -> void:
+	if use_minimal_placeholder_ui:
+		return
 	if not _pattern_badges.has(pattern):
 		return
 	var panel: PanelContainer = _pattern_badges.get(pattern, null) as PanelContainer
@@ -166,6 +172,8 @@ func _build_ui() -> void:
 
 
 func _build_expanded_panel() -> PanelContainer:
+	if use_minimal_placeholder_ui:
+		return _build_minimal_expanded_panel()
 	var panel: PanelContainer = PanelContainer.new()
 	panel.name = "ExpandedGuidePanel"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -233,6 +241,8 @@ func _build_expanded_panel() -> PanelContainer:
 
 
 func _build_collapsed_panel() -> PanelContainer:
+	if use_minimal_placeholder_ui:
+		return _build_minimal_collapsed_panel()
 	var panel: PanelContainer = PanelContainer.new()
 	panel.name = "CollapsedGuidePill"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -258,6 +268,87 @@ func _build_collapsed_panel() -> PanelContainer:
 	var label: Label = _make_label("[H] Spell Guide", 12, KEY_ACCENT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	margin.add_child(label)
+	return panel
+
+
+func _build_minimal_expanded_panel() -> PanelContainer:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.name = "ExpandedGuidePanel"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.focus_mode = Control.FOCUS_NONE
+	panel.anchor_left = 0.0
+	panel.anchor_top = 1.0
+	panel.anchor_right = 0.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = bottom_left_margin.x
+	panel.offset_bottom = -bottom_left_margin.y
+	panel.offset_right = bottom_left_margin.x + 312.0
+	panel.offset_top = -bottom_left_margin.y - (168.0 if scout_kill_charge > 0 else 148.0)
+
+	var margin: MarginContainer = MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override(&"margin_left", 10)
+	margin.add_theme_constant_override(&"margin_right", 10)
+	margin.add_theme_constant_override(&"margin_top", 8)
+	margin.add_theme_constant_override(&"margin_bottom", 8)
+	panel.add_child(margin)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override(&"separation", 3)
+	margin.add_child(vbox)
+
+	var heal_text: String = "Heart Loop: Heal (%d charge)" % heal_charge_cost if heal_charge_cost > 0 else "Heart Loop: Heal"
+	var lines: Array[String] = [
+		"Controls ([H] Hide)",
+		"WASD: Move | E: Target | Esc: Pause",
+		"LMB Drag — Horizontal: Slash | Vertical: Cleave",
+		"3-Stroke Zigzag: Lightning Ult (full gauge)",
+		heal_text,
+	]
+	if scout_kill_charge > 0:
+		lines.append("Defeat scouts: +%d charge each" % scout_kill_charge)
+
+	for line_text: String in lines:
+		var lbl: Label = Label.new()
+		lbl.text = line_text
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.focus_mode = Control.FOCUS_NONE
+		lbl.add_theme_font_size_override(&"font_size", 12)
+		vbox.add_child(lbl)
+
+	return panel
+
+
+func _build_minimal_collapsed_panel() -> PanelContainer:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.name = "CollapsedGuidePill"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.focus_mode = Control.FOCUS_NONE
+	panel.anchor_left = 0.0
+	panel.anchor_top = 1.0
+	panel.anchor_right = 0.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = bottom_left_margin.x
+	panel.offset_bottom = -bottom_left_margin.y
+	panel.offset_right = bottom_left_margin.x + 128.0
+	panel.offset_top = -bottom_left_margin.y - 30.0
+
+	var margin: MarginContainer = MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override(&"margin_left", 8)
+	margin.add_theme_constant_override(&"margin_right", 8)
+	margin.add_theme_constant_override(&"margin_top", 4)
+	margin.add_theme_constant_override(&"margin_bottom", 4)
+	panel.add_child(margin)
+
+	var lbl: Label = Label.new()
+	lbl.text = "[H] Controls"
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.focus_mode = Control.FOCUS_NONE
+	lbl.add_theme_font_size_override(&"font_size", 12)
+	margin.add_child(lbl)
 	return panel
 
 
