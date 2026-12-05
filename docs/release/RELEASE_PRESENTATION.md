@@ -1,9 +1,13 @@
 # Release Presentation Package — Gamevidia 2026
 
-**Game Title:** *I Was Teleported Into an AI Generated World as An Artist*  
-**Competition:** Gamevidia 2026 (Arkavidia 11.0)  
-**Target Platforms:** Windows (x86_64) & WebGL (single-threaded HTML5 on itch.io)  
-**Design Resolution:** 1280×720 (`canvas_items` / `keep`, GL Compatibility)  
+**Game Title:** *I Was Teleported Into an AI Generated World as An Artist*
+
+**Competition:** Gamevidia 2026 (Arkavidia 11.0)
+
+**Target Platforms:** Windows (x86_64) & WebGL (single-threaded HTML5 on itch.io)
+
+**Design Resolution:** 1280×720 (`canvas_items` / `keep`, GL Compatibility)
+
 **Compliance Statement:** Zero AI-generated visual or audio assets are included in this release package. All release graphics are strictly non-generative crops/layouts of approved human-authored team artwork, and all third-party audio clips are verified pre-AI human-authored **CC0 1.0 Universal (Public Domain)** works.
 
 ---
@@ -33,7 +37,7 @@ Trapped inside a synthetic world overrun by corrupted constructs, an artist figh
 **I Was Teleported Into an AI Generated World as An Artist** is a fast-paced 2D real-time action game built in Godot 4 for **Gamevidia 2026 (Arkavidia 11.0)**. Move freely across a hand-painted battlefield, lock onto nearby threats, and sketch magical spell shapes directly on screen with your mouse while dodging enemy attacks in real time.
 
 ### Highlights
-- **Freehand Mouse Spell-Drawing Combat:** Sketch horizontal slashes, vertical cleaves, healing heart loops, and 3-stroke lightning ultimates directly on the canvas.
+- **Freehand Mouse Spell-Drawing Combat:** Sketch horizontal slashes, vertical cleaves, healing heart loops, and 3-segment lightning ultimates directly on the canvas.
 - **Real-Time Arena Movement & Lock-On:** Keep moving and drawing while enemies pursue and telegraph attacks independently.
 - **Hand-Painted Team Visuals:** Original character art, daytime painted battlefield, drifting clouds, and brushstroke UI crafted by our team artists.
 - **Playable in Browser & Desktop:** Lightweight single-threaded WebGL build plus Windows desktop export.
@@ -54,7 +58,7 @@ Trapped inside a synthetic world overrun by corrupted constructs, an artist figh
 1. **Horizontal Stroke (`—`)** — Horizontal slash attack against your locked target.
 2. **Vertical Stroke (`|`)** — Vertical cleave attack against your locked target.
 3. **3-Segment Zigzag (`⚡`)** — Lightning ultimate spell (requires 3 straight connected segments).
-4. **Closed Heart / Loop (`♡`)** — Love healing spell to recover player HP.
+4. **Closed Heart (`♡`)** — Love healing spell to recover player HP.
 
 ---
 

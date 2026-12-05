@@ -6,11 +6,11 @@
 ---
 
 ## Tim Pengembang
-* **Developer 1**: [Nama Anggota] - Gameplay Programmer
-* **Developer 2**: [Nama Anggota] - Systems & UI Programmer
-* **Game Designer / Writer**: [Nama Anggota]
-* **Artist**: [Nama Anggota]
-* **Audio / Sound Designer**: [Nama Anggota]
+- Izzat — Gameplay programming.
+- Satya — Systems, integration, and release engineering.
+- Ivy — Environment and background artwork.
+- Akbar — UI artwork and title logo.
+- Quinta — Character and mascot artwork.
 
 ---
 
@@ -57,31 +57,44 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 
 ---
 
-## Aset Pihak Ketiga (Third-Party Assets)
+## Release Graphics
 
-### 1. Grafis & Visual (Sprites, Textures, Tilesets)
-* **[Nama Aset]**
-  * Pembuat: [Author / Artist]
-  * Sumber / URL: [Link download / itch.io / Kenney]
-  * Lisensi: [Misal: CC0 1.0 Universal / CC-BY 4.0]
+The release graphics use crops, scaling, and layouts of the original team artwork.
 
----
+| File | Source artwork by |
+| --- | --- |
+| Game icon | Ivy and Quinta |
+| itch.io cover, banner, and key art | Ivy, Akbar, and Quinta |
+| Standalone title logo | Akbar |
 
-### 2. Audio & Efek Suara (Music & SFX)
-* **[Nama Musik/SFX]**
-  * Pembuat: [Composer / Artist]
-  * Sumber / URL: [Link Freesound / Incompetech / dll]
-  * Lisensi: [Misal: CC0 / CC-BY 3.0]
+See [Release Presentation](docs/release/RELEASE_PRESENTATION.md) for the source asset mapping.
 
 ---
 
-### 3. Font (Typography)
-* **[Nama Font]**
-  * Pembuat: [Font Designer]
-  * Sumber: [Google Fonts / DaFont / dll]
-  * Lisensi: [OFL (Open Font License) / Freeware]
+## Audio & Sound Effects
+
+The game includes the original Ogg files below, made available under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Audio ID | Game path | Original asset and file | Creator | Source | License | Modifications |
+| --- | --- | --- | --- | --- | --- | --- |
+| `main_menu_bgm` | `assets/audio/music/main_menu_bgm.ogg` | *Feel good island* (`island_0.ogg`) | Brandon75689 (submitted by HaelDB) | `https://opengameart.org/content/feel-good-island` | CC0 1.0 | None |
+| `gameplay_bgm` | `assets/audio/music/gameplay_bgm.ogg` | *Boss Battle Theme* (`CleytonRX - Battle RPG Theme Var_0.ogg`) | CleytonKauffman | `https://opengameart.org/content/boss-battle-theme` | CC0 1.0 | None |
+| `ui_click` | `assets/audio/sfx/ui_click.ogg` | *Interface Sounds* (`Audio/select_002.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
+| `target_switch` | `assets/audio/sfx/target_switch.ogg` | *Interface Sounds* (`Audio/pluck_001.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
+| `invalid_gesture` | `assets/audio/sfx/invalid_gesture.ogg` | *Interface Sounds* (`Audio/error_004.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
+| `ult_ready` | `assets/audio/sfx/ult_ready.ogg` | *Interface Sounds* (`Audio/confirmation_002.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
+| `spell_cast` | `assets/audio/sfx/spell_cast.ogg` | *80 CC0 RPG SFX* (`spell_02.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `attack_impact` | `assets/audio/sfx/attack_impact.ogg` | *80 CC0 RPG SFX* (`blade_01.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `enemy_hit` | `assets/audio/sfx/enemy_hit.ogg` | *80 CC0 RPG SFX* (`creature_hurt_01.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `player_hit` | `assets/audio/sfx/player_hit.ogg` | *80 CC0 RPG SFX* (`wood_02.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `heal` | `assets/audio/sfx/heal.ogg` | *Magic Spell SFX* (`magical_2.ogg`) | JaggedStone | `https://opengameart.org/content/magic-spell-sfx` | CC0 1.0 | None |
+| `ultimate_attack` | `assets/audio/sfx/ultimate_attack.ogg` | *80 CC0 RPG SFX* (`spell_fire_01.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `enemy_defeat` | `assets/audio/sfx/enemy_defeat.ogg` | *80 CC0 RPG SFX* (`creature_die_01.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `victory` | `assets/audio/sfx/victory.ogg` | *Win Jingle* (`winfretless_0.ogg`) | Fupi | `https://opengameart.org/content/win-jingle` | CC0 1.0 | None |
+| `game_over` | `assets/audio/sfx/game_over.ogg` | *Game over short jingle* (`Game over jingle_0.ogg`) | Kosmo The Cat | `https://opengameart.org/content/game-over-short-jingle` | CC0 1.0 | None |
 
 ---
 
-### 4. Library / Addons / Shaders
-* **Godot Engine**: MIT License (Juan Linietsky, Ariel Manzur, and Godot contributors)
+## Engine
+
+- Godot Engine is licensed under the MIT License. Copyright Juan Linietsky, Ariel Manzur, and Godot Engine contributors.
