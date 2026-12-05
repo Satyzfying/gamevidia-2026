@@ -1,5 +1,7 @@
 extends SceneTree
 
+const PREVIEW_ARGUMENT: String = "--preview-language="
+
 var _failures: int = 0
 
 
@@ -9,6 +11,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var preference: LanguagePreference = root.get_node(^"Localization") as LanguagePreference
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with(PREVIEW_ARGUMENT):
+			_preview_language(preference, StringName(argument.trim_prefix(PREVIEW_ARGUMENT)))
+			return
+
 	var previous_language: StringName = preference.get_language()
 	var previous_path: String = preference.get(&"_preference_path")
 	var test_path: String = "user://language-test-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
@@ -26,6 +33,27 @@ func _run() -> void:
 	if _failures == 0:
 		print("BILINGUAL LOCALIZATION PASS")
 	quit(1 if _failures else 0)
+
+
+func _preview_language(preference: LanguagePreference, code: StringName) -> void:
+	var previous_path: String = preference.get(&"_preference_path")
+	var preview_path: String = "res://.godot/language-preview-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	preference.set(&"_preference_path", preview_path)
+	var accepted: bool = preference.set_language(code)
+	preference.set(&"_preference_path", previous_path)
+	if FileAccess.file_exists(preview_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(preview_path))
+	if not accepted:
+		push_error("Language preview expects en or id.")
+		quit(1)
+		return
+
+	var entry_scene: String = ProjectSettings.get_setting("application/run/main_scene")
+	if change_scene_to_file(entry_scene) != OK:
+		push_error("Language preview could not open the production entry scene.")
+		quit(1)
+		return
+	print("LANGUAGE PREVIEW READY: " + preference.get_language_label())
 
 
 func _test_preferences(preference: LanguagePreference, test_path: String) -> void:
