@@ -98,6 +98,7 @@ Trapped inside a synthetic world overrun by corrupted constructs, an artist figh
   - `assets/sprites/player/player_ult_ready.png`
   - `assets/sprites/mascot/mascot_idle.png`
   - `assets/sprites/mascot/mascot_ult_ready.png`
+- **Quinta (Enemy Sprite Art, Figma `1wdxDVaUARFfnFLKqxwKqh`, *Mobs Sprite* `56:11`):** The Robot, Strawberry, and Suited sets in `assets/sprites/enemies/` each contain two normal and two silhouette poses. See the node IDs in [CREDITS.md](../../CREDITS.md).
 - **Release Graphic Composites (Non-Generative Cropping/Layout of Approved Team Art above):**
   - `assets/sprites/ui/game_icon.png` (Ivy + Quinta)
   - `docs/release/assets/itch_cover_630x500.png` (Ivy + Akbar + Quinta)

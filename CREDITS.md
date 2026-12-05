@@ -57,6 +57,18 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 
 ---
 
+## Karya Tim — Sprite Musuh
+
+Sumber: Quinta, berkas Figma *Game Design*, frame *Mobs Sprite* (`56:11`). The imported poses were cropped and scaled from the original ibisPaint artwork.
+
+| Sprite set | Normal poses | Silhouette poses |
+| --- | --- | --- |
+| Robot (`robot_*`) | `96:3`, `96:6` | `105:13`, `105:14` |
+| Strawberry (`strawberry_*`) | `96:5`, `96:4` | `105:16`, `105:17` |
+| Suited (`suited_*`) | `105:9`, `105:10` | `105:11`, `105:12` |
+
+---
+
 ## Release Graphics
 
 The release graphics use crops, scaling, and layouts of the original team artwork.
