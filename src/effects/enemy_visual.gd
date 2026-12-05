@@ -1,18 +1,29 @@
 class_name EnemyVisual
 extends Node2D
 
-## Reusable enemy and boss visual presentation component (VIS-09).
+## Reusable enemy visual presentation component (VIS-09 / ASSET-08).
 ##
 ## Ownership & boundaries:
-##   - Pure visual presentation layer ready for both immediate stylized Godot-native
-##     Mob/Boss silhouettes and instant drop-in replacement with artist-approved PNGs
-##     (`idle_texture`, `telegraph_texture`, `attack_texture`) once supplied.
-##   - Does NOT modify enemy HP, damage, attacks, targeting, collision shapes, or
-##     parent lifecycle (never frees its parent), and never subscribes to EventBus.
-##   - Preserves upright orientation (`keep_upright = true`) even under rotating parents.
+##   - Pure visual presentation layer supporting both Quinta's normalized 256x256
+##     artist enemy sprites (provisional presets: ROBOT, STRAWBERRY, SUITED — each
+##     with normal pose_1/pose_2 and optional silhouette_1/silhouette_2) and a
+##     stylized Godot-native fallback silhouette when no artist preset/texture is set.
+##   - Does NOT assume the suited character is a boss, does NOT assign gameplay
+##     mechanics to poses or silhouettes, does NOT modify enemy HP, damage, attacks,
+##     targeting, or collision shapes, and never subscribes to EventBus.
+##   - Preserves upright orientation (`keep_upright = true`) and stable centered
+##     pivots across all pose and silhouette transitions.
 ##
 ## Public API:
-##   - set_archetype(archetype: Archetype) -> void
+##   - set_enemy_preset(preset: EnemyPreset) -> void
+##   - get_enemy_preset() -> EnemyPreset
+##   - set_pose_slot(slot: PoseSlot) -> void
+##   - get_pose_slot() -> PoseSlot
+##   - play_pose_2(duration: float = default_pose_2_duration) -> void
+##   - set_silhouette_enabled(enabled: bool, alternate_frames: bool = false) -> void
+##   - is_silhouette_enabled() -> bool
+##   - play_silhouette_pulse(duration: float = 0.28, alternate_frames: bool = true) -> void
+##   - set_archetype(archetype: Archetype, use_default_height: bool = true) -> void
 ##   - get_archetype() -> Archetype
 ##   - set_visual_state(state: VisualState) -> void
 ##   - get_visual_state() -> VisualState
@@ -33,6 +44,20 @@ enum Archetype {
 	BOSS,
 }
 
+## Provisional artist sprite presets imported from Figma Mobs Sprite (56:11).
+## Assigning a preset never implies boss status or gameplay role.
+enum EnemyPreset {
+	NONE,
+	ROBOT,
+	STRAWBERRY,
+	SUITED,
+}
+
+enum PoseSlot {
+	POSE_1,
+	POSE_2,
+}
+
 enum VisualState {
 	IDLE,
 	TELEGRAPH,
@@ -42,6 +67,40 @@ enum VisualState {
 
 const DEFAULT_MOB_HEIGHT: float = 72.0
 const DEFAULT_BOSS_HEIGHT: float = 128.0
+
+const PRESET_BODY_HEIGHTS: Dictionary = {
+	EnemyPreset.ROBOT: 240.5,
+	EnemyPreset.STRAWBERRY: 230.4,
+	EnemyPreset.SUITED: 224.2,
+}
+
+const PRESET_PATHS: Dictionary = {
+	EnemyPreset.ROBOT: {
+		&"pose_1": "res://assets/sprites/enemies/robot_pose_1.png",
+		&"pose_2": "res://assets/sprites/enemies/robot_pose_2.png",
+		&"sil_1": "res://assets/sprites/enemies/robot_silhouette_1.png",
+		&"sil_2": "res://assets/sprites/enemies/robot_silhouette_2.png",
+	},
+	EnemyPreset.STRAWBERRY: {
+		&"pose_1": "res://assets/sprites/enemies/strawberry_pose_1.png",
+		&"pose_2": "res://assets/sprites/enemies/strawberry_pose_2.png",
+		&"sil_1": "res://assets/sprites/enemies/strawberry_silhouette_1.png",
+		&"sil_2": "res://assets/sprites/enemies/strawberry_silhouette_2.png",
+	},
+	EnemyPreset.SUITED: {
+		&"pose_1": "res://assets/sprites/enemies/suited_pose_1.png",
+		&"pose_2": "res://assets/sprites/enemies/suited_pose_2.png",
+		&"sil_1": "res://assets/sprites/enemies/suited_silhouette_1.png",
+		&"sil_2": "res://assets/sprites/enemies/suited_silhouette_2.png",
+	},
+}
+
+@export_group("Artist Sprite Preset (Provisional)")
+@export var enemy_preset: EnemyPreset = EnemyPreset.NONE:
+	set(value):
+		enemy_preset = value
+		_apply_preset_textures()
+		_refresh_visuals()
 
 @export_group("Archetype & Scale")
 @export var archetype: Archetype = Archetype.MOB:
@@ -70,10 +129,25 @@ const DEFAULT_BOSS_HEIGHT: float = 128.0
 			if keep_upright:
 				global_rotation = 0.0
 
-@export_group("Optional Artist Textures (Drop-In Ready)")
+@export_group("Optional Artist Textures (Manual Override)")
 @export var idle_texture: Texture2D = null:
 	set(value):
 		idle_texture = value
+		_refresh_visuals()
+
+@export var pose_2_texture: Texture2D = null:
+	set(value):
+		pose_2_texture = value
+		_refresh_visuals()
+
+@export var silhouette_1_texture: Texture2D = null:
+	set(value):
+		silhouette_1_texture = value
+		_refresh_visuals()
+
+@export var silhouette_2_texture: Texture2D = null:
+	set(value):
+		silhouette_2_texture = value
 		_refresh_visuals()
 
 @export var telegraph_texture: Texture2D = null:
@@ -87,8 +161,10 @@ const DEFAULT_BOSS_HEIGHT: float = 128.0
 		_refresh_visuals()
 
 @export_group("Motion & Feedback Timing")
+@export_range(0.08, 1.5, 0.02, "suffix:s") var default_pose_2_duration: float = 0.28
 @export_range(0.1, 2.0, 0.05, "suffix:s") var default_telegraph_duration: float = 0.45
 @export_range(0.08, 1.0, 0.02, "suffix:s") var default_attack_duration: float = 0.24
+@export_range(0.04, 0.3, 0.01, "suffix:s") var silhouette_frame_interval: float = 0.07
 @export var idle_bob_enabled: bool = true:
 	set(value):
 		idle_bob_enabled = value
@@ -105,11 +181,18 @@ var _fallback_canvas: _FallbackSilhouette = null
 var _target_ring: _TargetReticle = null
 
 var _state: VisualState = VisualState.IDLE
+var _pose_slot: PoseSlot = PoseSlot.POSE_1
+var _silhouette_enabled: bool = false
+var _silhouette_alternate: bool = false
+var _silhouette_frame_index: int = 0
+var _silhouette_accum: float = 0.0
 var _targeted: bool = false
 var _facing_left: bool = false
 var _elapsed: float = 0.0
 var _bob_offset_y: float = 0.0
 var _state_tween: Tween = null
+var _pose_tween: Tween = null
+var _silhouette_tween: Tween = null
 
 
 func _ready() -> void:
@@ -119,6 +202,8 @@ func _ready() -> void:
 	set_process_unhandled_key_input(false)
 
 	_ensure_children()
+	if enemy_preset != EnemyPreset.NONE and idle_texture == null:
+		_apply_preset_textures()
 	_refresh_visuals()
 	_sync_process_state()
 	if keep_upright:
@@ -136,6 +221,14 @@ func _process(delta: float) -> void:
 		_bob_offset_y = sin(_elapsed * speed) * amp
 		_apply_visual_transform()
 
+	if _silhouette_enabled and _silhouette_alternate and _state != VisualState.DEFEATED:
+		_silhouette_accum += delta
+		var interval: float = maxf(silhouette_frame_interval, 0.03)
+		if _silhouette_accum >= interval:
+			_silhouette_accum = fmod(_silhouette_accum, interval)
+			_silhouette_frame_index = 1 - _silhouette_frame_index
+			_refresh_visuals()
+
 	if _target_ring != null and _targeted:
 		_target_ring.pulse_phase = _elapsed
 		_target_ring.queue_redraw()
@@ -145,7 +238,73 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	_kill_state_tween()
+	_kill_all_tweens()
+
+
+## Applies one of Quinta's imported provisional enemy presets (ROBOT, STRAWBERRY, SUITED, or NONE).
+func set_enemy_preset(preset: EnemyPreset) -> void:
+	enemy_preset = preset
+
+
+func get_enemy_preset() -> EnemyPreset:
+	return enemy_preset
+
+
+## Explicitly switches between normal Pose 1 and Pose 2 without assuming gameplay semantics.
+func set_pose_slot(slot: PoseSlot) -> void:
+	_kill_pose_tween()
+	_pose_slot = slot
+	_refresh_visuals()
+
+
+func get_pose_slot() -> PoseSlot:
+	return _pose_slot
+
+
+## Temporarily switches to Pose 2 for `duration` seconds, then returns cleanly to Pose 1.
+func play_pose_2(duration: float = default_pose_2_duration) -> void:
+	_kill_pose_tween()
+	_pose_slot = PoseSlot.POSE_2
+	_refresh_visuals()
+
+	var safe_duration: float = maxf(duration, 0.04)
+	if is_inside_tree():
+		_pose_tween = create_tween()
+		_pose_tween.tween_interval(safe_duration)
+		_pose_tween.tween_callback(_finish_pose_2)
+
+
+## Explicitly enables or disables the optional silhouette presentation state.
+## Set `alternate_frames = true` to toggle between silhouette_1 and silhouette_2.
+func set_silhouette_enabled(enabled: bool, alternate_frames: bool = false) -> void:
+	_kill_silhouette_tween()
+	_silhouette_enabled = enabled
+	_silhouette_alternate = enabled and alternate_frames
+	_silhouette_frame_index = 0
+	_silhouette_accum = 0.0
+	_refresh_visuals()
+	_sync_process_state()
+
+
+func is_silhouette_enabled() -> bool:
+	return _silhouette_enabled
+
+
+## Briefly displays the silhouette presentation state for `duration` seconds, then restores normal art.
+func play_silhouette_pulse(duration: float = 0.28, alternate_frames: bool = true) -> void:
+	_kill_silhouette_tween()
+	_silhouette_enabled = true
+	_silhouette_alternate = alternate_frames
+	_silhouette_frame_index = 0
+	_silhouette_accum = 0.0
+	_refresh_visuals()
+	_sync_process_state()
+
+	var safe_duration: float = maxf(duration, 0.05)
+	if is_inside_tree():
+		_silhouette_tween = create_tween()
+		_silhouette_tween.tween_interval(safe_duration)
+		_silhouette_tween.tween_callback(_finish_silhouette_pulse)
 
 
 func set_archetype(next_archetype: Archetype, use_default_height: bool = true) -> void:
@@ -172,7 +331,7 @@ func get_visual_state() -> VisualState:
 	return _state
 
 
-## Highlights an enemy/boss attack wind-up clearly before returning cleanly to IDLE.
+## Highlights an enemy attack wind-up clearly before returning cleanly to IDLE.
 func play_telegraph(duration: float = default_telegraph_duration) -> void:
 	_kill_state_tween()
 	_state = VisualState.TELEGRAPH
@@ -198,7 +357,7 @@ func play_telegraph(duration: float = default_telegraph_duration) -> void:
 		_state_tween.tween_callback(_finish_timed_state)
 
 
-## Plays a brief attack pop/pose transition and returns cleanly to IDLE.
+## Plays a brief attack pop/lunge transition and returns cleanly to IDLE.
 func play_attack_lunge(duration: float = default_attack_duration) -> void:
 	_kill_state_tween()
 	_state = VisualState.ATTACK
@@ -229,9 +388,11 @@ func play_attack_lunge(duration: float = default_attack_duration) -> void:
 
 ## Pure visual shrink-and-fade presentation for defeat. Never frees the parent gameplay node.
 func play_defeat_effect(duration: float = 0.24) -> void:
-	_kill_state_tween()
+	_kill_all_tweens()
 	_state = VisualState.DEFEATED
 	_targeted = false
+	_silhouette_enabled = false
+	_silhouette_alternate = false
 	_refresh_visuals()
 	_sync_process_state()
 
@@ -253,10 +414,15 @@ func play_defeat_effect(duration: float = 0.24) -> void:
 		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
-## Restores scale, modulate, facing-neutral state, and IDLE visual cleanly.
+## Restores scale, modulate, normal Pose 1, non-silhouette state, and IDLE visual cleanly.
 func reset_visual() -> void:
-	_kill_state_tween()
+	_kill_all_tweens()
 	_state = VisualState.IDLE
+	_pose_slot = PoseSlot.POSE_1
+	_silhouette_enabled = false
+	_silhouette_alternate = false
+	_silhouette_frame_index = 0
+	_silhouette_accum = 0.0
 	_bob_offset_y = 0.0
 	if _visual_root != null:
 		_visual_root.scale = Vector2.ONE
@@ -303,6 +469,22 @@ func get_sprite() -> Sprite2D:
 	return _sprite
 
 
+func _apply_preset_textures() -> void:
+	if enemy_preset == EnemyPreset.NONE:
+		idle_texture = null
+		pose_2_texture = null
+		silhouette_1_texture = null
+		silhouette_2_texture = null
+		return
+	if not PRESET_PATHS.has(enemy_preset):
+		return
+	var entry: Dictionary = PRESET_PATHS[enemy_preset] as Dictionary
+	idle_texture = ResourceLoader.load(str(entry[&"pose_1"])) as Texture2D
+	pose_2_texture = ResourceLoader.load(str(entry[&"pose_2"])) as Texture2D
+	silhouette_1_texture = ResourceLoader.load(str(entry[&"sil_1"])) as Texture2D
+	silhouette_2_texture = ResourceLoader.load(str(entry[&"sil_2"])) as Texture2D
+
+
 func _finish_timed_state() -> void:
 	_state_tween = null
 	if _state == VisualState.DEFEATED:
@@ -315,10 +497,46 @@ func _finish_timed_state() -> void:
 	_sync_process_state()
 
 
+func _finish_pose_2() -> void:
+	_pose_tween = null
+	if _state == VisualState.DEFEATED:
+		return
+	_pose_slot = PoseSlot.POSE_1
+	_refresh_visuals()
+
+
+func _finish_silhouette_pulse() -> void:
+	_silhouette_tween = null
+	_silhouette_enabled = false
+	_silhouette_alternate = false
+	_silhouette_frame_index = 0
+	_silhouette_accum = 0.0
+	_refresh_visuals()
+	_sync_process_state()
+
+
 func _kill_state_tween() -> void:
 	if _state_tween != null and _state_tween.is_valid():
 		_state_tween.kill()
 	_state_tween = null
+
+
+func _kill_pose_tween() -> void:
+	if _pose_tween != null and _pose_tween.is_valid():
+		_pose_tween.kill()
+	_pose_tween = null
+
+
+func _kill_silhouette_tween() -> void:
+	if _silhouette_tween != null and _silhouette_tween.is_valid():
+		_silhouette_tween.kill()
+	_silhouette_tween = null
+
+
+func _kill_all_tweens() -> void:
+	_kill_state_tween()
+	_kill_pose_tween()
+	_kill_silhouette_tween()
 
 
 func _ensure_children() -> void:
@@ -353,12 +571,12 @@ func _refresh_visuals() -> void:
 	if _sprite != null:
 		_sprite.visible = has_art
 		if has_art:
-			_sprite.texture = _resolve_state_texture()
+			_sprite.texture = _resolve_active_texture()
 			_sprite.flip_h = _facing_left
-			var tex_height: float = maxf(_sprite.texture.get_size().y, 1.0)
-			var uniform_scale: float = display_height / tex_height
+			var ref_height: float = _resolve_reference_body_height(_sprite.texture)
+			var uniform_scale: float = display_height / ref_height
 			_sprite.scale = Vector2(uniform_scale, uniform_scale)
-			if _state == VisualState.TELEGRAPH and telegraph_texture == null:
+			if _state == VisualState.TELEGRAPH and telegraph_texture == null and not _silhouette_enabled:
 				_sprite.self_modulate = Color(1.0, 0.72, 0.56, 1.0)
 			else:
 				_sprite.self_modulate = Color.WHITE
@@ -372,7 +590,7 @@ func _refresh_visuals() -> void:
 		_fallback_canvas.queue_redraw()
 
 	if _target_ring != null:
-		_target_ring.radius = display_height * (0.52 if archetype == Archetype.BOSS else 0.56)
+		_target_ring.radius = display_height * (0.52 if archetype == Archetype.BOSS else 0.54)
 		_target_ring.is_boss = (archetype == Archetype.BOSS)
 		_target_ring.visible = _targeted and _state != VisualState.DEFEATED
 		_target_ring.position = visual_offset
@@ -381,14 +599,31 @@ func _refresh_visuals() -> void:
 	_apply_visual_transform()
 
 
-func _resolve_state_texture() -> Texture2D:
-	match _state:
-		VisualState.TELEGRAPH:
-			return telegraph_texture if telegraph_texture != null else idle_texture
-		VisualState.ATTACK:
-			return attack_texture if attack_texture != null else idle_texture
-		_:
-			return idle_texture
+func _resolve_reference_body_height(tex: Texture2D) -> float:
+	if enemy_preset != EnemyPreset.NONE and PRESET_BODY_HEIGHTS.has(enemy_preset):
+		return float(PRESET_BODY_HEIGHTS[enemy_preset])
+	if tex != null:
+		return maxf(tex.get_size().y, 1.0)
+	return 256.0
+
+
+func _resolve_active_texture() -> Texture2D:
+	if _silhouette_enabled:
+		if _silhouette_frame_index == 1 and silhouette_2_texture != null:
+			return silhouette_2_texture
+		if silhouette_1_texture != null:
+			return silhouette_1_texture
+		if silhouette_2_texture != null:
+			return silhouette_2_texture
+
+	if _state == VisualState.TELEGRAPH and telegraph_texture != null:
+		return telegraph_texture
+	if _state == VisualState.ATTACK and attack_texture != null:
+		return attack_texture
+
+	if _pose_slot == PoseSlot.POSE_2 and pose_2_texture != null:
+		return pose_2_texture
+	return idle_texture
 
 
 func _apply_visual_transform() -> void:
@@ -404,6 +639,7 @@ func _sync_process_state() -> void:
 	var needs_tick: bool = (
 		keep_upright
 		or (idle_bob_enabled and _state != VisualState.DEFEATED)
+		or (_silhouette_enabled and _silhouette_alternate and _state != VisualState.DEFEATED)
 		or (_targeted and _state != VisualState.DEFEATED)
 		or _state == VisualState.TELEGRAPH
 	)
@@ -429,7 +665,6 @@ class _TargetReticle extends Node2D:
 		draw_polyline(outer_points, Color(0.14, 0.07, 0.12, 0.72), 5.0, true)
 		draw_polyline(outer_points, ring_color, 2.6, true)
 
-		# Four crisp lock-on corner chevrons around the enemy silhouette.
 		var c_dist: float = radius * 0.88 * pulse
 		var c_len: float = 10.0 if not is_boss else 14.0
 		var corners: Array[Vector2] = [
@@ -457,7 +692,6 @@ class _FallbackSilhouette extends Node2D:
 		var is_telegraph: bool = visual_state == EnemyVisual.VisualState.TELEGRAPH
 		var is_attack: bool = visual_state == EnemyVisual.VisualState.ATTACK
 
-		# Ground shadow for crisp separation from Ivy's bright daytime hills and sky.
 		var shadow_pts: PackedVector2Array = PackedVector2Array()
 		for i: int in range(20):
 			var a: float = (float(i) / 20.0) * TAU
@@ -492,7 +726,6 @@ class _FallbackSilhouette extends Node2D:
 		core_fill: Color,
 		is_telegraph: bool
 	) -> void:
-		# Corrupted Glitch-Frame diamond construct (crisp stylized placeholder until artist PNG).
 		var outer: PackedVector2Array = PackedVector2Array([
 			Vector2(0.0, -hh * 0.86),
 			Vector2(hw * 0.92, -hh * 0.12),
@@ -506,7 +739,6 @@ class _FallbackSilhouette extends Node2D:
 		outline.append(outer[0])
 		draw_polyline(outline, ink, 3.2, true)
 
-		# Inner corrupted visor band + glowing eye diamond.
 		var visor: PackedVector2Array = PackedVector2Array([
 			Vector2(-hw * 0.56, -hh * 0.14),
 			Vector2(hw * 0.56, -hh * 0.14),
@@ -522,7 +754,6 @@ class _FallbackSilhouette extends Node2D:
 		])
 		draw_colored_polygon(eye, core_fill)
 
-		# Floating magenta pixel-glitch wings on upper flanks.
 		var wing_l: Rect2 = Rect2(-hw * 1.14, -hh * 0.52, hw * 0.32, hh * 0.36)
 		var wing_r: Rect2 = Rect2(hw * 0.82, -hh * 0.52, hw * 0.32, hh * 0.36)
 		draw_rect(wing_l, accent_fill, true)
@@ -542,7 +773,6 @@ class _FallbackSilhouette extends Node2D:
 		core_fill: Color,
 		is_telegraph: bool
 	) -> void:
-		# Grand AI-Overlord crowned monolith silhouette (clearly reads as Boss vs Mob/Player).
 		draw_arc(Vector2(0.0, -hh * 0.06), hh * 0.84, 0.0, TAU, 36, Color(accent_fill.r, accent_fill.g, accent_fill.b, 0.42), 5.0, true)
 
 		var crest: PackedVector2Array = PackedVector2Array([
@@ -572,7 +802,6 @@ class _FallbackSilhouette extends Node2D:
 		hull_outline.append(hull[0])
 		draw_polyline(hull_outline, ink, 4.0, true)
 
-		# Faceted glowing core prism.
 		var core_outer: PackedVector2Array = PackedVector2Array([
 			Vector2(0.0, -hh * 0.38),
 			Vector2(hw * 0.46, 0.0),
@@ -588,7 +817,6 @@ class _FallbackSilhouette extends Node2D:
 		])
 		draw_colored_polygon(core_inner, core_fill)
 
-		# Flanking floating glitch monolith shards.
 		var shard_l: PackedVector2Array = PackedVector2Array([
 			Vector2(-hw * 1.24, -hh * 0.12),
 			Vector2(-hw * 1.00, -hh * 0.42),
