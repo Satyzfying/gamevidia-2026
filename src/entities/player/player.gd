@@ -8,6 +8,16 @@ extends CharacterBody2D
 ## Blocking geometry is handled by the arena's StaticBody2D walls via
 ## [method move_and_slide].
 
+signal damaged(amount: int)
+signal died()
+
+@export_group("Combat")
+@export_range(1, 1000, 1) var max_hp: int = 100
+@export_range(1, 1000, 1) var max_ultimate: int = 100
+
+var current_hp: int = 0
+var ultimate_points: int = 0
+
 @export_group("Movement")
 ## Top speed in pixels per second.
 @export var max_speed: float = 320.0
@@ -29,6 +39,57 @@ var input_enabled: bool = true
 func _ready() -> void:
 	# Enemies pursue whatever is in this group; see Enemy._resolve_target().
 	add_to_group(&"player")
+	max_hp = maxi(1, max_hp)
+	max_ultimate = maxi(1, max_ultimate)
+	current_hp = max_hp
+	ultimate_points = 0
+	EventBus.player_hp_changed.emit(current_hp, max_hp)
+	EventBus.ult_bar_changed.emit(ultimate_points, max_ultimate)
+
+
+func is_alive() -> bool:
+	return current_hp > 0
+
+
+## Applies damage and returns the actual HP loss.
+func take_damage(amount: int) -> int:
+	if not is_alive() or amount <= 0:
+		return 0
+	var applied: int = mini(amount, current_hp)
+	current_hp -= applied
+	EventBus.player_hp_changed.emit(current_hp, max_hp)
+	damaged.emit(applied)
+	if current_hp == 0:
+		input_enabled = false
+		velocity = Vector2.ZERO
+		died.emit()
+	return applied
+
+
+## Heals a living player and returns the actual HP restored.
+func heal(amount: int) -> int:
+	if not is_alive():
+		return 0
+	var applied: int = clampi(amount, 0, maxi(0, max_hp - current_hp))
+	if applied > 0:
+		current_hp += applied
+		EventBus.player_hp_changed.emit(current_hp, max_hp)
+	return applied
+
+
+func add_ultimate(amount: int) -> void:
+	var added: int = clampi(amount, 0, maxi(0, max_ultimate - ultimate_points))
+	if is_alive() and added > 0:
+		ultimate_points += added
+		EventBus.ult_bar_changed.emit(ultimate_points, max_ultimate)
+
+
+func spend_ultimate(amount: int) -> bool:
+	if not is_alive() or amount <= 0 or amount > ultimate_points:
+		return false
+	ultimate_points -= amount
+	EventBus.ult_bar_changed.emit(ultimate_points, max_ultimate)
+	return true
 
 
 func _physics_process(delta: float) -> void:
