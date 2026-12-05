@@ -22,6 +22,8 @@ extends Node
 ## Emitted when the locked target changes. [param target] is null when the lock
 ## is released.
 signal target_changed(target: Node2D)
+## Emitted when the player's cycle action changes an existing lock.
+signal target_cycled()
 
 @export_group("Lock")
 ## Furthest distance an enemy can be locked at, in pixels.
@@ -64,7 +66,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled:
 		return
 	if event.is_action_pressed(toggle_action):
+		var previous_target: Node2D = current_target
 		cycle_target()
+		if is_instance_valid(previous_target) and is_instance_valid(current_target) and current_target != previous_target:
+			target_cycled.emit()
 		get_viewport().set_input_as_handled()
 
 

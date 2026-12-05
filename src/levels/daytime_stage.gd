@@ -9,6 +9,7 @@ const ARENA: Rect2 = Rect2(34, 130, 1212, 488)
 const WALL_LAYER: int = 4
 const MAX_NORMAL_ATTACKERS: int = 2
 const WAVE_INTERMISSION_SECONDS: float = 0.65
+const INTRO_MOVE_DISTANCE: float = 24.0
 const SCOUT_DISPLAY_HEIGHT: float = 116.0
 const BOSS_DISPLAY_HEIGHT: float = 160.0
 const SCOUT_COLLIDER_RADIUS: float = 23.0
@@ -49,6 +50,14 @@ var _notice: Label
 var _notice_timer: Timer
 var _left_facing: bool = false
 var _ultimate_ready: bool = false
+var _intro_tutorial_enabled: bool = true
+var _tutorial_active: bool = false
+var _tutorial_hint: Label
+var _tutorial_previous_position: Vector2
+var _tutorial_distance: float = 0.0
+var _tutorial_moved: bool = false
+var _tutorial_switched: bool = false
+var _tutorial_landed_basic: bool = false
 
 
 func _ready() -> void:
@@ -81,6 +90,10 @@ func _ready() -> void:
 	if waves.is_empty():
 		waves = [DaytimeWave.new()]
 	_advance_wave()
+	if _intro_tutorial_enabled:
+		_tutorial_active = true
+		_tutorial_previous_position = _player.position
+		_refresh_tutorial_hint()
 
 
 func _exit_tree() -> void:
@@ -95,7 +108,21 @@ func prepare_for_pause() -> bool:
 	return true
 
 
+## SessionController sets this before adding a fresh stage to the tree.
+func set_intro_tutorial_enabled(enabled: bool) -> void:
+	_intro_tutorial_enabled = enabled
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _tutorial_active and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
+		get_viewport().set_input_as_handled()
+		_drawer.cancel_current_stroke()
+		_end_tutorial()
+
+
 func _process(_delta: float) -> void:
+	if _tutorial_active and not _tutorial_moved:
+		_track_tutorial_movement()
 	if absf(_player.velocity.x) > 6.0 and (_player.velocity.x < 0.0) != _left_facing:
 		_left_facing = _player.velocity.x < 0.0
 		_player_visual.set_facing_left(_left_facing)
@@ -129,6 +156,7 @@ func _spawn_player() -> void:
 	_drawer.stroke_resolved.connect(_on_stroke_resolved)
 	_selector = _player.get_node(^"TargetSelector") as TargetSelector
 	_selector.target_changed.connect(_on_target_changed)
+	_selector.target_cycled.connect(_on_tutorial_target_cycled)
 	_player.damaged.connect(_on_player_damaged)
 	_player.died.connect(_queue_result)
 	add_child(_player)
@@ -192,6 +220,46 @@ func _on_target_changed(target: Node2D) -> void:
 			_target_visual.set_targeted(true)
 			if had_target:
 				EventBus.play_sfx.emit(&"target_switch")
+	_refresh_tutorial_hint()
+
+
+func _track_tutorial_movement() -> void:
+	var movement: Vector2 = _player.position - _tutorial_previous_position
+	_tutorial_previous_position = _player.position
+	_tutorial_distance += maxf(0.0, movement.dot(_player.read_input_direction()))
+	if _tutorial_distance >= INTRO_MOVE_DISTANCE:
+		_tutorial_moved = true
+		_refresh_tutorial_hint()
+
+
+func _on_tutorial_target_cycled() -> void:
+	if _tutorial_active and not _tutorial_switched:
+		_tutorial_switched = true
+		_refresh_tutorial_hint()
+
+
+func _refresh_tutorial_hint() -> void:
+	if not _tutorial_active:
+		return
+	var hint: String
+	if not _tutorial_moved:
+		hint = "Move with WASD.  •  T skips the tutorial."
+	elif not _tutorial_switched and _selector.get_candidates().size() > 1:
+		hint = "Press E to switch targets.  •  T skips."
+	elif not _tutorial_landed_basic:
+		hint = "Drag a straight line with the left mouse button to hit.  •  T skips."
+	else:
+		hint = "Scout defeat +%d charge  •  Lightning %d  •  Love %d  •  T dismisses" % [
+			scout_kill_charge, _player.max_ultimate, _combat.heal_cost,
+		]
+	_tutorial_hint.text = hint
+	_tutorial_hint.show()
+
+
+func _end_tutorial() -> void:
+	if _tutorial_active:
+		_tutorial_active = false
+		_tutorial_hint.hide()
 
 
 func _on_enemy_died(enemy: Enemy) -> void:
@@ -233,6 +301,7 @@ func _update_wave() -> void:
 		return
 	if _scouts.is_empty():
 		if _wave_timer.is_stopped():
+			_end_tutorial()
 			_objective.text = "Wave %d / %d cleared" % [_wave_index + 1, waves.size()]
 			_wave_timer.start(WAVE_INTERMISSION_SECONDS)
 		return
@@ -240,6 +309,7 @@ func _update_wave() -> void:
 	_objective.text = "Wave %d / %d   •   %d left" % [_wave_index + 1, waves.size(), _scouts.size()]
 	for index: int in range(mini(MAX_NORMAL_ATTACKERS, _scouts.size())):
 		_scouts[index].attacks_enabled = true
+	_refresh_tutorial_hint()
 
 
 func _advance_wave() -> void:
@@ -285,6 +355,7 @@ func _finish_stage() -> void:
 	if not is_inside_tree() or is_queued_for_deletion() or _stage_ended:
 		return
 	_stage_ended = true
+	_end_tutorial()
 	_wave_timer.stop()
 	_drawer.input_enabled = false
 	_player.input_enabled = false
@@ -312,6 +383,10 @@ func _on_action_rejected(message: String) -> void:
 
 
 func _on_action_resolved(spell: StringName) -> void:
+	if (_tutorial_active and not _tutorial_landed_basic
+		and (spell == EventBus.SPELL_HORIZONTAL or spell == EventBus.SPELL_VERTICAL)):
+		_tutorial_landed_basic = true
+		_refresh_tutorial_hint()
 	_notice.hide()
 	_controls_guide.highlight_pattern(spell)
 	_player_visual.play_spell_pose(spell)
@@ -382,6 +457,11 @@ func _build_interface() -> void:
 	_notice = _make_label(guide_layer, Vector2(370, 75), Vector2(540, 28), 18)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.hide()
+	if _intro_tutorial_enabled:
+		_tutorial_hint = _make_label(guide_layer, Vector2(285, 104), Vector2(710, 26), 18)
+		_tutorial_hint.name = &"TutorialHint"
+		_tutorial_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_tutorial_hint.hide()
 	_controls_guide = ControlsGuide.new()
 	_controls_guide.name = &"ControlsGuide"
 	_controls_guide.scout_kill_charge = scout_kill_charge

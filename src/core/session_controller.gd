@@ -19,6 +19,7 @@ var _state: State = State.MAIN_MENU
 var _active_scene: Node
 var _pause_menu: Node
 var _transition_pending: bool = false
+var _has_started_gameplay: bool = false
 
 
 func _enter_tree() -> void:
@@ -203,6 +204,10 @@ func _instantiate_scene(next_state: State) -> Node:
 				return null
 			Signal(scene, &"play_requested").connect(_on_screen_requested.bind(scene, State.PLAYING))
 		State.PLAYING:
+			# A future story intro can finish before the Main Menu requests this transition.
+			if scene.has_method(&"set_intro_tutorial_enabled"):
+				scene.call(&"set_intro_tutorial_enabled", not _has_started_gameplay)
+			_has_started_gameplay = true
 			if scene.has_signal(&"pause_requested"):
 				Signal(scene, &"pause_requested").connect(_on_stage_pause_requested.bind(scene))
 			scene.tree_exiting.connect(_on_gameplay_exiting.bind(scene))

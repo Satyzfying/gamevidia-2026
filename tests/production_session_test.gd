@@ -42,6 +42,13 @@ func _run() -> void:
 	var mascot: MascotVisual = player.get_node(^"MascotVisual") as MascotVisual
 	var opponents: Node = stage.get_node(^"Opponents")
 	var guide: Node = stage.get_node(^"ControlsGuide")
+	var tutorial: Label = stage.find_child("TutorialHint", true, false) as Label
+	_expect(tutorial != null and tutorial.visible and tutorial.text.begins_with("Move with WASD"),
+		"The first play shows a movement hint despite the automatic lock")
+	if tutorial == null:
+		session.queue_free()
+		quit(1)
+		return
 	_expect(guide.get(&"scout_kill_charge") == 75 and guide.get(&"heal_charge_cost") == 25,
 		"Production controls guide reflects actual combat charge rules")
 	_expect(int(player.get(&"current_hp")) == 100 and opponents.get_child_count() == 2, "Fresh stage has player and both scouts")
@@ -55,6 +62,7 @@ func _run() -> void:
 	await _frames(12)
 	Input.action_release(&"move_right")
 	_expect(player.position.x > starting_position.x + 10.0, "Actual WASD action moves the assembled player")
+	_expect(tutorial.text.begins_with("Press E"), "Actual displacement advances the intro to manual targeting")
 	var scout: Node2D = opponents.get_child(0) as Node2D
 	var scout_visual: EnemyVisual = scout.get_node(^"EnemyVisual") as EnemyVisual
 	var scout_height: float = scout_visual.display_height
@@ -94,15 +102,25 @@ func _run() -> void:
 	_mouse(true)
 	_mouse(false)
 	_expect(_has_effect(audio, &"invalid_gesture"), "A rejected stroke plays its feedback")
+	_expect(not bool(stage.get(&"_tutorial_landed_basic")), "An invalid gesture cannot advance the tutorial")
 	var selector: Node = player.get_node(^"TargetSelector")
 	selector.call(&"cycle_target")
 	_expect(_has_effect(audio, &"target_switch"), "Changing lock-on targets plays its feedback")
-	selector.call(&"cycle_target")
+	_expect(tutorial.text.begins_with("Press E"), "A lock change outside the E input path cannot complete the targeting hint")
+	_key(KEY_E)
+	_expect(tutorial.text.begins_with("Drag a straight line"), "Manual E cycling advances to the basic spell hint")
+	selector.call(&"clear_target")
+	var combat: Node = stage.get(&"_combat") as Node
+	_expect(not bool(combat.call(&"resolve_spell", &"horizontal"))
+		and tutorial.text.begins_with("Drag a straight line"), "A rejected basic cast cannot finish the spell hint")
+	selector.call(&"acquire_nearest")
 	_mouse(true)
 	_extend()
 	_mouse(false)
 	_expect(_cast_count == 1 and scout.get(&"current_hp") == 36 and binding.get(&"current_ult_points") == 0,
 		"Fresh drag after resume applies damage without charging the gauge")
+	_expect("+75 charge" in tutorial.text and "Lightning 100" in tutorial.text and "Love 25" in tutorial.text,
+		"An applied basic cast completes the exercise and shows the resource rules")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_HORIZONTAL
 		and scout_visual.get_pose_slot() == EnemyVisual.PoseSlot.POSE_2,
 		"Applied horizontal damage shows its artist pose and the scout hit pose")
@@ -142,6 +160,7 @@ func _run() -> void:
 		"Second scout defeat fills and clamps the gauge even after using Love")
 
 	await _pause_intermission(session, stage, 3)
+	_expect(not tutorial.visible, "Wave 2 starts with the regular guide and no intro hint")
 	await _check_and_clear_wave(session, stage, 3, 75)
 	await _pause_intermission(session, stage, 4)
 	await _check_and_clear_wave(session, stage, 4, 90)
@@ -200,6 +219,8 @@ func _run() -> void:
 	_expect(not _has_effect(audio, &"victory") and not audio._music_player.has_stream_playback(),
 		"Restart cuts the outcome stinger and stages start without BGM")
 	_expect(not _has_effect(audio, &"ultimate_attack"), "Restart clears the previous Lightning voice")
+	_expect(fresh.find_child("TutorialHint", true, false) == null and fresh.has_node(^"ControlsGuide"),
+		"Restart keeps the controls guide available and bypasses the one-time lesson")
 	for child: Node in fresh.get_node(^"Opponents").get_children():
 		child.call(&"die")
 	fresh_player.call(&"take_damage", 1000)
@@ -217,6 +238,7 @@ func _run() -> void:
 	await _frames(3)
 	await _test_lightning_kill_reward()
 	await _test_two_wave_configuration()
+	await _test_tutorial_skip()
 	await _test_configured_music(source, audio)
 	# Let the headless audio driver retire canceled playbacks before its shutdown.
 	await create_timer(0.25).timeout
@@ -228,6 +250,8 @@ func _run() -> void:
 func _pause_intermission(session: Node, stage: Node, next_count: int) -> void:
 	var opponents: Node = stage.get_node(^"Opponents")
 	var timer: Timer = stage.get_node(^"WaveIntermission") as Timer
+	var player: Node = stage.get_node(^"Player")
+	var starting_hp: int = player.get(&"current_hp")
 	_key(KEY_ESCAPE)
 	await _frames(4)
 	var time_left: float = timer.time_left
@@ -240,6 +264,8 @@ func _pause_intermission(session: Node, stage: Node, next_count: int) -> void:
 	await _frames(44)
 	_expect(not paused and opponents.get_child_count() == next_count and timer.is_stopped(),
 		"Resuming advances the encounter exactly once")
+	_expect(player.get(&"current_hp") == starting_hp and player.get(&"ultimate_points") == 100,
+		"Intermission and next-wave entry preserve the player's HP and charge")
 
 
 func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int) -> void:
@@ -355,6 +381,40 @@ func _test_two_wave_configuration() -> void:
 	await _frames(3)
 
 
+func _test_tutorial_skip() -> void:
+	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var stage: Node = scene.instantiate()
+	root.add_child(stage)
+	var tutorial: Label = stage.find_child("TutorialHint", true, false) as Label
+	var opponents: Node = stage.get_node(^"Opponents")
+	opponents.get_child(1).queue_free()
+	Input.action_press(&"move_right")
+	await _frames(12)
+	Input.action_release(&"move_right")
+	_expect(tutorial != null and tutorial.text.begins_with("Drag a straight line"),
+		"The lesson can teach spells when only one target remains")
+	if tutorial == null:
+		stage.queue_free()
+		await _frames(3)
+		return
+
+	var casts_before_skip: int = _cast_count
+	_mouse(true)
+	_extend()
+	_key(KEY_T)
+	_mouse(false)
+	await _frames(2)
+	_expect(not tutorial.visible and _cast_count == casts_before_skip,
+		"Skipping consumes the key and discards an in-progress gesture")
+	_mouse(true)
+	_extend()
+	_mouse(false)
+	_expect(_cast_count == casts_before_skip + 1 and opponents.get_child(0).get(&"current_hp") == 36,
+		"A fresh gesture still works immediately after dismissing the tutorial")
+	stage.queue_free()
+	await _frames(3)
+
+
 func _test_configured_music(source: PackedScene, audio: AUDIO_SCRIPT) -> void:
 	var session: Node = source.instantiate()
 	var music: Node = session.get_node(^"DaytimeAudio")
@@ -404,6 +464,7 @@ func _frames(count: int) -> void:
 func _key(code: Key) -> void:
 	var event: InputEventKey = InputEventKey.new()
 	event.keycode = code
+	event.physical_keycode = code
 	event.pressed = true
 	root.push_input(event)
 
