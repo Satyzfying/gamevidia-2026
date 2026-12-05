@@ -161,6 +161,52 @@ func _test_vis09_enemy_visual() -> void:
 	_assert(boss.get_archetype() == EnemyVisual.Archetype.BOSS, "VIS-09: BOSS archetype set")
 	_assert(is_equal_approx(boss.display_height, EnemyVisual.DEFAULT_BOSS_HEIGHT), "VIS-09: default BOSS height")
 
+	# Verify all 3 imported provisional enemy presets (12 normalized 256x256 sprites)
+	var preset_checks: Array[int] = [
+		EnemyVisual.EnemyPreset.ROBOT,
+		EnemyVisual.EnemyPreset.STRAWBERRY,
+		EnemyVisual.EnemyPreset.SUITED,
+	]
+	for preset_val: int in preset_checks:
+		var ev: EnemyVisual = EnemyVisual.new()
+		ev.display_height = 104.0
+		ev.set_enemy_preset(preset_val as EnemyVisual.EnemyPreset)
+		root.add_child(ev)
+		await process_frame
+		_assert(ev.uses_artist_textures() and ev.get_sprite().visible, "ASSET-08: preset %d renders artist sprite" % preset_val)
+		_assert(ev.get_sprite().texture == ev.idle_texture and ev.idle_texture != null, "ASSET-08: preset %d defaults to pose_1" % preset_val)
+		_assert(ev.idle_texture.get_size() == Vector2(256.0, 256.0), "ASSET-08: preset %d normalized 256x256" % preset_val)
+		ev.set_pose_slot(EnemyVisual.PoseSlot.POSE_2)
+		_assert(ev.get_sprite().texture == ev.pose_2_texture and ev.pose_2_texture != null, "ASSET-08: preset %d switches to pose_2" % preset_val)
+		ev.play_pose_2(0.06)
+		await create_timer(0.10).timeout
+		_assert(ev.get_pose_slot() == EnemyVisual.PoseSlot.POSE_1, "ASSET-08: preset %d play_pose_2 returns to pose_1" % preset_val)
+		ev.set_silhouette_enabled(true, true)
+		_assert(ev.is_silhouette_enabled() and ev.get_sprite().texture == ev.silhouette_1_texture, "ASSET-08: preset %d silhouette_1 active" % preset_val)
+		ev.play_silhouette_pulse(0.08, true)
+		await create_timer(0.14).timeout
+		_assert(not ev.is_silhouette_enabled() and ev.get_sprite().texture == ev.idle_texture, "ASSET-08: preset %d silhouette pulse restores pose_1" % preset_val)
+		ev.queue_free()
+	await process_frame
+
+	var enemy_paths: Array[String] = [
+		"res://assets/sprites/enemies/robot_pose_1.png",
+		"res://assets/sprites/enemies/robot_pose_2.png",
+		"res://assets/sprites/enemies/robot_silhouette_1.png",
+		"res://assets/sprites/enemies/robot_silhouette_2.png",
+		"res://assets/sprites/enemies/strawberry_pose_1.png",
+		"res://assets/sprites/enemies/strawberry_pose_2.png",
+		"res://assets/sprites/enemies/strawberry_silhouette_1.png",
+		"res://assets/sprites/enemies/strawberry_silhouette_2.png",
+		"res://assets/sprites/enemies/suited_pose_1.png",
+		"res://assets/sprites/enemies/suited_pose_2.png",
+		"res://assets/sprites/enemies/suited_silhouette_1.png",
+		"res://assets/sprites/enemies/suited_silhouette_2.png",
+	]
+	for e_path: String in enemy_paths:
+		var e_uid: int = ResourceLoader.get_resource_uid(e_path)
+		_assert(e_uid != ResourceUID.INVALID_ID and ResourceUID.get_id_path(e_uid) == e_path, "ASSET-08: UID valid for %s" % e_path)
+
 	var test_tex: Texture2D = ResourceLoader.load("res://assets/sprites/mascot/mascot_idle.png") as Texture2D
 	boss.idle_texture = test_tex
 	_assert(boss.uses_artist_textures() and boss.get_sprite().visible, "VIS-09: artist texture drop-in activates sprite")
@@ -324,8 +370,7 @@ class _Day2PreviewHarness extends Node2D:
 	var _camera: Camera2D = null
 	var _player: PlayerVisual = null
 	var _mascot: MascotVisual = null
-	var _mob: EnemyVisual = null
-	var _boss: EnemyVisual = null
+	var _enemies: Array[EnemyVisual] = []
 	var _feedback: CombatFeedback = null
 	var _guide: ControlsGuide = null
 	var _pause_menu: PauseMenu = null
@@ -333,14 +378,14 @@ class _Day2PreviewHarness extends Node2D:
 	var _status_label: Label = null
 	var _target_index: int = 0
 	var _bgm_mode: int = 0
-	var _mob_defeated: bool = false
+	var _first_defeated: bool = false
 
 	func _ready() -> void:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		_setup_audio()
 		_setup_stage()
 		_update_target_highlight()
-		_update_status("Ready | Press 1-6 spells/enemy, E Target, H Guide, B BGM, V/G Outcome, Esc Pause, Q Quit")
+		_update_status("Ready | 1-6 Spells/Defeat, P Pose2, S Silhouette, E Target, H Guide, B BGM, V/G Outcome, Esc Pause, Q Quit")
 
 	func _setup_audio() -> void:
 		var am_script: Script = ResourceLoader.load("res://src/core/audio_manager.gd") as Script
@@ -374,17 +419,19 @@ class _Day2PreviewHarness extends Node2D:
 		_mascot.position = Vector2(360.0, 420.0)
 		add_child(_mascot)
 
-		_mob = EnemyVisual.new()
-		_mob.set_archetype(EnemyVisual.Archetype.MOB)
-		_mob.position = Vector2(740.0, 430.0)
-		_mob.set_facing_left(true)
-		add_child(_mob)
-
-		_boss = EnemyVisual.new()
-		_boss.set_archetype(EnemyVisual.Archetype.BOSS)
-		_boss.position = Vector2(960.0, 385.0)
-		_boss.set_facing_left(true)
-		add_child(_boss)
+		var enemy_specs: Array[Dictionary] = [
+			{"preset": EnemyVisual.EnemyPreset.ROBOT, "pos": Vector2(680.0, 445.0), "h": 106.0},
+			{"preset": EnemyVisual.EnemyPreset.STRAWBERRY, "pos": Vector2(845.0, 395.0), "h": 106.0},
+			{"preset": EnemyVisual.EnemyPreset.SUITED, "pos": Vector2(1015.0, 435.0), "h": 108.0},
+		]
+		for spec: Dictionary in enemy_specs:
+			var ev: EnemyVisual = EnemyVisual.new()
+			ev.display_height = float(spec["h"])
+			ev.set_enemy_preset(int(spec["preset"]) as EnemyVisual.EnemyPreset)
+			ev.position = spec["pos"] as Vector2
+			ev.set_facing_left(false)
+			add_child(ev)
+			_enemies.append(ev)
 
 		_feedback = CombatFeedback.new()
 		add_child(_feedback)
@@ -417,11 +464,12 @@ class _Day2PreviewHarness extends Node2D:
 		info_layer.add_child(_status_label)
 
 	func _active_enemy() -> EnemyVisual:
-		return _mob if _target_index == 0 else _boss
+		return _enemies[_target_index % _enemies.size()]
 
 	func _update_target_highlight() -> void:
-		_mob.set_targeted(_target_index == 0 and not _mob_defeated)
-		_boss.set_targeted(_target_index == 1)
+		for i: int in range(_enemies.size()):
+			var is_sel: bool = (i == _target_index) and not (i == 0 and _first_defeated)
+			_enemies[i].set_targeted(is_sel)
 
 	func _play_sfx(id: StringName) -> void:
 		if _audio != null:
@@ -487,25 +535,28 @@ class _Day2PreviewHarness extends Node2D:
 		match k.keycode:
 			KEY_1:
 				_player.play_attack_pose()
+				target.play_pose_2(0.32)
 				_feedback.play_horizontal_slash(target.global_position)
 				_feedback.play_hit(target.get_visual_target())
 				_feedback.show_damage(target.global_position + Vector2(0.0, -34.0), 22)
 				_guide.highlight_pattern(&"horizontal")
 				_play_sfx(&"spell_cast")
 				_play_sfx(&"attack_impact")
-				_update_status("Horizontal Slash + hit flash + SFX")
+				_update_status("Horizontal Slash + Pose 2 + hit flash + SFX")
 			KEY_2:
 				_player.play_attack_pose()
+				target.play_pose_2(0.32)
 				_feedback.play_vertical_slash(target.global_position)
 				_feedback.play_hit(target.get_visual_target())
 				_feedback.show_damage(target.global_position + Vector2(0.0, -34.0), 30)
 				_guide.highlight_pattern(&"vertical")
 				_play_sfx(&"attack_impact")
 				_play_sfx(&"enemy_hit")
-				_update_status("Vertical Cleave + enemy_hit SFX")
+				_update_status("Vertical Cleave + Pose 2 + enemy_hit SFX")
 			KEY_3:
 				_player.set_ultimate_ready(true)
 				_mascot.set_ultimate_ready(true)
+				target.play_silhouette_pulse(0.42, true)
 				_feedback.play_lightning_strike(target.global_position)
 				_feedback.play_ultimate(target.global_position)
 				_feedback.play_hit(target.get_visual_target())
@@ -513,7 +564,7 @@ class _Day2PreviewHarness extends Node2D:
 				_feedback.shake_camera(_camera, 9.0, 0.22)
 				_guide.highlight_pattern(&"lightning")
 				_play_sfx(&"ultimate_attack")
-				_update_status("Lightning Ultimate + shake + SFX")
+				_update_status("Lightning Ultimate + Silhouette pulse + shake + SFX")
 			KEY_4:
 				_feedback.play_heal_pulse(_player.global_position)
 				_feedback.show_heal(_player.global_position + Vector2(0.0, -42.0), 25)
@@ -528,20 +579,33 @@ class _Day2PreviewHarness extends Node2D:
 				_play_sfx(&"player_hit")
 				_update_status("Enemy Telegraph + Player Hit feedback")
 			KEY_6:
-				_mob_defeated = not _mob_defeated
-				if _mob_defeated:
-					_mob.play_defeat_effect()
+				_first_defeated = not _first_defeated
+				if _first_defeated:
+					_enemies[0].play_defeat_effect()
 					_play_sfx(&"enemy_defeat")
-					_update_status("Mob Defeated visual + SFX (press 6 again to reset)")
+					_update_status("Enemy 1 Defeated visual + SFX (press 6 again to reset)")
 				else:
-					_mob.reset_visual()
-					_update_status("Mob reset to IDLE")
+					_enemies[0].reset_visual()
+					_update_status("Enemy 1 reset to Pose 1")
 				_update_target_highlight()
+			KEY_P:
+				var next_slot: EnemyVisual.PoseSlot = (
+					EnemyVisual.PoseSlot.POSE_2
+					if target.get_pose_slot() == EnemyVisual.PoseSlot.POSE_1
+					else EnemyVisual.PoseSlot.POSE_1
+				)
+				target.set_pose_slot(next_slot)
+				_update_status("Toggled target pose -> %s" % ("POSE_2" if next_slot == EnemyVisual.PoseSlot.POSE_2 else "POSE_1"))
+			KEY_S:
+				var next_sil: bool = not target.is_silhouette_enabled()
+				target.set_silhouette_enabled(next_sil, true)
+				_update_status("Toggled optional silhouette state -> %s" % ("ON (alternating)" if next_sil else "OFF"))
 			KEY_E:
-				_target_index = 1 - _target_index
+				_target_index = (_target_index + 1) % _enemies.size()
 				_update_target_highlight()
 				_play_sfx(&"target_switch")
-				_update_status("Target switched -> %s" % ("Mob" if _target_index == 0 else "Boss"))
+				var names: Array[String] = ["Robot (provisional)", "Strawberry (provisional)", "Suited (provisional)"]
+				_update_status("Target switched -> %s" % names[_target_index])
 			KEY_B:
 				_bgm_mode = (_bgm_mode + 1) % 3
 				if _audio != null:
