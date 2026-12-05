@@ -309,7 +309,16 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 		var intro_duration: float = outcome.call(&"get_victory_intro_duration") if is_victory \
 			else outcome.call(&"get_defeat_intro_duration")
 		var clip_duration: float = voice.stream.get_length()
-		await create_timer(maxf(intro_duration, clip_duration) + 0.25).timeout
+		# The audio driver and SceneTree timer can advance at different rates under load.
+		var deadline_ms: int = Time.get_ticks_msec() + ceili((maxf(intro_duration, clip_duration) + 2.0) * 1000.0)
+		while (is_instance_valid(outcome) and Time.get_ticks_msec() < deadline_ms
+			and (finished.is_empty() or bool(outcome.call(&"is_intro_playing")))):
+			await process_frame
+		_expect(is_instance_valid(outcome), "The outcome stays active until its animation and cue finish")
+		if not is_instance_valid(outcome):
+			session.queue_free()
+			await _frames(3)
+			return
 		var menu_button: Button = outcome.find_child("MainMenuButton", true, false) as Button
 		_expect(_screen(session) == outcome and not bool(outcome.call(&"is_intro_playing"))
 			and menu_button != null and not menu_button.disabled,
