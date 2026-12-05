@@ -25,19 +25,20 @@ func _run() -> void:
 	_expect(not bool(combat.call(&"resolve_spell", &"lightning")), "Lightning rejects insufficient charge")
 	_expect(not bool(combat.call(&"resolve_spell", &"")), "Invalid spell has no effect")
 	_expect(bool(combat.call(&"resolve_spell", &"horizontal"))
-		and enemy.get(&"current_hp") == 76 and player.get(&"ultimate_points") == 0, "Horizontal deals damage without charge")
+		and enemy.get(&"current_hp") == 76 and player.get(&"ultimate_points") == 15,
+		"A basic hit deals damage and earns its on-hit charge once")
 	_expect(bool(combat.call(&"resolve_spell", &"vertical"))
-		and enemy.get(&"current_hp") == 46 and player.get(&"ultimate_points") == 0, "Vertical deals damage without charge")
-	player.call(&"take_damage", 20)
-	_expect(not bool(combat.call(&"resolve_spell", &"love")) and player.get(&"current_hp") == 80
-		and player.get(&"ultimate_points") == 0, "Healing needs charge")
-	player.call(&"add_ultimate", 50)
-	_expect(bool(combat.call(&"resolve_spell", &"love")) and player.get(&"current_hp") == 100
-		and player.get(&"ultimate_points") == 25, "Love clamps healing and spends charge")
-	_expect(not bool(combat.call(&"resolve_spell", &"love")) and player.get(&"ultimate_points") == 25, "Full HP keeps charge")
+		and enemy.get(&"current_hp") == 46 and player.get(&"ultimate_points") == 30,
+		"Vertical deals damage and earns its on-hit charge")
+	_expect(not bool(combat.call(&"resolve_spell", &"love")) and player.get(&"current_hp") == 100
+		and player.get(&"ultimate_points") == 30, "Full HP keeps charge")
+	player.call(&"take_damage", 80)
+	_expect(bool(combat.call(&"resolve_spell", &"love")) and player.get(&"current_hp") == 55
+		and player.get(&"ultimate_points") == 5, "Love clamps healing, spends charge, and earns no charge")
 	player.call(&"add_ultimate", 100)
 	_expect(bool(combat.call(&"resolve_spell", &"lightning")) and enemy.is_queued_for_deletion()
-		and enemy.get(&"current_hp") == 0 and player.get(&"ultimate_points") == 0, "Lightning consumes a full gauge on a valid target")
+		and enemy.get(&"current_hp") == 0 and player.get(&"ultimate_points") == 0,
+		"Lethal Lightning spends the full gauge and awards no kill bonus")
 	player.call(&"add_ultimate", 100)
 	_expect(not bool(combat.call(&"resolve_spell", &"lightning")) and player.get(&"ultimate_points") == 100,
 		"Target loss never consumes the gauge")

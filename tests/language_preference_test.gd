@@ -120,7 +120,7 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
 	var guide: ControlsGuide = stage.get_node(^"ControlsGuide") as ControlsGuide
 	var heading: Label = _find_label(guide, "Controls ([H] Hide)")
-	var reward: Label = _find_label(guide, "Defeat scouts: +75 charge each")
+	var reward: Label = _find_label(guide, "Basic hits: +15 charge each")
 	_expect(hint != null and heading != null and reward != null, "The saved gameplay stage loads the real guide and tutorial")
 	if hint == null or heading == null or reward == null:
 		session.queue_free()
@@ -133,14 +133,14 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	await process_frame
 	_check_label(hint, "Gunakan WASD untuk bergerak.  •  T lewati tutorial.")
 	_check_label(heading, "Kontrol ([H] Sembunyikan)")
-	_check_label(reward, "Kalahkan scout: +75 poin per musuh")
+	_check_label(reward, "Serangan dasar: +15 poin per serangan")
 	guide.set_expanded(false)
 	var collapsed: Label = _find_label(guide, "[H] Controls")
 	_check_label(collapsed, "[H] Kontrol")
 	preference.prepare_stage_text(42, 100, 15)
 	_expect(TranslationServer.translate(&"Heart Loop: Heal (15 charge)") == &"Heart Loop: Pulihkan HP (15 poin)"
-		and TranslationServer.translate(&"Scout defeat +42 charge  •  Lightning 100  •  Love 15  •  T dismisses")
-			== &"Kalahkan scout: +42 poin  •  Lightning 100  •  Love 15  •  T tutup",
+		and TranslationServer.translate(&"Basic hit +42 charge  •  Lightning 100  •  Love 15  •  T dismisses")
+			== &"Serangan dasar +42 poin  •  Lightning 100  •  Love 15  •  T tutup",
 		"Localized gameplay copy uses the stage's configured values and fixed spell names")
 	_expect(TranslationServer.translate(&"Victory") == &"Victory"
 		and TranslationServer.translate(&"Game Over") == &"Game Over", "Outcome labels retain their MVP text")
