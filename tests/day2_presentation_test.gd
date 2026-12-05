@@ -412,7 +412,7 @@ func _test_vis12_outcome_screen() -> void:
 	var content_panel: PanelContainer = screen.find_child("ContentPanel", true, false) as PanelContainer
 
 	_assert(not screen.apply_placeholder_theme, "UI-CLEANUP-01: OutcomeScreen disables AI-designed placeholder theme by default")
-	_assert(screen.outcome_panel_texture == null, "ASSET-12: Unverified easel asset remains excluded (outcome_panel_texture null)")
+	_assert(screen.outcome_panel_texture == null, "ASSET-12: Temporary Figma easel placeholder remains excluded (outcome_panel_texture null)")
 	_assert(not restart_btn.has_theme_stylebox_override(&"normal") and not menu_btn.has_theme_stylebox_override(&"normal"), "UI-CLEANUP-01: OutcomeScreen buttons use unstyled Godot defaults while easel pending")
 	_assert(content_panel != null and not content_panel.has_theme_stylebox_override(&"panel"), "UI-CLEANUP-01: OutcomeScreen panel omits AI-designed StyleBoxFlat while easel pending")
 	_assert(next_btn != null and not next_btn.visible and next_btn.focus_mode == Control.FOCUS_NONE, "ASSET-12: NextStageButton stays hidden and non-focusable in 1-stage MVP")
@@ -511,6 +511,26 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(timed_hero != null and is_equal_approx(timed_hero.modulate.a, 1.0), "ASSET-12 Amendment: Completing Defeat intro restores MC opacity to 1.0")
 	var defeat_vig: ColorRect = timed_screen.find_child("DefeatVignette", true, false) as ColorRect
 	_assert(defeat_vig != null and defeat_vig.visible, "ASSET-12 Amendment: Defeat vignette active at resting state")
+
+	# ASSET-12 Amendment: Verify replaceable outcome_panel_texture slot + configurable layout/transforms.
+	var custom_tex: Texture2D = ResourceLoader.load("res://assets/sprites/backgrounds/daytime_bg.png") as Texture2D
+	timed_screen.outcome_panel_texture = custom_tex
+	timed_screen.outcome_panel_rect_victory = Rect2(400.0, 20.0, 1120.0, 1000.0)
+	timed_screen.outcome_content_offset = Vector2(12.0, -18.0)
+	timed_screen.outcome_title_offset = Vector2(0.0, 16.0)
+	timed_screen.outcome_button_group_offset = Vector2(0.0, 24.0)
+	timed_screen.panel_resting_offset = Vector2(8.0, -6.0)
+	timed_screen.panel_resting_scale = 0.95
+	timed_screen.apply_panel_layout()
+	var easel_layer: Control = timed_screen.find_child("EaselLayer", true, false) as Control
+	var easel_tex_rect: TextureRect = timed_screen.find_child("OutcomeEaselTexture", true, false) as TextureRect
+	var panel_stage: Control = timed_screen.find_child("PanelStage", true, false) as Control
+	var title_offset: MarginContainer = timed_screen.find_child("OutcomeTitleOffset", true, false) as MarginContainer
+	var btn_offset: MarginContainer = timed_screen.find_child("OutcomeButtonGroupOffset", true, false) as MarginContainer
+	_assert(easel_layer != null and easel_layer.visible and easel_tex_rect != null and easel_tex_rect.texture == custom_tex, "ASSET-12 Amendment: Replaceable outcome_panel_texture slot activates cleanly")
+	_assert(panel_stage != null and panel_stage.position == Vector2(8.0, -6.0) and panel_stage.scale.is_equal_approx(Vector2(0.95, 0.95)), "ASSET-12 Amendment: Outcome panel resting transforms remain configurable")
+	_assert(title_offset != null and title_offset.get_theme_constant(&"margin_top") == 16 and btn_offset != null and btn_offset.get_theme_constant(&"margin_top") == 24, "ASSET-12 Amendment: Title and button positioning remain configurable for final art")
+
 	timed_screen.queue_free()
 	await process_frame
 

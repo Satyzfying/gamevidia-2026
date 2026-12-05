@@ -9,10 +9,14 @@ extends Control
 ##     brief, configurable, gentle opacity flicker during collapse, black inner vignette,
 ##     and background zoom per Quinta's final character expression direction).
 ##
-## Provenance & Policy Guardrails:
-##   - Unverified easel asset `57945.png` (`download 1`/`download 2`) is strictly excluded.
-##   - `outcome_panel_texture` provides a drop-in slot for an approved human-authored easel
-##     asset; while null, the screen retains Godot's bare unstyled native `PanelContainer`.
+## Asset & Policy Guardrails:
+##   - Figma's wooden easel (`57945.png` / `download 1` / `download 2`) is intentionally a
+##     temporary placeholder and is strictly excluded from the repo and exported builds.
+##   - `outcome_panel_texture` provides a replaceable drop-in texture slot for the upcoming
+##     original human-authored outcome artwork, paired with configurable panel rect, title
+##     positioning, button positioning, and animation transform exports.
+##   - While `outcome_panel_texture` is null, retains Godot's temporary native `PanelContainer`
+##     for development previews.
 ##   - Does NOT fabricate gameplay HUD values (no fake HP hearts or Ult gauge proxies).
 ##   - Preserves `restart_requested()`, `main_menu_requested()`, `set_outcome(is_victory)`,
 ##     and all existing scene node contracts without altering SessionController or Audio.
@@ -25,8 +29,8 @@ const DEFAULT_VICTORY_TITLE: String = "Victory"
 const DEFAULT_VICTORY_MESSAGE: String = "You completed the stage. Play again or return to the main menu."
 
 const DEFAULT_DEFEAT_BADGE: String = "DEFEATED"
-## Preserves INT-03 temporary placeholder contract ("Game Over") while easel is null;
-## switches to Figma 129:265 "Defeat" automatically once an approved easel texture is assigned.
+## Preserves INT-03 temporary placeholder contract ("Game Over") while final panel art is pending;
+## switches to Figma 129:265 "Defeat" automatically once final outcome_panel_texture is assigned.
 const DEFAULT_DEFEAT_TITLE: String = "Game Over"
 const EASEL_DEFEAT_TITLE: String = "Defeat"
 const DEFAULT_DEFEAT_MESSAGE: String = "You fell in battle. Try again or return to the main menu."
@@ -42,7 +46,7 @@ const FIGMA_SIZE: Vector2 = Vector2(1920.0, 1080.0)
 const FONT_PERMANENT_MARKER: FontFile = preload("res://assets/fonts/PermanentMarker-Regular.ttf")
 const FONT_KAVOON: FontFile = preload("res://assets/fonts/Kavoon-Regular.ttf")
 
-# Verified human-authored artist textures (zero AI-generated media; zero unverified easel).
+# Verified human-authored artist textures (zero AI-generated media; placeholder easel excluded).
 const DEFAULT_BACKDROP_TEXTURE: Texture2D = preload("res://assets/sprites/backgrounds/daytime_bg.png")
 const DEFAULT_CLOUDS_TEXTURE: Texture2D = preload("res://assets/sprites/backgrounds/daytime_clouds.png")
 const DEFAULT_VICTORY_PLAYER_TEXTURE: Texture2D = preload("res://assets/sprites/ui/outcome_player_victory.png")
@@ -54,7 +58,7 @@ const DEFAULT_VICTORY_EMBLEM_TEXTURE: Texture2D = preload("res://assets/sprites/
 const DEFAULT_DEFEAT_EMBLEM_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_idle.png")
 const DEFAULT_HIGHLIGHT_TEXTURE: Texture2D = preload("res://assets/sprites/ui/pause/pause_menu_highlight.png")
 
-# Akbar's verified Figma Result (125:7) typography & highlight colors (used on approved easel).
+# Akbar's verified Figma Result (125:7) typography & highlight colors (used with final outcome panel art).
 const COLOR_FIGMA_VICTORY_TITLE: Color = Color(0.9333, 0.4627, 0.3333, 1.0) # #EE7655
 const COLOR_FIGMA_DEFEAT_TITLE: Color = Color(0.6588, 0.0392, 0.0392, 1.0) # #A80A0A
 const COLOR_FIGMA_BUTTON_TEXT: Color = Color(0.4549, 0.1255, 0.1255, 1.0) # #742020
@@ -159,7 +163,7 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 @export_range(0.10, 0.80, 0.02, "suffix:s") var defeat_flicker_pulse_duration: float = 0.36
 @export_range(0.15, 0.85, 0.05) var defeat_flicker_min_alpha: float = 0.35
 
-@export_group("Artist Assets & Replaceable Easel Slot")
+@export_group("Artist Assets & Replaceable Outcome Panel Slot")
 @export var use_artist_backdrop: bool = true
 @export var show_character_accent: bool = true
 @export var backdrop_texture: Texture2D = DEFAULT_BACKDROP_TEXTURE
@@ -172,9 +176,31 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 @export var victory_emblem_texture: Texture2D = DEFAULT_VICTORY_EMBLEM_TEXTURE
 @export var defeat_emblem_texture: Texture2D = DEFAULT_DEFEAT_EMBLEM_TEXTURE
 @export var highlight_banner_texture: Texture2D = DEFAULT_HIGHLIGHT_TEXTURE
-## Drop-in slot for an approved human-authored easel/canvas PNG once provenance is verified.
-## While null, retains Godot's bare unstyled native PanelContainer (57945.png strictly excluded).
+## Replaceable texture slot for the upcoming original human-authored outcome panel artwork.
+## While null, retains Godot's temporary native PanelContainer (Figma wooden easel placeholder excluded).
 @export var outcome_panel_texture: Texture2D = null
+
+@export_group("Replaceable Outcome Panel Layout & Transforms")
+## 1920x1080 Figma-space placement rect for outcome_panel_texture on Victory / Defeat.
+@export var outcome_panel_rect_victory: Rect2 = Rect2(461.0, -7.0, 998.0, 1398.0)
+@export var outcome_panel_rect_defeat: Rect2 = Rect2(461.0, -55.0, 998.0, 1398.0)
+## 1920x1080 Figma-space size for the active button highlight banner when outcome_panel_texture is assigned.
+@export var outcome_panel_highlight_size: Vector2 = Vector2(394.0, 44.0)
+## Configurable pixel offsets for overall content, title, and button group to align with final artwork.
+@export var outcome_content_offset: Vector2 = Vector2.ZERO
+@export var outcome_title_offset: Vector2 = Vector2.ZERO
+@export var outcome_button_group_offset: Vector2 = Vector2.ZERO
+@export_range(0, 64, 1, "suffix:px") var outcome_section_separation: int = 20
+@export_range(0, 64, 1, "suffix:px") var outcome_button_separation: int = 14
+@export_range(24, 120, 1, "suffix:px") var outcome_title_font_size: int = 64
+@export_range(16, 64, 1, "suffix:px") var outcome_button_font_size: int = 28
+## Configurable panel animation start & resting transforms for final artwork alignment.
+@export_range(-0.5, 2.0, 0.02) var victory_panel_start_offset_y_ratio: float = 0.92
+@export_range(0.1, 2.5, 0.005) var victory_panel_start_scale: float = 0.585
+@export_range(-0.5, 2.0, 0.02) var defeat_panel_start_offset_y_ratio: float = 0.96
+@export_range(0.1, 2.5, 0.01) var defeat_panel_start_scale: float = 1.43
+@export var panel_resting_offset: Vector2 = Vector2.ZERO
+@export_range(0.5, 1.5, 0.01) var panel_resting_scale: float = 1.0
 
 @export_group("Outcome Copy")
 @export var victory_badge_text: String = DEFAULT_VICTORY_BADGE
@@ -200,8 +226,12 @@ var _intro_playing: bool = false
 var _navigation_emitted: bool = false
 
 var _background_rect: ColorRect = null
-var _safe_area_margin: Control = null
+var _safe_area_margin: MarginContainer = null
 var _content_panel: PanelContainer = null
+var _content_vbox: VBoxContainer = null
+var _title_offset_margin: MarginContainer = null
+var _button_offset_margin: MarginContainer = null
+var _button_group: VBoxContainer = null
 var _status_badge_label: Label = null
 var _outcome_title_label: Label = null
 var _outcome_message_label: Label = null
@@ -254,6 +284,17 @@ func get_victory_intro_duration() -> float:
 
 func get_defeat_intro_duration() -> float:
 	return defeat_collapse_duration + defeat_hold_duration + defeat_settle_duration
+
+
+func apply_panel_layout() -> void:
+	if not is_node_ready():
+		return
+	_refresh_outcome_display()
+	_layout_easel_rect(_is_victory)
+	_apply_configurable_panel_layout()
+	if not _intro_playing:
+		_apply_final_resting_state()
+		_update_easel_highlight(false)
 
 
 func skip_intro_animation() -> void:
@@ -352,8 +393,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _resolve_nodes() -> void:
 	_background_rect = _resolve_color_rect(background_rect, "Background")
-	_safe_area_margin = find_child("SafeAreaMargin", true, false) as Control
+	_safe_area_margin = find_child("SafeAreaMargin", true, false) as MarginContainer
 	_content_panel = _resolve_panel_container(content_panel, "ContentPanel")
+	_content_vbox = find_child("ContentVBox", true, false) as VBoxContainer
+	_button_group = find_child("ButtonGroup", true, false) as VBoxContainer
 	_status_badge_label = _resolve_label(status_badge_label, "StatusBadgeLabel")
 	_outcome_title_label = _resolve_label(outcome_title_label, "OutcomeTitleLabel")
 	_outcome_message_label = _resolve_label(outcome_message_label, "OutcomeMessageLabel")
@@ -543,30 +586,50 @@ func _build_animation_layers() -> void:
 			vbox.move_child(_emblem_rect, 0)
 
 	# 7. Hidden NextStageButton slot (hidden by default in 1-stage MVP)
-	if _next_stage_button == null:
-		var button_group: Node = find_child("ButtonGroup", true, false)
-		if button_group is VBoxContainer:
-			_next_stage_button = Button.new()
-			_next_stage_button.name = "NextStageButton"
-			_next_stage_button.text = NEXT_STAGE_BUTTON_TEXT
-			_next_stage_button.disabled = true
-			_next_stage_button.focus_mode = Control.FOCUS_NONE
-			_next_stage_button.visible = false
-			button_group.add_child(_next_stage_button)
-			button_group.move_child(_next_stage_button, 0)
+	if _next_stage_button == null and _button_group != null:
+		_next_stage_button = Button.new()
+		_next_stage_button.name = "NextStageButton"
+		_next_stage_button.text = NEXT_STAGE_BUTTON_TEXT
+		_next_stage_button.disabled = true
+		_next_stage_button.focus_mode = Control.FOCUS_NONE
+		_next_stage_button.visible = false
+		_button_group.add_child(_next_stage_button)
+		_button_group.move_child(_next_stage_button, 0)
+
+	# 8. Non-invasive MarginContainer wrappers for configurable Title & ButtonGroup positioning
+	if _title_offset_margin == null and _outcome_title_label != null and _content_vbox != null and _outcome_title_label.get_parent() == _content_vbox:
+		var title_idx: int = _outcome_title_label.get_index()
+		_title_offset_margin = MarginContainer.new()
+		_title_offset_margin.name = "OutcomeTitleOffset"
+		_title_offset_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_content_vbox.remove_child(_outcome_title_label)
+		_title_offset_margin.add_child(_outcome_title_label)
+		_content_vbox.add_child(_title_offset_margin)
+		_content_vbox.move_child(_title_offset_margin, title_idx)
+
+	if _button_offset_margin == null and _button_group != null and _content_vbox != null and _button_group.get_parent() == _content_vbox:
+		var btn_idx: int = _button_group.get_index()
+		_button_offset_margin = MarginContainer.new()
+		_button_offset_margin.name = "OutcomeButtonGroupOffset"
+		_button_offset_margin.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_button_offset_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_content_vbox.remove_child(_button_group)
+		_button_offset_margin.add_child(_button_group)
+		_content_vbox.add_child(_button_offset_margin)
+		_content_vbox.move_child(_button_offset_margin, btn_idx)
 
 
 func _configure_controls() -> void:
 	if _outcome_title_label != null:
 		_outcome_title_label.add_theme_font_override(&"font", FONT_PERMANENT_MARKER)
-		_outcome_title_label.add_theme_font_size_override(&"font_size", 64)
+		_outcome_title_label.add_theme_font_size_override(&"font_size", outcome_title_font_size)
 
 	if _hint_label != null and _hint_label.text.strip_edges().is_empty():
 		_hint_label.text = HINT_TEXT
 
 	if _next_stage_button != null:
 		_next_stage_button.add_theme_font_override(&"font", FONT_KAVOON)
-		_next_stage_button.add_theme_font_size_override(&"font_size", 28)
+		_next_stage_button.add_theme_font_size_override(&"font_size", outcome_button_font_size)
 		_next_stage_button.visible = show_next_stage_button and _is_victory
 		_next_stage_button.disabled = true
 		_next_stage_button.focus_mode = Control.FOCUS_NONE
@@ -574,14 +637,14 @@ func _configure_controls() -> void:
 	if _restart_button != null:
 		_restart_button.text = RESTART_BUTTON_TEXT
 		_restart_button.add_theme_font_override(&"font", FONT_KAVOON)
-		_restart_button.add_theme_font_size_override(&"font_size", 28)
+		_restart_button.add_theme_font_size_override(&"font_size", outcome_button_font_size)
 		_restart_button.focus_mode = Control.FOCUS_ALL
 		_restart_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	if _main_menu_button != null:
 		_main_menu_button.text = MAIN_MENU_BUTTON_TEXT
 		_main_menu_button.add_theme_font_override(&"font", FONT_KAVOON)
-		_main_menu_button.add_theme_font_size_override(&"font_size", 28)
+		_main_menu_button.add_theme_font_size_override(&"font_size", outcome_button_font_size)
 		_main_menu_button.focus_mode = Control.FOCUS_ALL
 		_main_menu_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -598,6 +661,35 @@ func _configure_controls() -> void:
 		_main_menu_button.focus_neighbor_bottom = menu_to_restart
 		_main_menu_button.focus_previous = menu_to_restart
 		_main_menu_button.focus_next = menu_to_restart
+
+	_apply_configurable_panel_layout()
+
+
+func _apply_configurable_panel_layout() -> void:
+	if _safe_area_margin != null:
+		_safe_area_margin.add_theme_constant_override(&"margin_left", int(round(48.0 + outcome_content_offset.x)))
+		_safe_area_margin.add_theme_constant_override(&"margin_right", int(round(48.0 - outcome_content_offset.x)))
+		_safe_area_margin.add_theme_constant_override(&"margin_top", int(round(48.0 + outcome_content_offset.y)))
+		_safe_area_margin.add_theme_constant_override(&"margin_bottom", int(round(48.0 - outcome_content_offset.y)))
+	if _title_offset_margin != null:
+		_title_offset_margin.add_theme_constant_override(&"margin_left", int(round(outcome_title_offset.x)))
+		_title_offset_margin.add_theme_constant_override(&"margin_right", int(round(-outcome_title_offset.x)))
+		_title_offset_margin.add_theme_constant_override(&"margin_top", int(round(outcome_title_offset.y)))
+		_title_offset_margin.add_theme_constant_override(&"margin_bottom", int(round(-outcome_title_offset.y)))
+	if _button_offset_margin != null:
+		_button_offset_margin.add_theme_constant_override(&"margin_left", int(round(outcome_button_group_offset.x)))
+		_button_offset_margin.add_theme_constant_override(&"margin_right", int(round(-outcome_button_group_offset.x)))
+		_button_offset_margin.add_theme_constant_override(&"margin_top", int(round(outcome_button_group_offset.y)))
+		_button_offset_margin.add_theme_constant_override(&"margin_bottom", int(round(-outcome_button_group_offset.y)))
+	if _content_vbox != null:
+		_content_vbox.add_theme_constant_override(&"separation", outcome_section_separation)
+	if _button_group != null:
+		_button_group.add_theme_constant_override(&"separation", outcome_button_separation)
+	if _outcome_title_label != null:
+		_outcome_title_label.add_theme_font_size_override(&"font_size", outcome_title_font_size)
+	for btn: Button in [_next_stage_button, _restart_button, _main_menu_button]:
+		if btn != null:
+			btn.add_theme_font_size_override(&"font_size", outcome_button_font_size)
 
 
 func _connect_signals() -> void:
@@ -669,6 +761,7 @@ func _refresh_outcome_display() -> void:
 			_background_rect.color = COLOR_BACKGROUND
 
 	_sync_panel_mode(has_approved_easel)
+	_apply_configurable_panel_layout()
 
 
 func _sync_panel_mode(has_approved_easel: bool) -> void:
@@ -792,9 +885,9 @@ func _layout_victory_arc_letters() -> void:
 func _layout_easel_rect(is_victory: bool) -> void:
 	if _easel_rect == null:
 		return
-	var top_y: float = -7.0 if is_victory else -55.0
-	_easel_rect.position = _from_figma_pos(Vector2(461.0, top_y))
-	_easel_rect.size = _from_figma_size(Vector2(998.0, 1398.0))
+	var figma_rect: Rect2 = outcome_panel_rect_victory if is_victory else outcome_panel_rect_defeat
+	_easel_rect.position = _from_figma_pos(figma_rect.position)
+	_easel_rect.size = _from_figma_size(figma_rect.size)
 
 
 func _get_panel_anim_nodes() -> Array[Control]:
@@ -844,11 +937,12 @@ func _play_victory_storyboard() -> void:
 		lbl.scale = Vector2.ZERO
 		lbl.modulate = Color(1.0, 1.0, 1.0, 0.0)
 
-	# Pre-stage Outcome panel below bottom edge (matching 128:173 -> 129:217 scale 0.585 -> 1.0)
+	# Pre-stage Outcome panel below bottom edge (configurable transforms; default 0.92y / 0.585x -> resting)
+	var resting_scale_vec: Vector2 = Vector2(panel_resting_scale, panel_resting_scale)
 	for panel_node: Control in _get_panel_anim_nodes():
 		panel_node.pivot_offset = vp * 0.5
-		panel_node.position = Vector2(0.0, vp.y * 0.92)
-		panel_node.scale = Vector2(0.585, 0.585)
+		panel_node.position = panel_resting_offset + Vector2(0.0, vp.y * victory_panel_start_offset_y_ratio)
+		panel_node.scale = Vector2(victory_panel_start_scale, victory_panel_start_scale)
 		panel_node.modulate = Color(1.0, 1.0, 1.0, 0.0)
 
 	# Beat 1 (125:33 -> 125:97): Hero & Mascot joyful zoom into celebration pose
@@ -890,11 +984,11 @@ func _play_victory_storyboard() -> void:
 	var first_panel: bool = true
 	for panel_node: Control in _get_panel_anim_nodes():
 		if first_panel:
-			seq.tween_property(panel_node, "position", Vector2.ZERO, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			seq.tween_property(panel_node, "position", panel_resting_offset, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			first_panel = false
 		else:
-			seq.parallel().tween_property(panel_node, "position", Vector2.ZERO, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		seq.parallel().tween_property(panel_node, "scale", Vector2.ONE, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			seq.parallel().tween_property(panel_node, "position", panel_resting_offset, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(panel_node, "scale", resting_scale_vec, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		seq.parallel().tween_property(panel_node, "modulate:a", 1.0, victory_panel_rise_duration * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	seq.tween_callback(_on_intro_finished)
@@ -940,11 +1034,12 @@ func _play_defeat_storyboard() -> void:
 		_mascot_actor.position = _from_figma_pos(Vector2(1035.0, 303.0))
 		_mascot_actor.rotation_degrees = 0.0
 
-	# Pre-stage Outcome panel below viewport at oversized 1.43x scale (Figma 129:272 -> 129:264)
+	# Pre-stage Outcome panel below viewport (configurable transforms; default 0.96y / 1.43x -> resting)
+	var resting_scale_vec: Vector2 = Vector2(panel_resting_scale, panel_resting_scale)
 	for panel_node: Control in _get_panel_anim_nodes():
 		panel_node.pivot_offset = vp * 0.5
-		panel_node.position = Vector2(0.0, vp.y * 0.96)
-		panel_node.scale = Vector2(1.43, 1.43)
+		panel_node.position = panel_resting_offset + Vector2(0.0, vp.y * defeat_panel_start_offset_y_ratio)
+		panel_node.scale = Vector2(defeat_panel_start_scale, defeat_panel_start_scale)
 		panel_node.modulate = Color(1.0, 1.0, 1.0, 0.0)
 
 	# Gentle, configurable opacity flicker on MC during Beat 1 collapse (never exceeds collapse window).
@@ -1001,8 +1096,8 @@ func _play_defeat_storyboard() -> void:
 		seq.parallel().tween_property(_mascot_actor, "scale", Vector2(1.16, 1.16), defeat_settle_duration * 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 	for panel_node: Control in _get_panel_anim_nodes():
-		seq.parallel().tween_property(panel_node, "position", Vector2.ZERO, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		seq.parallel().tween_property(panel_node, "scale", Vector2.ONE, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(panel_node, "position", panel_resting_offset, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(panel_node, "scale", resting_scale_vec, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		seq.parallel().tween_property(panel_node, "modulate:a", 1.0, defeat_settle_duration * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	seq.tween_callback(_on_intro_finished)
@@ -1036,10 +1131,11 @@ func _apply_final_resting_state() -> void:
 	if _victory_arc_layer != null:
 		_victory_arc_layer.visible = false
 
+	var resting_scale_vec: Vector2 = Vector2(panel_resting_scale, panel_resting_scale)
 	for panel_node: Control in _get_panel_anim_nodes():
 		panel_node.pivot_offset = vp * 0.5
-		panel_node.position = Vector2.ZERO
-		panel_node.scale = Vector2.ONE
+		panel_node.position = panel_resting_offset
+		panel_node.scale = resting_scale_vec
 		panel_node.modulate = Color.WHITE
 
 
@@ -1111,10 +1207,11 @@ func _update_easel_highlight(animate: bool) -> void:
 		return
 
 	var btn_rect: Rect2 = target_btn.get_global_rect()
-	var hl_size: Vector2 = _from_figma_size(Vector2(394.0, 44.0))
+	var local_center: Vector2 = _easel_layer.get_global_transform_with_canvas().affine_inverse() * btn_rect.get_center()
+	var hl_size: Vector2 = _from_figma_size(outcome_panel_highlight_size)
 	var target_pos: Vector2 = Vector2(
-		btn_rect.get_center().x - hl_size.x * 0.5,
-		btn_rect.get_center().y - hl_size.y * 0.5
+		local_center.x - hl_size.x * 0.5,
+		local_center.y - hl_size.y * 0.5
 	)
 	_easel_highlight_rect.size = hl_size
 	_easel_highlight_rect.visible = true
