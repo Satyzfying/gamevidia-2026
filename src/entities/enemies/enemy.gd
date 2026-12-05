@@ -18,6 +18,28 @@ extends CharacterBody2D
 ## Emitted just before the node is freed, for listeners that want to react
 ## while the node is still valid.
 signal died(enemy: Enemy)
+signal attack_fired(projectile_count: int)
+
+enum AttackPhase { APPROACH, TELEGRAPH, RECOVERY }
+const MAX_ACTIVE_SHOTS: int = 24
+
+@export_group("Attack")
+@export var attacks_enabled: bool = false
+@export_range(40.0, 800.0, 1.0) var attack_range: float = 285.0
+@export_range(0.1, 5.0, 0.05) var windup_seconds: float = 0.58
+@export_range(0.1, 5.0, 0.05) var recovery_seconds: float = 1.1
+@export_range(50.0, 600.0, 1.0) var projectile_speed: float = 240.0
+@export_range(1, 100, 1) var projectile_damage: int = 16
+@export_range(1, 9, 1) var fan_shots: int = 1
+@export_range(0.0, 35.0, 1.0) var fan_spacing_degrees: float = 13.0
+## If positive, alternate the fan with a radial volley of this size.
+@export_range(0, 12, 1) var radial_shots: int = 0
+
+var _phase: AttackPhase = AttackPhase.APPROACH
+var _phase_remaining: float = 0.0
+var _aim: Vector2 = Vector2.RIGHT
+var _radial: bool = false
+var _active_shots: int = 0
 
 @export var max_hp: int = 100
 
@@ -67,6 +89,14 @@ func _physics_process(delta: float) -> void:
 
 	var to_target: Vector2 = _target.global_position - global_position
 	var distance: float = to_target.length()
+	var player: Player = _target as Player
+	if player != null and not player.is_alive():
+		_stop(delta)
+		return
+	if attacks_enabled and player != null and _advance_attack(delta, to_target, distance):
+		_stop(delta)
+		return
+
 	var remaining: float = distance - stop_distance
 	if remaining <= 0.0 or distance < 0.001:
 		_stop(delta)
@@ -116,6 +146,70 @@ func get_target() -> Node2D:
 func _stop(delta: float) -> void:
 	velocity = velocity.move_toward(Vector2.ZERO, deceleration * delta)
 	move_and_slide()
+
+
+func _advance_attack(delta: float, to_target: Vector2, distance: float) -> bool:
+	match _phase:
+		AttackPhase.APPROACH:
+			if distance > attack_range:
+				return false
+			if distance > 0.001:
+				_aim = to_target / distance
+			_phase = AttackPhase.TELEGRAPH
+			_phase_remaining = windup_seconds
+			queue_redraw()
+		AttackPhase.TELEGRAPH:
+			_phase_remaining -= delta
+			if _phase_remaining <= 0.0:
+				_fire()
+				_phase = AttackPhase.RECOVERY
+				_phase_remaining = recovery_seconds
+				queue_redraw()
+		AttackPhase.RECOVERY:
+			_phase_remaining -= delta
+			if _phase_remaining <= 0.0:
+				_phase = AttackPhase.APPROACH
+	return true
+
+
+func _fire() -> void:
+	var count: int = radial_shots if _radial else fan_shots
+	var sent: int = mini(count, MAX_ACTIVE_SHOTS - _active_shots)
+	for index: int in range(sent):
+		var direction: Vector2 = _shot_direction(index, count)
+		var shot: EnemyShot = EnemyShot.new()
+		shot.top_level = true
+		shot.position = global_position + direction * 24.0
+		shot.velocity = direction * projectile_speed
+		shot.damage = projectile_damage
+		_active_shots += 1
+		shot.tree_exiting.connect(_on_shot_exit)
+		add_child(shot)
+	if sent > 0:
+		attack_fired.emit(sent)
+	_radial = radial_shots > 0 and not _radial
+
+
+func _shot_direction(index: int, count: int) -> Vector2:
+	if _radial:
+		return _aim.rotated(TAU * float(index) / float(count))
+	return _aim.rotated(deg_to_rad(fan_spacing_degrees) * (float(index) - float(count - 1) / 2.0))
+
+
+func _on_shot_exit() -> void:
+	_active_shots -= 1
+
+
+func _draw() -> void:
+	if _phase != AttackPhase.TELEGRAPH:
+		return
+	var warning: Color = Color("#fb6bb2") if _radial else Color("#ffe293")
+	draw_arc(Vector2.ZERO, 28.0, 0.0, TAU, 30, warning, 3.0, true)
+	var count: int = radial_shots if _radial else fan_shots
+	var reach: float = 72.0 if _radial else attack_range
+	for index: int in range(count):
+		var direction: Vector2 = _shot_direction(index, count)
+		draw_line(direction * 24.0, direction * reach, warning, 2.0, true)
 
 
 func _resolve_target() -> Node2D:
