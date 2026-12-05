@@ -78,13 +78,15 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 
-## Applies damage and kills the enemy at zero health. Safe to call repeatedly.
-func take_damage(amount: int) -> void:
+## Applies damage once and returns the actual HP lost, including overkill clamping.
+func take_damage(amount: int) -> int:
 	if not is_alive or amount <= 0:
-		return
-	current_hp = maxi(0, current_hp - amount)
+		return 0
+	var applied: int = mini(amount, current_hp)
+	current_hp -= applied
 	if current_hp == 0:
 		die()
+	return applied
 
 
 ## Kills the enemy immediately: leaves the group, announces it, then frees the
