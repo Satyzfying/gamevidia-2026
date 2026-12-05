@@ -59,8 +59,9 @@ func _test_registry(effect: AudioStreamWAV) -> void:
 	_expect(not _manager.register_stream(EFFECT_ID, AudioStreamGenerator.new()),
 		"A stream incompatible with Web sample playback is rejected")
 	_expect(_manager.register_stream(EFFECT_ID, _make_silent_stream()), "Stream registers")
-	_expect(_manager.register_stream(EFFECT_ID, effect), "Later registration can replace an ID")
+	_expect(_manager.register_stream(EFFECT_ID, effect, 6.0), "Later registration can replace a stream and its gain")
 	_expect(not _manager.register_stream(EFFECT_ID, null), "Invalid replacement is rejected")
+	_expect(not _manager.register_stream(EFFECT_ID, effect, NAN), "Invalid effect gain is rejected")
 	_expect(_manager.get_stream(EFFECT_ID) == effect, "Lookup returns the replacement resource")
 	_expect(_manager.register_stream(OTHER_EFFECT_ID, _make_silent_stream()), "Second effect registers")
 	_expect(_manager.register_stream(MUSIC_ID, effect), "Music can share a registered resource")
@@ -121,6 +122,7 @@ func _test_playback(effect: AudioStreamWAV) -> void:
 	_expect(not _manager.play_sfx(UNKNOWN_ID) and _count_active_sfx() == 0, "Unknown effects are ignored")
 	_event_bus.play_sfx.emit(EFFECT_ID)
 	_expect(_count_active_sfx() == 1, "One EventBus request uses one voice")
+	_expect(is_equal_approx(_manager._sfx_players[0].volume_db, 6.0), "A voice uses the registered one-shot gain")
 	for voice_index: int in range(1, AUDIO_MANAGER_SCRIPT.MAX_SFX_VOICES):
 		_expect(_manager.play_sfx(OTHER_EFFECT_ID), "SFX voice %d accepts playback" % voice_index)
 	_expect(not _manager.play_sfx(OTHER_EFFECT_ID), "A full pool drops the newest request")
@@ -132,7 +134,8 @@ func _test_playback(effect: AudioStreamWAV) -> void:
 	await create_timer(0.75).timeout
 	_expect(_count_active_sfx() == 0, "Finished effects release their voices")
 	_expect(not music_player.has_stream_playback(), "One-shot music finishes")
-	_expect(_manager.play_sfx(EFFECT_ID), "An effect can play again after the pool drains")
+	_expect(_manager.play_sfx(OTHER_EFFECT_ID), "An effect can play again after the pool drains")
+	_expect(is_zero_approx(_manager._sfx_players[0].volume_db), "A reused voice resets gain for a different cue")
 
 
 func _test_reentry(starting_connections: int) -> void:

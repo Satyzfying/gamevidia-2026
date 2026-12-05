@@ -8,6 +8,7 @@ const SFX_BUS: StringName = &"SFX"
 const MAX_SFX_VOICES: int = 8
 
 var _streams: Dictionary[StringName, AudioStream] = {}
+var _sfx_gains_db: Dictionary[StringName, float] = {}
 var _music_player: AudioStreamPlayer
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _event_bus: EVENT_BUS_SCRIPT
@@ -36,15 +37,16 @@ func _exit_tree() -> void:
 
 
 ## Register an approved, imported WAV, Ogg Vorbis, or MP3 under a nonempty ID.
-## A repeated ID replaces the resource for future requests. Invalid inputs return false.
-func register_stream(audio_name: StringName, stream: AudioStream) -> bool:
-	if audio_name.is_empty() or stream == null or not stream.can_be_sampled():
+## A repeated ID replaces the resource and its one-shot gain for future requests.
+func register_stream(audio_name: StringName, stream: AudioStream, sfx_gain_db: float = 0.0) -> bool:
+	if audio_name.is_empty() or stream == null or not stream.can_be_sampled() or not is_finite(sfx_gain_db):
 		return false
 	if stream is AudioStreamOggVorbis and stream.packet_sequence == null:
 		return false
 	if stream.get_length() <= 0.0:
 		return false
 	_streams[audio_name] = stream
+	_sfx_gains_db[audio_name] = sfx_gain_db
 	return true
 
 
@@ -84,16 +86,18 @@ func play_sfx(sfx_name: StringName) -> bool:
 	for player: AudioStreamPlayer in _sfx_players:
 		if not player.has_stream_playback():
 			player.stream = stream
+			player.volume_db = _sfx_gains_db.get(sfx_name, 0.0)
 			player.play()
 			return player.has_stream_playback()
 	return false
 
 
-## Releases active effect voices. Pass an ID to let that effect finish.
-func stop_effects(keep_sfx: StringName = &"") -> void:
+## Releases active effect voices, except the specified cues.
+func stop_effects(keep_sfx: StringName = &"", keep_other_sfx: StringName = &"") -> void:
 	var kept_stream: AudioStream = get_stream(keep_sfx)
+	var other_kept_stream: AudioStream = get_stream(keep_other_sfx)
 	for player: AudioStreamPlayer in _sfx_players:
-		if kept_stream == null or player.stream != kept_stream:
+		if player.stream != kept_stream and player.stream != other_kept_stream:
 			player.stop()
 
 

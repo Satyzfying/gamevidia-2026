@@ -4,9 +4,11 @@ extends Node
 const MUSIC_IDS: Array[StringName] = [&"main_menu_bgm", &"gameplay_bgm"]
 const MENU_MUSIC_ID: StringName = &"configured_menu_music"
 const GAMEPLAY_MUSIC_ID: StringName = &"configured_gameplay_music"
+const LIGHTNING_SFX_ID: StringName = &"ultimate_attack"
+const LIGHTNING_GAIN_DB: float = 14.0
 const EFFECT_IDS: Array[StringName] = [
 	&"ui_click", &"spell_cast", &"enemy_hit", &"player_hit", &"heal",
-	&"ultimate_attack", &"enemy_defeat", &"victory", &"game_over",
+	LIGHTNING_SFX_ID, &"enemy_defeat", &"victory", &"game_over",
 	&"invalid_gesture", &"target_switch", &"ult_ready", &"attack_impact",
 ]
 
@@ -60,7 +62,8 @@ func _exit_tree() -> void:
 func _register(id: StringName, category: String) -> void:
 	var path: String = "res://assets/audio/%s/%s.ogg" % [category, id]
 	if ResourceLoader.exists(path, "AudioStream"):
-		AudioManager.register_stream(id, ResourceLoader.load(path, "AudioStream") as AudioStream)
+		var sfx_gain_db: float = LIGHTNING_GAIN_DB if id == LIGHTNING_SFX_ID else 0.0
+		AudioManager.register_stream(id, ResourceLoader.load(path, "AudioStream") as AudioStream, sfx_gain_db)
 
 
 func _on_state_changed(state: SessionController.State) -> void:
@@ -69,7 +72,7 @@ func _on_state_changed(state: SessionController.State) -> void:
 		_update_music()
 	match state:
 		SessionController.State.VICTORY:
-			AudioManager.stop_effects(&"enemy_defeat")
+			AudioManager.stop_effects(&"enemy_defeat", LIGHTNING_SFX_ID)
 			EventBus.play_sfx.emit(&"victory")
 		SessionController.State.GAME_OVER:
 			AudioManager.stop_effects(&"player_hit")

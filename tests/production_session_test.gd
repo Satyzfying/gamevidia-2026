@@ -139,11 +139,18 @@ func _run() -> void:
 	await create_timer(0.45).timeout
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ULTIMATE_READY and mascot.is_ultimate_ready(),
 		"Full gauge appears on both character visuals")
+	var cues_before_lightning: Dictionary[StringName, int] = _cues.duplicate()
 	_bus.spell_casted.emit(&"lightning")
 	_expect(boss.get(&"current_hp") == 90 and player.get(&"ultimate_points") == 0,
 		"Lightning spends the full gauge and damages the boss")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_LIGHTNING
 		and not mascot.is_ultimate_ready(), "Lightning plays its dedicated pose and clears readiness")
+	_expect(_cues.get(&"ultimate_attack", 0) == 1
+		and _cues.get(&"spell_cast", 0) == cues_before_lightning.get(&"spell_cast", 0)
+		and _cues.get(&"attack_impact", 0) == cues_before_lightning.get(&"attack_impact", 0)
+		and _cues.get(&"enemy_hit", 0) == cues_before_lightning.get(&"enemy_hit", 0),
+		"Applied Lightning requests only its dedicated cast cue")
+	_expect(_has_effect(audio, &"ultimate_attack"), "Applied Lightning has a playing voice")
 	for index: int in range(3):
 		_bus.spell_casted.emit(&"vertical")
 	_expect(player.get(&"ultimate_points") == 0 and binding.get(&"current_ult_points") == 0,
@@ -156,6 +163,8 @@ func _run() -> void:
 	_expect(_cues.get(&"ult_ready", 0) > 0, "A full gauge requests its effect")
 	_expect(_cues.get(&"victory", 0) == 1 and _has_effect(audio, &"victory")
 		and not audio._music_player.has_stream_playback(), "Victory plays exactly one SFX stinger")
+	_expect(_has_effect(audio, &"ultimate_attack") and _has_effect(audio, &"enemy_defeat"),
+		"Victory lets Lightning and the defeat cue finish")
 	_screen(session).emit_signal(&"restart_requested")
 	await _frames(4)
 	var fresh: Node = _screen(session)
@@ -164,6 +173,7 @@ func _run() -> void:
 		and fresh_player.get(&"ultimate_points") == 0 and not paused, "Restart disposes old actors and resets state")
 	_expect(not _has_effect(audio, &"victory") and not audio._music_player.has_stream_playback(),
 		"Restart cuts the outcome stinger and stages start without BGM")
+	_expect(not _has_effect(audio, &"ultimate_attack"), "Restart clears the previous Lightning voice")
 	fresh_player.call(&"take_damage", 1000)
 	await _frames(4)
 	_expect(_losses == 1 and _wins == 1, "Lethal damage publishes one Game Over")
