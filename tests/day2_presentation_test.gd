@@ -362,13 +362,40 @@ func _test_vis11_controls_guide() -> void:
 
 
 func _test_vis12_outcome_screen() -> void:
+	# ASSET-12: Verify updated Main Menu (29:52) MascotArt & refreshed coordinates.
+	var menu_scene: PackedScene = ResourceLoader.load("res://src/ui/menus/main_menu.tscn") as PackedScene
+	_assert(menu_scene != null, "ASSET-12: main_menu.tscn loads")
+	if menu_scene != null:
+		var menu: MainMenu = menu_scene.instantiate() as MainMenu
+		root.add_child(menu)
+		await process_frame
+		var mascot_rect: TextureRect = menu.find_child("MascotArt", true, false) as TextureRect
+		_assert(mascot_rect != null and mascot_rect.texture != null and mascot_rect.texture.resource_path == "res://assets/sprites/mascot/mascot_idle.png", "ASSET-12: MainMenu MascotArt reuses mascot_idle.png")
+		if mascot_rect != null:
+			var r: Rect2 = mascot_rect.get_global_rect()
+			_assert(is_equal_approx(r.position.x, 338.0) and is_equal_approx(r.position.y, 66.0) and is_equal_approx(r.size.x, 218.0) and is_equal_approx(r.size.y, 218.0), "ASSET-12: MainMenu MascotArt matches 1280x720 rect (338,66,218x218)")
+		menu.queue_free()
+		await process_frame
+
+	# ASSET-12: Verify official fonts, licenses, and Victory portraits (and removed Defeat fallback).
+	for asset_path: String in [
+		"res://assets/fonts/PermanentMarker-Regular.ttf",
+		"res://assets/fonts/PermanentMarker-LICENSE.txt",
+		"res://assets/fonts/Kavoon-Regular.ttf",
+		"res://assets/fonts/Kavoon-OFL.txt",
+		"res://assets/sprites/ui/outcome_player_victory.png",
+		"res://assets/sprites/ui/outcome_mascot_victory.png",
+		"res://assets/sprites/player/player_idle.png",
+	]:
+		_assert(FileAccess.file_exists(asset_path), "ASSET-12: exists %s" % asset_path)
+	_assert(not FileAccess.file_exists("res://assets/sprites/ui/outcome_player_defeat_fallback.png"), "ASSET-12 Amendment: Removed temporary frowning Defeat fallback sprite")
+
 	var scene: PackedScene = ResourceLoader.load("res://src/ui/menus/outcome_screen.tscn") as PackedScene
 	_assert(scene != null, "VIS-12: outcome_screen.tscn loads")
 	if scene == null:
 		return
 
 	var screen: OutcomeScreen = scene.instantiate() as OutcomeScreen
-	screen.entry_fade_duration = 0.0
 	screen.set_outcome(true)
 	root.add_child(screen)
 	await process_frame
@@ -376,29 +403,135 @@ func _test_vis12_outcome_screen() -> void:
 	var backdrop: TextureRect = screen.find_child("ArtistBackdrop", true, false) as TextureRect
 	var emblem: TextureRect = screen.find_child("OutcomeEmblem", true, false) as TextureRect
 	var title_lbl: Label = screen.find_child("OutcomeTitleLabel", true, false) as Label
+	var next_btn: Button = screen.find_child("NextStageButton", true, false) as Button
 	var restart_btn: Button = screen.find_child("RestartButton", true, false) as Button
 	var menu_btn: Button = screen.find_child("MainMenuButton", true, false) as Button
+	var arc_layer: Control = screen.find_child("VictoryArcLayer", true, false) as Control
+	var hero_actor: TextureRect = screen.find_child("OutcomeHeroActor", true, false) as TextureRect
+	var mascot_actor: TextureRect = screen.find_child("OutcomeMascotActor", true, false) as TextureRect
+	var content_panel: PanelContainer = screen.find_child("ContentPanel", true, false) as PanelContainer
 
 	_assert(not screen.apply_placeholder_theme, "UI-CLEANUP-01: OutcomeScreen disables AI-designed placeholder theme by default")
-	_assert(not restart_btn.has_theme_stylebox_override(&"normal") and not menu_btn.has_theme_stylebox_override(&"normal"), "UI-CLEANUP-01: OutcomeScreen buttons use unstyled Godot defaults")
-	var content_panel: PanelContainer = screen.find_child("ContentPanel", true, false) as PanelContainer
-	_assert(content_panel != null and not content_panel.has_theme_stylebox_override(&"panel"), "UI-CLEANUP-01: OutcomeScreen panel omits AI-designed StyleBoxFlat")
+	_assert(screen.outcome_panel_texture == null, "ASSET-12: Temporary Figma easel placeholder remains excluded (outcome_panel_texture null)")
+	_assert(not restart_btn.has_theme_stylebox_override(&"normal") and not menu_btn.has_theme_stylebox_override(&"normal"), "UI-CLEANUP-01: OutcomeScreen buttons use unstyled Godot defaults while easel pending")
+	_assert(content_panel != null and not content_panel.has_theme_stylebox_override(&"panel"), "UI-CLEANUP-01: OutcomeScreen panel omits AI-designed StyleBoxFlat while easel pending")
+	_assert(next_btn != null and not next_btn.visible and next_btn.focus_mode == Control.FOCUS_NONE, "ASSET-12: NextStageButton stays hidden and non-focusable in 1-stage MVP")
+	_assert(restart_btn.text == "Restart" and menu_btn.text == "Main Menu", "ASSET-12: Outcome buttons read Restart and Main Menu")
 	_assert(backdrop != null and backdrop.visible and backdrop.texture != null, "VIS-12: artist daytime backdrop visible")
 	_assert(emblem != null and emblem.visible and emblem.texture == screen.victory_emblem_texture, "VIS-12: victory mascot emblem shown")
 	_assert(title_lbl != null and title_lbl.text == "Victory", "VIS-12: victory title preserved")
+	_assert(screen.is_intro_playing(), "ASSET-12: Victory storyboard intro plays on enter")
+	_assert(is_equal_approx(screen.get_victory_intro_duration(), 6.30), "ASSET-12 Amendment: Victory default timing matches Akbar preview (6.30s active)")
+	_assert(is_equal_approx(screen.victory_hold_duration, 3.00) and is_equal_approx(screen.victory_panel_rise_duration, 1.30), "ASSET-12 Amendment: Victory celebration hold (3.00s) and rise (1.30s) match reference")
+	_assert(is_equal_approx(screen.get_defeat_intro_duration(), 3.20), "ASSET-12 Amendment: Defeat default timing matches Akbar preview (3.20s active)")
+	_assert(is_equal_approx(screen.defeat_collapse_duration + screen.defeat_hold_duration, 1.90) and is_equal_approx(screen.defeat_settle_duration, 1.30), "ASSET-12 Amendment: Defeat collapse (1.90s) and settle (1.30s) match reference")
+	_assert(arc_layer != null and arc_layer.get_child_count() == 8, "ASSET-12: VictoryArcLayer spawns all 8 V-I-C-T-O-R-Y-! bounce letters")
+	_assert(hero_actor != null and hero_actor.texture == screen.victory_player_texture, "ASSET-12: Victory uses Quinta joyful expression (105:26)")
+	_assert(mascot_actor != null and mascot_actor.texture == screen.victory_mascot_texture, "ASSET-12: Victory uses Quinta laughing mascot (56:8)")
 
-	screen.set_outcome(false)
-	_assert(emblem != null and emblem.texture == screen.defeat_emblem_texture, "VIS-12: defeat mascot emblem swaps cleanly")
-	_assert(title_lbl != null and title_lbl.text == "Game Over", "VIS-12: defeat title preserved")
-
+	# Verify skipping via Escape or Left-Click does NOT leak into Restart or Main Menu navigation.
 	var counts: Dictionary = {"restart": 0, "menu": 0}
 	screen.restart_requested.connect(func() -> void: counts["restart"] = int(counts["restart"]) + 1)
 	screen.main_menu_requested.connect(func() -> void: counts["menu"] = int(counts["menu"]) + 1)
+	var skip_key: InputEventKey = InputEventKey.new()
+	skip_key.keycode = KEY_ESCAPE
+	skip_key.pressed = true
+	root.push_input(skip_key)
+	await process_frame
+	_assert(not screen.is_intro_playing(), "ASSET-12: Escape skips Victory intro cleanly to resting state")
+	_assert(int(counts["restart"]) == 0 and int(counts["menu"]) == 0, "ASSET-12: Skip input does not leak into navigation")
+	_assert(restart_btn.has_focus() and restart_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "ASSET-12: RestartButton focused and clickable after skip")
+
+	# Verify duplicate navigation guard prevents double Restart / conflicting Main Menu emissions.
+	restart_btn.pressed.emit()
 	restart_btn.pressed.emit()
 	menu_btn.pressed.emit()
-	_assert(int(counts["restart"]) == 1 and int(counts["menu"]) == 1, "VIS-12: restart and main_menu signals preserved")
+	_assert(int(counts["restart"]) == 1 and int(counts["menu"]) == 0, "ASSET-12: Duplicate/conflicting navigation prevented once triggered")
+
+	# Verify repeated set_outcome(false) resets navigation lock cleanly, starts Defeat storyboard, and click-skips without leakage.
+	screen.set_outcome(false)
+	await process_frame
+	_assert(screen.is_intro_playing(), "ASSET-12: Repeated set_outcome(false) restarts Defeat storyboard")
+	_assert(emblem != null and emblem.texture == screen.defeat_emblem_texture, "VIS-12: defeat mascot emblem swaps cleanly")
+	_assert(title_lbl != null and title_lbl.text == "Game Over", "VIS-12: temporary placeholder defeat title preserves INT-03 contract")
+	_assert(hero_actor != null and hero_actor.texture == screen.defeat_player_texture and screen.defeat_player_texture.resource_path == "res://assets/sprites/player/player_idle.png", "ASSET-12 Amendment: Defeat reuses existing player_idle.png per Quinta direction")
+	_assert(screen.defeat_flicker_enabled and screen.defeat_flicker_pulse_duration >= 0.34 and screen.defeat_flicker_min_alpha >= 0.15, "ASSET-12 Amendment: Defeat MC flicker uses gentle configurable non-strobe defaults")
+	await create_timer(0.18).timeout
+	_assert(hero_actor != null and hero_actor.modulate.a < 0.99, "ASSET-12 Amendment: Defeat MC opacity flickers smoothly during collapse")
+	var click_skip: InputEventMouseButton = InputEventMouseButton.new()
+	click_skip.button_index = MOUSE_BUTTON_LEFT
+	click_skip.pressed = true
+	click_skip.position = Vector2(640.0, 360.0)
+	root.push_input(click_skip)
+	await process_frame
+	_assert(not screen.is_intro_playing() and int(counts["menu"]) == 0, "ASSET-12: Left-click skips Defeat intro without accidental navigation")
+	_assert(hero_actor != null and is_equal_approx(hero_actor.modulate.a, 1.0), "ASSET-12 Amendment: Skipping mid-flicker restores MC opacity to 1.0")
+	_assert(restart_btn.mouse_filter == Control.MOUSE_FILTER_STOP and menu_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "ASSET-12: Both action buttons clickable after Defeat skip")
+	menu_btn.pressed.emit()
+	menu_btn.pressed.emit()
+	_assert(int(counts["menu"]) == 1, "ASSET-12: Main Menu emits exactly once after repeated outcome init")
 
 	screen.queue_free()
+	await process_frame
+
+	# ASSET-12 Amendment: Verify editable animation timing exports drive natural completion for Victory & Defeat.
+	var timed_screen: OutcomeScreen = scene.instantiate() as OutcomeScreen
+	timed_screen.victory_zoom_duration = 0.06
+	timed_screen.victory_letter_delay = 0.0
+	timed_screen.victory_letter_stagger = 0.005
+	timed_screen.victory_letter_bounce_duration = 0.03
+	timed_screen.victory_hold_duration = 0.04
+	timed_screen.victory_exit_duration = 0.05
+	timed_screen.victory_panel_rise_duration = 0.05
+	timed_screen.defeat_collapse_duration = 0.06
+	timed_screen.defeat_hold_duration = 0.02
+	timed_screen.defeat_settle_duration = 0.06
+	timed_screen.defeat_vignette_duration = 0.03
+	_assert(is_equal_approx(timed_screen.get_victory_intro_duration(), 0.205), "ASSET-12 Amendment: Victory timing exports remain editable")
+	_assert(is_equal_approx(timed_screen.get_defeat_intro_duration(), 0.14), "ASSET-12 Amendment: Defeat timing exports remain editable")
+	timed_screen.set_outcome(true)
+	root.add_child(timed_screen)
+	await process_frame
+	_assert(timed_screen.is_intro_playing(), "ASSET-12 Amendment: Timed Victory intro active on start")
+	await create_timer(0.32).timeout
+	_assert(not timed_screen.is_intro_playing(), "ASSET-12 Amendment: Timed Victory intro finishes naturally to resting state")
+	timed_screen.set_outcome(false)
+	await process_frame
+	_assert(timed_screen.is_intro_playing(), "ASSET-12 Amendment: Timed Defeat intro active on start")
+	var timed_hero: TextureRect = timed_screen.find_child("OutcomeHeroActor", true, false) as TextureRect
+	await create_timer(0.03).timeout
+	# Verify reset mid-flicker restores full opacity cleanly before testing natural completion.
+	timed_screen.set_outcome(true)
+	await process_frame
+	_assert(timed_hero != null and is_equal_approx(timed_hero.modulate.a, 1.0), "ASSET-12 Amendment: Resetting mid-flicker restores MC opacity to 1.0")
+	timed_screen.set_outcome(false)
+	await process_frame
+	await create_timer(0.24).timeout
+	_assert(not timed_screen.is_intro_playing(), "ASSET-12 Amendment: Timed Defeat intro finishes naturally to resting state")
+	_assert(timed_hero != null and is_equal_approx(timed_hero.modulate.a, 1.0), "ASSET-12 Amendment: Completing Defeat intro restores MC opacity to 1.0")
+	var defeat_vig: ColorRect = timed_screen.find_child("DefeatVignette", true, false) as ColorRect
+	_assert(defeat_vig != null and defeat_vig.visible, "ASSET-12 Amendment: Defeat vignette active at resting state")
+
+	# ASSET-12 Amendment: Verify replaceable outcome_panel_texture slot + configurable layout/transforms.
+	var custom_tex: Texture2D = ResourceLoader.load("res://assets/sprites/backgrounds/daytime_bg.png") as Texture2D
+	timed_screen.outcome_panel_texture = custom_tex
+	timed_screen.outcome_panel_rect_victory = Rect2(400.0, 20.0, 1120.0, 1000.0)
+	timed_screen.outcome_content_offset = Vector2(12.0, -18.0)
+	timed_screen.outcome_title_offset = Vector2(0.0, 16.0)
+	timed_screen.outcome_button_group_offset = Vector2(0.0, 24.0)
+	timed_screen.panel_resting_offset = Vector2(8.0, -6.0)
+	timed_screen.panel_resting_scale = 0.95
+	timed_screen.apply_panel_layout()
+	var easel_layer: Control = timed_screen.find_child("EaselLayer", true, false) as Control
+	var easel_tex_rect: TextureRect = timed_screen.find_child("OutcomeEaselTexture", true, false) as TextureRect
+	var panel_stage: Control = timed_screen.find_child("PanelStage", true, false) as Control
+	var title_offset: MarginContainer = timed_screen.find_child("OutcomeTitleOffset", true, false) as MarginContainer
+	var btn_offset: MarginContainer = timed_screen.find_child("OutcomeButtonGroupOffset", true, false) as MarginContainer
+	_assert(easel_layer != null and easel_layer.visible and easel_tex_rect != null and easel_tex_rect.texture == custom_tex, "ASSET-12 Amendment: Replaceable outcome_panel_texture slot activates cleanly")
+	_assert(panel_stage != null and panel_stage.position == Vector2(8.0, -6.0) and panel_stage.scale.is_equal_approx(Vector2(0.95, 0.95)), "ASSET-12 Amendment: Outcome panel resting transforms remain configurable")
+	_assert(title_offset != null and title_offset.get_theme_constant(&"margin_top") == 16 and btn_offset != null and btn_offset.get_theme_constant(&"margin_top") == 24, "ASSET-12 Amendment: Title and button positioning remain configurable for final art")
+
+	timed_screen.queue_free()
 	await process_frame
 
 
