@@ -12,6 +12,8 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Hold Left Click and draw a horizontal line to hit.  •  T skips.": &"Tahan klik kiri dan gambar garis mendatar untuk menyerang.  •  T lewati.",
 	&"Hold Left Click and draw a vertical line to hit.  •  T skips.": &"Tahan klik kiri dan gambar garis tegak untuk menyerang.  •  T lewati.",
 	&"Controls ([H] Hide)": &"Kontrol ([H] Sembunyikan)",
+	&"Controls ([H] Resume)": &"Kontrol ([H] Lanjutkan)",
+	&"[H] Resume": &"[H] Lanjutkan",
 	&"WASD: Move | E: Target | Esc: Pause": &"WASD: Gerak | E: Target | Esc: Jeda",
 	&"LMB Drag — Horizontal: Slash | Vertical: Cleave": &"Seret klik kiri — Horizontal: Tebas | Vertical: Belah",
 	&"3-Stroke Zigzag: Lightning Ult (full gauge)": &"Zigzag 3 ruas: Lightning (meter penuh)",
@@ -26,6 +28,30 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Ult (full gauge)": &"Ult (meter penuh)",
 	&"Heal Self": &"Pulihkan HP",
 	&"[H] Spell Guide": &"[H] Panduan Mantra",
+	&"Horizontal": &"Mendatar",
+	&"Vertical": &"Tegak",
+	&"Heart Loop": &"Bentuk Hati",
+	&"Gesture not recognized.": &"Gerakan tidak dikenali.",
+	&"Fill the gauge to cast Lightning.": &"Isi penuh POWER untuk Lightning.",
+	&"No target in range.": &"Tidak ada target dalam jangkauan.",
+	&"Health is already full.": &"HP sudah penuh.",
+	&"Wave %d / %d   •   %d left": &"Gelombang %d / %d   •   %d tersisa",
+	&"Wave %d / %d cleared   •   Wave %d incoming": &"Gelombang %d / %d selesai   •   Gelombang %d berikutnya",
+	&"Wave %d / %d cleared   •   Final Boss incoming": &"Gelombang %d / %d selesai   •   Bos Akhir berikutnya",
+	&"Final Boss   %d / %d": &"Bos Akhir   %d / %d",
+	&"TARGET": &"SASARAN",
+	&"None": &"Tidak ada",
+	&"Scout 1": &"Pengintai 1",
+	&"Scout 2": &"Pengintai 2",
+	&"Scout 3": &"Pengintai 3",
+	&"Scout 4": &"Pengintai 4",
+	&"Boss": &"Bos",
+	&"PAUSE": &"JEDA",
+	&"Pause (Esc)": &"Jeda (Esc)",
+	&"Resume": &"Lanjutkan",
+	&"Restart": &"Mulai Ulang",
+	&"Main Menu": &"Menu Utama",
+	&"Up/Down or Mouse · Enter/Space Select · Esc Resume": &"Atas/Bawah atau Mouse · Enter/Spasi Pilih · Esc Lanjut",
 }
 
 
@@ -42,6 +68,7 @@ func add_stage_values(hit_charge: int, lightning_cost: int, heal_cost: int) -> v
 	if heal_cost > 0:
 		add_message("Heart Loop: Heal (%d charge)" % heal_cost, "Heart Loop: Pulihkan HP (%d poin)" % heal_cost)
 		add_message("Heal (%d charge)" % heal_cost, "Pulihkan HP (%d poin)" % heal_cost)
+		add_message("Love needs %d charge." % heal_cost, "Love memerlukan %d POWER." % heal_cost)
 	var amounts: Array[int] = [hit_charge, lightning_cost, heal_cost]
 	add_message(TUTORIAL_CHARGE_HINT % amounts, "Serangan dasar +%d poin  •  Lightning %d  •  Love %d  •  T tutup" % amounts)
 	var tutorial_costs: Array[int] = [hit_charge, heal_cost]

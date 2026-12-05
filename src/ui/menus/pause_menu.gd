@@ -329,7 +329,7 @@ func _build_pause_ui() -> void:
 	_options_button = _create_menu_button("OptionsButton", "Options", _on_options_pressed)
 	_art_gallery_button = _create_menu_button("ArtGalleryButton", "Art Gallery", _on_art_gallery_pressed)
 	_ai_gallery_button = _create_menu_button("AiGalleryButton", "AI Gallery", _on_ai_gallery_pressed)
-	_quit_button = _create_menu_button("QuitButton", "Quit", _on_quit_pressed)
+	_quit_button = _create_menu_button("QuitButton", "Main Menu", _on_quit_pressed)
 
 	_hint_label = Label.new()
 	_hint_label.name = "PauseHintLabel"

@@ -53,6 +53,8 @@ func _run() -> void:
 	var tutorial_dialogue: DialogueOverlay = stage.get_node_or_null(^"Tutorial/TutorialDialogue") as DialogueOverlay
 	_expect(tutorial_dialogue != null and tutorial_dialogue.sequence.is_active() and not bool(player.get(&"input_enabled")),
 		"Opening completion enters the blocking tutorial dialogue in the production stage")
+	_key(KEY_H)
+	_expect(not paused and not bool(guide.call(&"is_expanded")), "Blocking dialogue takes precedence over the collapsed guide")
 	var initial_casts: int = _cast_count
 	_mouse(false)
 	_key(KEY_SPACE, true)
@@ -106,9 +108,30 @@ func _run() -> void:
 		"A scout within attack range cannot fire or harm the player in safe onboarding")
 	_mouse(true)
 	_extend()
+	_key(KEY_H)
+	_expect(paused and bool(guide.call(&"is_expanded")) and session.get_child_count() == 2,
+		"H expands the guide and owns the pause without another overlay")
+	var guide_frozen_player: Vector2 = player.position
+	Input.action_press(&"move_right")
+	_key(KEY_ESCAPE)
+	await _frames(5)
+	Input.action_release(&"move_right")
+	_expect(paused and player.position == guide_frozen_player and session.get_child_count() == 2,
+		"The guide freezes movement and prevents conflicting Pause Menu input")
+	_repeat_combat_stroke()
+	_mouse(true)
+	_extend()
+	_key(KEY_H)
+	_mouse(false)
+	_expect(not paused and not bool(guide.call(&"is_expanded")) and _cast_count == 0,
+		"H collapses the guide and the inherited mouse release cannot cast")
+	_mouse(true)
+	_extend()
 	_key(KEY_ESCAPE)
 	await _frames(4)
 	_expect(paused and session.get_child_count() == 3, "Escape opens the real session Pause Menu")
+	_key(KEY_H)
+	_expect(paused and not bool(guide.call(&"is_expanded")), "The Pause Menu retains sole pause ownership")
 	_mouse(false)
 	var paused_position: Vector2 = scout.global_position
 	await _frames(17)
@@ -126,6 +149,9 @@ func _run() -> void:
 	_mouse(true)
 	_mouse(false)
 	_expect(_has_effect(audio, &"invalid_gesture"), "A rejected stroke plays its feedback")
+	var spell_notice: Label = stage.find_child("SpellNotice", true, false) as Label
+	_expect(spell_notice.visible and spell_notice.text == "Gesture not recognized.",
+		"An unrecognized gesture shows its own functional feedback")
 	_expect(tutorial.text.begins_with("Press E"), "An invalid gesture cannot advance the tutorial")
 	var selector: Node = player.get_node(^"TargetSelector")
 	selector.call(&"cycle_target")
@@ -137,7 +163,12 @@ func _run() -> void:
 	var combat: Node = stage.get(&"_combat") as Node
 	_expect(not bool(combat.call(&"resolve_spell", &"horizontal"))
 		and tutorial.text == HORIZONTAL_HINT, "A rejected basic cast cannot finish the spell hint")
+	_expect(spell_notice.text == "No target in range.", "A recognized strike identifies its resolver rejection")
 	selector.call(&"acquire_nearest")
+	combat.call(&"resolve_spell", &"lightning")
+	_expect(spell_notice.text == "Fill the gauge to cast Lightning.", "Lightning reports insufficient POWER")
+	combat.call(&"resolve_spell", &"love")
+	_expect(spell_notice.text == "Health is already full.", "Love reports full HP")
 	_mouse(true)
 	_extend()
 	_mouse(false)
@@ -166,6 +197,13 @@ func _run() -> void:
 		"Another landed basic hit earns its on-hit charge")
 	_expect("+15 POWER" in tutorial.text and "25 POWER" in tutorial.text and bool(scout.get(&"attacks_enabled")),
 		"A successful vertical hit completes the safe lesson and exposes optional healing")
+	_expect(tutorial_dialogue.visible and not bool(guide.call(&"is_expanded")),
+		"The optional caption starts with a collapsed guide")
+	_key(KEY_H)
+	_expect(paused and not tutorial_dialogue.visible, "The modal guide does not overlap a live tutorial caption")
+	_key(KEY_H)
+	_expect(not paused and tutorial_dialogue.visible and not bool(guide.call(&"is_expanded")),
+		"Closing the guide restores the active caption and collapsed state")
 	await _frames(42)
 	_expect(is_instance_valid(_shot_from(scout)), "The production scout fires after the safe lesson")
 	_expect(second_scout.position.distance_to(player.position) < second_spawn.distance_to(player.position),
@@ -212,6 +250,8 @@ func _run() -> void:
 		and boss.get(&"fan_shots") == 5 and boss.get(&"radial_shots") == 10, "The boss starts targeted with its accepted stats and patterns")
 	_expect(not audio._music_player.has_stream_playback(), "Boss entry has no automatic music")
 	_expect("Full POWER" in tutorial.text, "Actual earned full POWER activates optional Lightning guidance")
+	var encounter_notice: Label = stage.find_child("EncounterNotice", true, false) as Label
+	_expect(encounter_notice.text.begins_with("Final Boss"), "The final boss is announced after the last wave")
 	_expect(_cues.get(&"attack_impact", 0) > 0, "An applied vertical attack requests its impact sound")
 
 	var boss_visual: EnemyVisual = boss.get_node(^"EnemyVisual") as EnemyVisual
@@ -223,6 +263,8 @@ func _run() -> void:
 		"Full gauge appears on both character visuals")
 	var cues_before_lightning: Dictionary[StringName, int] = _cues.duplicate()
 	_bus.spell_casted.emit(&"lightning")
+	_expect(encounter_notice.visible and encounter_notice.text.begins_with("Final Boss"),
+		"A successful attack updates rather than hides the boss notice")
 	_expect(boss.get(&"current_hp") == 90 and player.get(&"ultimate_points") == 0,
 		"Lightning spends the full gauge and damages the boss")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_LIGHTNING
@@ -501,6 +543,16 @@ func _pause_intermission(session: Node, stage: Node, next_count: int, expected_c
 	var timer: Timer = stage.get_node(^"WaveIntermission") as Timer
 	var player: Node = stage.get_node(^"Player")
 	var starting_hp: int = player.get(&"current_hp")
+	var notice: Label = stage.find_child("EncounterNotice", true, false) as Label
+	var incoming: String = "Final Boss incoming" if next_count == 1 else "Wave %d incoming" % (next_count - 1)
+	_expect(incoming in notice.text, "Intermission identifies the incoming encounter")
+	if next_count == 3:
+		_key(KEY_H)
+		var guide_time: float = timer.time_left
+		await _frames(44)
+		_expect(paused and guide_time > 0.0 and is_equal_approx(timer.time_left, guide_time)
+			and opponents.get_child_count() == 0, "Guide pause freezes the entire wave intermission")
+		_key(KEY_H)
 	_key(KEY_ESCAPE)
 	await _frames(4)
 	var time_left: float = timer.time_left
@@ -545,6 +597,15 @@ func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int, expe
 	shooter.position = player.position + Vector2(145.0, 0.0)
 	await _frames(42)
 	var shot: Node2D = _shot_from(shooter)
+	if count == 3 and is_instance_valid(shot):
+		_key(KEY_H)
+		var guide_position: Vector2 = shot.global_position
+		var waiting_position: Vector2 = (spawned[2] as Node2D).global_position
+		await _frames(8)
+		_expect(paused and shot.global_position == guide_position
+			and (spawned[2] as Node2D).global_position == waiting_position,
+			"Guide pause freezes active projectiles and enemy movement")
+		_key(KEY_H)
 	_key(KEY_ESCAPE)
 	await _frames(4)
 	var frozen_position: Vector2 = shot.global_position if is_instance_valid(shot) else Vector2.ZERO
@@ -807,9 +868,12 @@ func _test_configured_music(source: PackedScene, audio: AUDIO_SCRIPT) -> void:
 	await _frames(4)
 	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == stage_track,
 		"The optional gameplay track replaces menu music on the same player")
+	_finish_tutorial_intro()
+	_key(KEY_H)
+	_expect(paused, "The active session can open its guide before an outcome")
 	_bus.stage_cleared.emit()
 	await _frames(4)
-	_expect(not audio._music_player.has_stream_playback() and _has_effect(audio, &"victory"),
+	_expect(not paused and not audio._music_player.has_stream_playback() and _has_effect(audio, &"victory"),
 		"An outcome stops configured music and plays a stinger through SFX")
 	session.queue_free()
 	await _frames(3)

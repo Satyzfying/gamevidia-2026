@@ -2,6 +2,7 @@ class_name DaytimeStage
 extends Node2D
 
 signal pause_requested()
+signal controls_guide_requested()
 
 const PLAYER_SCENE: PackedScene = preload("res://src/entities/player/player.tscn")
 const ENEMY_SCENE: PackedScene = preload("res://src/entities/enemies/enemy.tscn")
@@ -77,6 +78,7 @@ func _ready() -> void:
 	add_child(_combat)
 	Localization.prepare_stage_text(basic_hit_charge, _player.max_ultimate, _combat.heal_cost)
 	_build_interface()
+	Localization.language_changed.connect(_on_stage_language_changed)
 	EventBus.spell_casted.connect(_on_spell_casted)
 	_wave_timer = Timer.new()
 	_wave_timer.name = &"WaveIntermission"
@@ -102,13 +104,30 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	EventBus.spell_casted.disconnect(_on_spell_casted)
 	EventBus.ult_bar_changed.disconnect(_on_ultimate_changed)
+	Localization.language_changed.disconnect(_on_stage_language_changed)
 
 
 func prepare_for_pause() -> bool:
 	if _stage_ended or _result_pending or not is_instance_valid(_drawer):
 		return false
+	if _tutorial != null and _tutorial.blocks_spell_input():
+		return false
 	_drawer.cancel_current_stroke()
 	return true
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and (
+		event.keycode == KEY_H or event.physical_keycode == KEY_H
+	):
+		get_viewport().set_input_as_handled()
+		controls_guide_requested.emit()
+
+
+func set_controls_guide_open(open: bool) -> void:
+	_controls_guide.set_modal_open(open)
+	if _tutorial != null:
+		_tutorial.set_guide_open(open)
 
 
 ## SessionController sets this before adding a fresh stage to the tree.
@@ -121,10 +140,30 @@ func _process(_delta: float) -> void:
 		_left_facing = _player.velocity.x < 0.0
 		_player_visual.set_facing_left(_left_facing)
 		_mascot.set_facing_left(_left_facing)
-	if is_instance_valid(_boss) and _boss.is_alive:
-		var message: String = "Final Boss   %d / %d" % [_boss.current_hp, _boss.max_hp]
-		if _objective.text != message:
-			_objective.text = message
+
+
+func _on_stage_language_changed(_language: StringName) -> void:
+	_refresh_encounter_notice()
+
+
+func _on_boss_hp_changed(_hp: int, _maximum: int) -> void:
+	_refresh_encounter_notice()
+
+
+func _refresh_encounter_notice() -> void:
+	var message: String
+	if is_instance_valid(_boss):
+		message = tr("Final Boss   %d / %d") % [_boss.current_hp, _boss.max_hp]
+	elif _wave_index < 0:
+		return
+	elif not _scouts.is_empty():
+		message = tr("Wave %d / %d   •   %d left") % [_wave_index + 1, waves.size(), _scouts.size()]
+	elif _wave_index + 1 == waves.size():
+		message = tr("Wave %d / %d cleared   •   Final Boss incoming") % [_wave_index + 1, waves.size()]
+	else:
+		message = tr("Wave %d / %d cleared   •   Wave %d incoming") % [_wave_index + 1, waves.size(), _wave_index + 2]
+	if _objective.text != message:
+		_objective.text = message
 
 
 func _spawn_player() -> void:
@@ -253,13 +292,13 @@ func _update_wave() -> void:
 		return
 	if _scouts.is_empty():
 		if _wave_timer.is_stopped():
-			_objective.text = "Wave %d / %d cleared" % [_wave_index + 1, waves.size()]
+			_refresh_encounter_notice()
 			_wave_timer.start(WAVE_INTERMISSION_SECONDS)
 		if _tutorial != null:
 			_tutorial.refresh_targets()
 		return
 
-	_objective.text = "Wave %d / %d   •   %d left" % [_wave_index + 1, waves.size(), _scouts.size()]
+	_refresh_encounter_notice()
 	_apply_enemy_permissions()
 	if _tutorial != null:
 		_tutorial.refresh_targets()
@@ -305,9 +344,10 @@ func _advance_wave() -> void:
 func _spawn_boss() -> void:
 	var spawn: Vector2 = Vector2(1020, 365) if _player.position.x < 640.0 else Vector2(260, 365)
 	_boss = _spawn_enemy(&"Boss", spawn, boss_hp, true, EnemyVisual.EnemyPreset.SUITED)
+	_boss.hp_changed.connect(_on_boss_hp_changed)
 	_apply_enemy_permissions()
 	_selector.acquire_nearest()
-	_show_notice("Final Boss • Watch for the fan and ring volleys.")
+	_refresh_encounter_notice()
 
 
 func _queue_result() -> void:
@@ -347,7 +387,7 @@ func _on_spell_casted(spell: StringName) -> void:
 
 func _on_stroke_resolved(spell: StringName) -> void:
 	if spell.is_empty():
-		EventBus.play_sfx.emit(&"invalid_gesture")
+		_on_action_rejected("Gesture not recognized.")
 
 
 func _on_action_rejected(message: String) -> void:
@@ -426,8 +466,10 @@ func _build_interface() -> void:
 	guide_layer.layer = 11
 	add_child(guide_layer)
 	_objective = _make_label(guide_layer, Vector2(410, 34), Vector2(460, 30), 24)
+	_objective.name = &"EncounterNotice"
 	_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice = _make_label(guide_layer, Vector2(370, 75), Vector2(540, 28), 18)
+	_notice.name = &"SpellNotice"
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.hide()
 	if _intro_tutorial_enabled:
@@ -437,6 +479,10 @@ func _build_interface() -> void:
 		_tutorial_hint.hide()
 	_controls_guide = ControlsGuide.new()
 	_controls_guide.name = &"ControlsGuide"
+	_controls_guide.start_expanded = false
+	_controls_guide.allow_keyboard_toggle = false
+	_controls_guide.modal_pause = true
+	_controls_guide.modal_close_requested.connect(controls_guide_requested.emit)
 	_controls_guide.basic_hit_charge = basic_hit_charge
 	_controls_guide.heal_charge_cost = _combat.heal_cost
 	add_child(_controls_guide)

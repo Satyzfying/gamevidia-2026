@@ -143,7 +143,7 @@ func _test_live_session(preference: LanguagePreference) -> void:
 		tutorial_dialogue.sequence.skip()
 	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
 	var guide: ControlsGuide = stage.get_node(^"ControlsGuide") as ControlsGuide
-	var heading: Label = _find_label(guide, "Controls ([H] Hide)")
+	var heading: Label = _find_label(guide, "Controls ([H] Resume)")
 	var reward: Label = _find_label(guide, "Basic hits: +15 charge each")
 	_expect(hint != null and heading != null and reward != null, "The saved gameplay stage loads the real guide and tutorial")
 	if hint == null or heading == null or reward == null:
@@ -152,12 +152,32 @@ func _test_live_session(preference: LanguagePreference) -> void:
 		return
 
 	_check_label(hint, "Move with WASD.  •  T skips the tutorial.")
-	_check_label(heading, "Controls ([H] Hide)")
+	_check_label(heading, "Controls ([H] Resume)")
 	preference.set_language(&"id")
 	await process_frame
 	_check_label(hint, "Gunakan WASD untuk bergerak.  •  T lewati tutorial.")
-	_check_label(heading, "Kontrol ([H] Sembunyikan)")
+	_check_label(heading, "Kontrol ([H] Lanjutkan)")
 	_check_label(reward, "Serangan dasar: +15 poin per serangan")
+	var encounter: Label = stage.find_child("EncounterNotice", true, false) as Label
+	_expect(encounter != null and encounter.text.begins_with("Gelombang 1 / 3"),
+		"The current encounter refreshes in Indonesian")
+	_check_label(stage.find_child("TargetTitleLabel", true, false) as Label, "SASARAN")
+	_check_label(stage.find_child("TargetValueLabel", true, false) as Label, "Pengintai 1")
+	var combat: Node = stage.get(&"_combat") as Node
+	combat.call(&"resolve_spell", &"lightning")
+	_check_label(stage.find_child("SpellNotice", true, false) as Label, "Isi penuh POWER untuk Lightning.")
+	session.call(&"request_pause")
+	await process_frame
+	await process_frame
+	var pause_title: Label = _find_label(session.get_child(2), "PAUSE") if session.get_child_count() > 2 else null
+	_check_label(pause_title, "JEDA")
+	var quit_button: Button = session.find_child("QuitButton", true, false) as Button
+	_expect(quit_button != null and TranslationServer.translate(StringName(quit_button.text)) == &"Menu Utama",
+		"The pause action names its actual destination in Indonesian")
+	var escape: InputEventKey = InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	root.push_input(escape)
 	guide.set_expanded(false)
 	var collapsed: Label = _find_label(guide, "[H] Controls")
 	_check_label(collapsed, "[H] Kontrol")
@@ -182,14 +202,20 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	_expect(not is_instance_valid(stage) and restarted.find_child("TutorialHint", true, false) == null
 		and preference.get_language() == &"id", "Restart retains ID and skips the first-run lesson")
 	var restarted_guide: Node = restarted.get_node(^"ControlsGuide")
-	var restarted_heading: Label = _find_label(restarted_guide, "Controls ([H] Hide)")
-	_check_label(restarted_heading, "Kontrol ([H] Sembunyikan)")
+	var restarted_heading: Label = _find_label(restarted_guide, "Controls ([H] Resume)")
+	_check_label(restarted_heading, "Kontrol ([H] Lanjutkan)")
 	preference.set_language(&"en")
 	await process_frame
-	_check_label(restarted_heading, "Controls ([H] Hide)")
+	_check_label(restarted_heading, "Controls ([H] Resume)")
+	var help: InputEventKey = InputEventKey.new()
+	help.keycode = KEY_H
+	help.pressed = true
+	root.push_input(help)
+	_expect(paused, "The restarted stage can open the guide")
 	session.queue_free()
 	# Let the headless audio driver release stopped menu and outcome cues.
 	await create_timer(0.25).timeout
+	_expect(not paused, "Session exit releases the guide-owned pause")
 
 
 func _find_label(parent: Node, text: String) -> Label:

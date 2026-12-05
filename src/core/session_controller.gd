@@ -19,6 +19,7 @@ var _event_bus: EVENT_BUS_SCRIPT
 var _state: State = State.MAIN_MENU
 var _active_scene: Node
 var _pause_menu: Node
+var _guide_stage: Node
 var _transition_pending: bool = false
 var _has_started_gameplay: bool = false
 var _opening_lines: Array[DialogueLine] = []
@@ -37,6 +38,7 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	_close_controls_guide()
 	_close_pause_menu()
 	_event_bus.stage_cleared.disconnect(_on_stage_cleared)
 	_event_bus.game_over.disconnect(_on_game_over)
@@ -48,6 +50,39 @@ func request_pause() -> void:
 	var stage: Node = _get_active_gameplay()
 	if stage != null:
 		_open_pause_menu.call_deferred(stage.get_instance_id())
+
+
+func _on_controls_guide_requested(stage: Node) -> void:
+	if stage == _guide_stage:
+		if not _transition_pending:
+			_close_controls_guide()
+		return
+	if not _prepare_gameplay_pause(stage):
+		return
+	_guide_stage = stage
+	get_tree().paused = true
+	stage.call(&"set_controls_guide_open", true)
+
+
+func _close_controls_guide() -> void:
+	if not is_instance_valid(_guide_stage):
+		return
+	var stage: Node = _guide_stage
+	_guide_stage = null
+	stage.call(&"set_controls_guide_open", false)
+	get_tree().paused = false
+
+
+func _prepare_gameplay_pause(stage: Node) -> bool:
+	if _transition_pending or not is_inside_tree() or is_queued_for_deletion() or get_tree().paused:
+		return false
+	if stage == null or stage != _get_active_gameplay() or not stage.has_method(&"prepare_for_pause"):
+		return false
+	# Preparing can synchronously report an outcome.
+	var prepared: Variant = stage.call(&"prepare_for_pause")
+	if not (prepared is bool and prepared) or _get_active_gameplay() != stage or _transition_pending:
+		return false
+	return is_inside_tree() and not is_queued_for_deletion() and not get_tree().paused
 
 
 func _on_stage_pause_requested(stage: Node) -> void:
@@ -72,12 +107,7 @@ func _open_pause_menu(stage_id: int) -> void:
 		menu.free()
 		return
 
-	# The wrapper owns gesture handling. It can decline or report an outcome here.
-	var prepared: Variant = stage.call(&"prepare_for_pause")
-	if not (prepared is bool and prepared) or _get_active_gameplay() != stage or _transition_pending:
-		menu.free()
-		return
-	if not is_inside_tree() or is_queued_for_deletion() or get_tree().paused:
+	if not _prepare_gameplay_pause(stage):
 		menu.free()
 		return
 
@@ -114,6 +144,7 @@ func _on_pause_menu_exiting(menu: Node) -> void:
 
 func _on_gameplay_exiting(stage: Node) -> void:
 	if stage == _active_scene:
+		_close_controls_guide()
 		_close_pause_menu()
 
 
@@ -199,6 +230,7 @@ func _apply_transition(next_state: State) -> void:
 		_transition_pending = false
 		return
 
+	_close_controls_guide()
 	_close_pause_menu()
 	if is_instance_valid(_active_scene) and _active_scene.get_parent() == self:
 		remove_child(_active_scene)
@@ -253,6 +285,8 @@ func _instantiate_scene(next_state: State) -> Node:
 			_has_started_gameplay = true
 			if scene.has_signal(&"pause_requested"):
 				Signal(scene, &"pause_requested").connect(_on_stage_pause_requested.bind(scene))
+			if scene.has_signal(&"controls_guide_requested") and scene.has_method(&"set_controls_guide_open"):
+				Signal(scene, &"controls_guide_requested").connect(_on_controls_guide_requested.bind(scene))
 			scene.tree_exiting.connect(_on_gameplay_exiting.bind(scene))
 		State.VICTORY, State.GAME_OVER:
 			if not (scene.has_signal(&"restart_requested") and scene.has_signal(&"main_menu_requested")

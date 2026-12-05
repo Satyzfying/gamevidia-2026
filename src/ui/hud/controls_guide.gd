@@ -23,6 +23,8 @@ extends CanvasLayer
 ##   - highlight_pattern(pattern: StringName, duration: float = 0.55) -> void
 ##   - get_guide_rect() -> Rect2
 
+signal modal_close_requested()
+
 const PANEL_BG: Color = Color(0.10, 0.13, 0.22, 0.80)
 const PANEL_BORDER: Color = Color(0.95, 0.86, 0.64, 0.72)
 const BADGE_BG: Color = Color(0.16, 0.20, 0.33, 0.86)
@@ -38,6 +40,7 @@ const GLYPH_LOVE: Color = Color(0.40, 0.92, 0.56, 1.0)
 
 @export var start_expanded: bool = true
 @export var allow_keyboard_toggle: bool = true
+var modal_pause: bool = false
 @export var bottom_left_margin: Vector2 = Vector2(20.0, 18.0)
 @export_range(0, 1000, 1) var basic_hit_charge: int = 0
 @export_range(0, 100, 1) var heal_charge_cost: int = 0
@@ -86,6 +89,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if key_event.pressed and not key_event.echo and (key_event.keycode == KEY_H or key_event.keycode == KEY_F1):
 			toggle_expanded()
 			get_viewport().set_input_as_handled()
+
+
+func _input(event: InputEvent) -> void:
+	get_viewport().set_input_as_handled()
+	if event is InputEventKey and event.pressed and not event.echo and (
+		event.keycode == KEY_H or event.physical_keycode == KEY_H
+	):
+		modal_close_requested.emit()
+
+
+func set_modal_open(open: bool) -> void:
+	process_mode = Node.PROCESS_MODE_WHEN_PAUSED if open else Node.PROCESS_MODE_INHERIT
+	set_process_input(open)
+	set_expanded(open)
 
 
 func set_expanded(expanded: bool) -> void:
@@ -210,7 +227,7 @@ func _build_expanded_panel() -> PanelContainer:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
-	var toggle_hint: Label = _make_label("[H] Hide", 11, TEXT_MUTED)
+	var toggle_hint: Label = _make_label("[H] Resume" if modal_pause else "[H] Hide", 11, TEXT_MUTED)
 	header.add_child(toggle_hint)
 
 	# Core controls line (strictly implemented controls only)
@@ -300,7 +317,7 @@ func _build_minimal_expanded_panel() -> PanelContainer:
 
 	var heal_text: String = "Heart Loop: Heal (%d charge)" % heal_charge_cost if heal_charge_cost > 0 else "Heart Loop: Heal"
 	var lines: Array[String] = [
-		"Controls ([H] Hide)",
+		"Controls ([H] Resume)" if modal_pause else "Controls ([H] Hide)",
 		"WASD: Move | E: Target | Esc: Pause",
 		"LMB Drag — Horizontal: Slash | Vertical: Cleave",
 		"3-Stroke Zigzag: Lightning Ult (full gauge)",

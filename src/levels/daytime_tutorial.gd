@@ -59,6 +59,11 @@ func blocks_spell_input() -> bool:
 	return _step == Step.INTRO
 
 
+func set_guide_open(open: bool) -> void:
+	if _step == Step.ADVANCED:
+		_overlay.visible = not open and _overlay.sequence.is_active()
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if _step != Step.INACTIVE and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_T or event.physical_keycode == KEY_T:
