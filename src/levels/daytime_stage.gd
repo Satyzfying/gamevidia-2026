@@ -94,7 +94,7 @@ func _ready() -> void:
 		_tutorial.selector = _selector
 		_tutorial.combat = _combat
 		_tutorial.hint = _tutorial_hint
-		_tutorial.safety_changed.connect(_apply_attack_permissions)
+		_tutorial.safety_changed.connect(_apply_enemy_permissions)
 		add_child(_tutorial)
 	_advance_wave()
 
@@ -260,17 +260,20 @@ func _update_wave() -> void:
 		return
 
 	_objective.text = "Wave %d / %d   •   %d left" % [_wave_index + 1, waves.size(), _scouts.size()]
-	_apply_attack_permissions()
+	_apply_enemy_permissions()
 	if _tutorial != null:
 		_tutorial.refresh_targets()
 
 
-func _apply_attack_permissions() -> void:
-	var allow_attacks: bool = not _stage_ended and (_tutorial == null or not _tutorial.blocks_aggression())
+func _apply_enemy_permissions() -> void:
+	var allow_hostile_actions: bool = not _stage_ended and (_tutorial == null or not _tutorial.blocks_aggression())
+	# Disabling tracking alone still runs collision recovery through move_and_slide().
 	for index: int in range(_scouts.size()):
-		_scouts[index].attacks_enabled = allow_attacks and index < MAX_NORMAL_ATTACKERS
+		_scouts[index].set_physics_process(allow_hostile_actions)
+		_scouts[index].attacks_enabled = allow_hostile_actions and index < MAX_NORMAL_ATTACKERS
 	if is_instance_valid(_boss):
-		_boss.attacks_enabled = allow_attacks
+		_boss.set_physics_process(allow_hostile_actions)
+		_boss.attacks_enabled = allow_hostile_actions
 
 
 func _advance_wave() -> void:
@@ -302,7 +305,7 @@ func _advance_wave() -> void:
 func _spawn_boss() -> void:
 	var spawn: Vector2 = Vector2(1020, 365) if _player.position.x < 640.0 else Vector2(260, 365)
 	_boss = _spawn_enemy(&"Boss", spawn, boss_hp, true, EnemyVisual.EnemyPreset.SUITED)
-	_apply_attack_permissions()
+	_apply_enemy_permissions()
 	_selector.acquire_nearest()
 	_show_notice("Final Boss • Watch for the fan and ring volleys.")
 

@@ -44,6 +44,10 @@ func _run() -> void:
 	var player_visual: PlayerVisual = player.get_node(^"PlayerVisual") as PlayerVisual
 	var mascot: MascotVisual = player.get_node(^"MascotVisual") as MascotVisual
 	var opponents: Node = stage.get_node(^"Opponents")
+	var scout: Node2D = opponents.get_child(0) as Node2D
+	var second_scout: Node2D = opponents.get_child(1) as Node2D
+	var scout_spawn: Vector2 = Vector2(870.0, 255.0)
+	var second_spawn: Vector2 = Vector2(1030.0, 485.0)
 	var guide: Node = stage.get_node(^"ControlsGuide")
 	var tutorial: Label = stage.find_child("TutorialHint", true, false) as Label
 	var tutorial_dialogue: DialogueOverlay = stage.get_node_or_null(^"Tutorial/TutorialDialogue") as DialogueOverlay
@@ -54,6 +58,9 @@ func _run() -> void:
 	_key(KEY_SPACE, true)
 	_expect(tutorial_dialogue != null and tutorial_dialogue.sequence.is_active(),
 		"Inherited release and Space echo cannot advance the tutorial")
+	await _frames(12)
+	_expect(scout.position == scout_spawn and second_scout.position == second_spawn,
+		"Both scouts stay at their authored spawns during the blocking dialogue")
 	_finish_tutorial_intro()
 	_expect(_cast_count == initial_casts, "Completing tutorial dialogue does not cast a spell")
 	_expect(tutorial != null and tutorial.visible and tutorial.text.begins_with("Move with WASD"),
@@ -76,21 +83,26 @@ func _run() -> void:
 	Input.action_release(&"move_right")
 	_expect(player.position.x > starting_position.x + 10.0, "Actual WASD action moves the assembled player")
 	_expect(tutorial.text.begins_with("Press E"), "Actual displacement advances the intro to manual targeting")
-	var scout: Node2D = opponents.get_child(0) as Node2D
+	_expect(scout.position == scout_spawn and second_scout.position == second_spawn,
+		"Scouts remain stationary through the movement lesson")
 	var scout_visual: EnemyVisual = scout.get_node(^"EnemyVisual") as EnemyVisual
 	var scout_height: float = scout_visual.display_height
 	_expect(scout_visual.is_targeted(), "The selected scout shows a real lock-on reticle")
 	_check_enemy_art(scout, EnemyVisual.EnemyPreset.ROBOT)
 	_check_enemy_art(opponents.get_child(1) as Node2D, EnemyVisual.EnemyPreset.STRAWBERRY)
+	# Bring one scout within attack range to exercise the safety gate.
 	var launch_offsets: Array[float] = []
 	scout.connect(&"attack_fired", func(_count: int) -> void:
 		var fired_shot: Node2D = _shot_from(scout)
 		if fired_shot != null:
 			launch_offsets.append(scout.global_position.distance_to(fired_shot.global_position)),
 		CONNECT_ONE_SHOT)
-	scout.position = player.position + Vector2(150.0, 0.0)
+	var safe_position: Vector2 = player.position + Vector2(150.0, 0.0)
+	scout.position = safe_position
 	await _frames(42)
-	_expect(not bool(scout.get(&"attacks_enabled")) and _shot_from(scout) == null and player.get(&"current_hp") == 100,
+	_expect(scout.position == safe_position
+		and second_scout.position == second_spawn and not bool(scout.get(&"attacks_enabled"))
+		and _shot_from(scout) == null and player.get(&"current_hp") == 100,
 		"A scout within attack range cannot fire or harm the player in safe onboarding")
 	_mouse(true)
 	_extend()
@@ -135,6 +147,8 @@ func _run() -> void:
 		"The saved HUD binding caches the active scout's HP")
 	_expect(tutorial.text == VERTICAL_HINT and not bool(scout.get(&"attacks_enabled")),
 		"An applied horizontal hit advances to vertical practice and keeps aggression disabled")
+	_expect(scout.global_position == paused_position and second_scout.position == second_spawn,
+		"Targeting and a successful basic hit leave the scouts stationary")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_HORIZONTAL
 		and scout_visual.get_pose_slot() == EnemyVisual.PoseSlot.POSE_2,
 		"Applied horizontal damage shows its artist pose and the scout hit pose")
@@ -154,6 +168,8 @@ func _run() -> void:
 		"A successful vertical hit completes the safe lesson and exposes optional healing")
 	await _frames(42)
 	_expect(is_instance_valid(_shot_from(scout)), "The production scout fires after the safe lesson")
+	_expect(second_scout.position.distance_to(player.position) < second_spawn.distance_to(player.position),
+		"Finishing the safe lesson restores pursuit outside attack range")
 	_expect(launch_offsets.size() == 1 and is_equal_approx(launch_offsets[0], 32.0),
 		"The first projectile spawns outside the scaled scout collider")
 	_bus.spell_casted.emit(&"vertical")
@@ -272,6 +288,9 @@ func _run() -> void:
 	_expect(not _has_effect(audio, &"ultimate_attack"), "Restart clears the previous Lightning voice")
 	_expect(fresh.find_child("TutorialHint", true, false) == null and fresh.has_node(^"ControlsGuide"),
 		"Restart keeps the controls guide available and bypasses the one-time lesson")
+	var fresh_scout: Node = fresh.get_node(^"Opponents").get_child(0)
+	_expect(fresh_scout.is_physics_processing() and bool(fresh_scout.get(&"attacks_enabled")),
+		"Restart enables pursuit and attacks from the start")
 	for child: Node in fresh.get_node(^"Opponents").get_children():
 		child.call(&"die")
 	_mouse(true)
@@ -609,14 +628,16 @@ func _test_two_wave_configuration() -> void:
 	_expect(opponents.get_child_count() == 3 and not opponents.has_node(^"Boss")
 		and player.get(&"ultimate_points") == 0, "The two-wave fallback advances after the remaining scout dies without awarding POWER")
 	for scout: Node in opponents.get_children():
-		_expect(not bool(scout.get(&"attacks_enabled")), "Early wave clear preserves the safe gate on new scouts")
+		_expect(not scout.is_physics_processing() and not bool(scout.get(&"attacks_enabled")),
+			"Early wave clear preserves stationary enemies and the safe attack gate")
 	for child: Node in opponents.get_children():
 		child.call(&"die")
 	await _frames(44)
 	_expect(opponents.get_child_count() == 1 and opponents.has_node(^"Boss")
 		and player.get(&"ultimate_points") == 0, "The fallback spawns the boss once without a third normal wave or kill reward")
 	var boss: Node = opponents.get_node_or_null(^"Boss")
-	_expect(boss != null and not bool(boss.get(&"attacks_enabled")), "An early boss spawn preserves the safe gate")
+	_expect(boss != null and not boss.is_physics_processing() and not bool(boss.get(&"attacks_enabled")),
+		"An early boss spawn preserves the safe movement and attack gate")
 	_key(KEY_T)
 	_expect(boss != null and bool(boss.get(&"attacks_enabled")) and player.get(&"ultimate_points") == 0,
 		"T restores boss attacks without granting POWER")
@@ -631,10 +652,15 @@ func _test_tutorial_skip() -> void:
 	_skip_dialogue()
 	var tutorial: Label = stage.find_child("TutorialHint", true, false) as Label
 	var opponents: Node = stage.get_node(^"Opponents")
+	var player: Node2D = stage.get_node(^"Player") as Node2D
+	var scout: Node2D = opponents.get_child(0) as Node2D
 	opponents.get_child(1).queue_free()
+	var contact_position: Vector2 = player.position + Vector2(50.0, 0.0)
+	scout.position = contact_position
 	Input.action_press(&"move_right")
 	await _frames(12)
 	Input.action_release(&"move_right")
+	_expect(scout.position == contact_position, "Walking into a safe scout does not push it away from its position")
 	_expect(tutorial != null and tutorial.text == HORIZONTAL_HINT,
 		"The lesson can teach spells when only one target remains")
 	if tutorial == null:
@@ -643,6 +669,8 @@ func _test_tutorial_skip() -> void:
 		return
 
 	var casts_before_skip: int = _cast_count
+	var pursuit_start: Vector2 = player.position + Vector2(450.0, 0.0)
+	scout.position = pursuit_start
 	_mouse(true)
 	_extend()
 	_key(KEY_T)
@@ -651,6 +679,8 @@ func _test_tutorial_skip() -> void:
 	_expect(not tutorial.visible and _cast_count == casts_before_skip,
 		"Skipping consumes the key and discards an in-progress gesture")
 	_expect(bool(opponents.get_child(0).get(&"attacks_enabled")), "Mid-stroke dismissal restores the live attack slot")
+	await _frames(8)
+	_expect(scout.position.x < pursuit_start.x, "Mid-stroke dismissal restores pursuit")
 	_mouse(true)
 	_extend()
 	_mouse(false)
