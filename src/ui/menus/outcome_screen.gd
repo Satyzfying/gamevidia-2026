@@ -21,6 +21,8 @@ const MAIN_MENU_BUTTON_TEXT: String = "Main Menu"
 const HINT_TEXT: String = "Up / Down or Tab to Navigate • Enter / Space to Select"
 
 const COLOR_BACKGROUND: Color = Color(0.09, 0.11, 0.15, 1.0)
+## Neutral dark scrim matching PauseMenu (Figma 82:350) when unstyled placeholder controls sit over Ivy's backdrop.
+const COLOR_NEUTRAL_SCRIM: Color = Color(0.04, 0.06, 0.10, 0.54)
 const COLOR_VICTORY_SCRIM: Color = Color(0.07, 0.13, 0.17, 0.72)
 const COLOR_DEFEAT_SCRIM: Color = Color(0.14, 0.08, 0.12, 0.80)
 const COLOR_PANEL_BG: Color = Color(0.11, 0.14, 0.21, 0.94)
@@ -68,9 +70,10 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 ## Toggle in Inspector to visually QA both Victory (true) and Game Over (false).
 @export var default_is_victory: bool = true
 
-## Applies built-in StyleBoxFlat placeholder visuals when no Theme resource is assigned.
-## Set to false once final UI theme / art assets are applied.
-@export var apply_placeholder_theme: bool = true
+## Applies legacy AI-styled StyleBoxFlat placeholder visuals when no Theme resource is assigned.
+## Disabled by default under UI-CLEANUP-01 so OutcomeScreen uses pure native Godot default
+## controls over Ivy's backdrop and Quinta's mascot art until human-authored UI designs arrive.
+@export var apply_placeholder_theme: bool = false
 
 @export_group("Presentation Polish (VIS-12)")
 ## Shows Ivy's approved daytime backdrop softly dimmed beneath the outcome scrim.
@@ -80,8 +83,8 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 @export var backdrop_texture: Texture2D = DEFAULT_BACKDROP_TEXTURE
 @export var victory_emblem_texture: Texture2D = DEFAULT_VICTORY_EMBLEM_TEXTURE
 @export var defeat_emblem_texture: Texture2D = DEFAULT_DEFEAT_EMBLEM_TEXTURE
-## Brief non-blocking fade-in duration when the outcome screen enters the tree.
-@export_range(0.0, 0.6, 0.02, "suffix:s") var entry_fade_duration: float = 0.20
+## Brief non-blocking fade-in duration when the outcome screen enters the tree (0.0 disables).
+@export_range(0.0, 0.6, 0.02, "suffix:s") var entry_fade_duration: float = 0.0
 
 @export_group("Outcome Copy")
 @export var victory_badge_text: String = DEFAULT_VICTORY_BADGE
@@ -279,7 +282,7 @@ func _refresh_outcome_display() -> void:
 		var emblem_tex: Texture2D = victory_emblem_texture if _is_victory else defeat_emblem_texture
 		_emblem_rect.visible = show_character_accent and emblem_tex != null
 		_emblem_rect.texture = emblem_tex
-		_emblem_rect.modulate = Color.WHITE if _is_victory else Color(0.84, 0.80, 0.88, 0.88)
+		_emblem_rect.modulate = Color.WHITE
 
 	if apply_placeholder_theme and theme == null:
 		var accent_color: Color = COLOR_VICTORY_ACCENT if _is_victory else COLOR_DEFEAT_ACCENT
@@ -307,6 +310,8 @@ func _refresh_outcome_display() -> void:
 			panel_style.shadow_size = 18
 			panel_style.shadow_offset = Vector2(0.0, 6.0)
 			_content_panel.add_theme_stylebox_override(&"panel", panel_style)
+	elif _background_rect != null and use_artist_backdrop and backdrop_texture != null:
+		_background_rect.color = COLOR_NEUTRAL_SCRIM
 
 
 func _setup_presentation_accents() -> void:
