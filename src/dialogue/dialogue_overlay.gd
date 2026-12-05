@@ -4,11 +4,14 @@ extends CanvasLayer
 ## to sequence_started, line_changed and sequence_completed on the same model.
 
 @export var blocks_input: bool = true
+var reveal_backdrop: Texture2D
+var reveal_line_index: int = 0
 var sequence: DialogueSequence = DialogueSequence.new()
 
 var _preference: LanguagePreference
 var _speaker: Label
 var _body: Label
+var _backdrop: TextureRect
 var _line: DialogueLine
 var _mouse_armed: bool = false
 var _space_armed: bool = false
@@ -21,6 +24,8 @@ func _ready() -> void:
 	_preference.language_changed.connect(_on_language_changed)
 	sequence.line_changed.connect(_show_line)
 	sequence.sequence_completed.connect(_on_completed)
+	if reveal_backdrop != null:
+		_build_backdrop()
 	_build_controls()
 	hide()
 
@@ -66,6 +71,24 @@ func _input(event: InputEvent) -> void:
 					_skip_armed = event.pressed
 
 
+func _build_backdrop() -> void:
+	var darkness: ColorRect = ColorRect.new()
+	darkness.color = Color.BLACK
+	darkness.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(darkness)
+	darkness.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_backdrop = TextureRect.new()
+	_backdrop.name = &"PaintedWorld"
+	_backdrop.texture = reveal_backdrop
+	_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_backdrop.hide()
+	add_child(_backdrop)
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
 func _build_controls() -> void:
 	var margins: MarginContainer = MarginContainer.new()
 	add_child(margins)
@@ -97,7 +120,9 @@ func _build_controls() -> void:
 	labels.add_child(controls)
 
 
-func _show_line(line: DialogueLine, _index: int) -> void:
+func _show_line(line: DialogueLine, index: int) -> void:
+	if _backdrop != null:
+		_backdrop.visible = index >= reveal_line_index
 	_line = line
 	_on_language_changed(_preference.get_language())
 

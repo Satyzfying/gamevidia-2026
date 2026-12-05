@@ -116,6 +116,18 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	session.get_child(1).emit_signal(&"play_requested")
 	await process_frame
 	await process_frame
+	var opening: DialogueOverlay = session.get_child(1) as DialogueOverlay
+	_expect(opening != null and opening.sequence.is_active(), "The saved session opens the dialogue")
+	if opening == null:
+		session.queue_free()
+		await process_frame
+		return
+	var dialogue_text: Label = opening.find_child("DialogueText", true, false) as Label
+	_expect(dialogue_text != null and dialogue_text.text == "Okayo..."
+		and preference.get_language() == &"en", "The story fallback leaves the English preference selected")
+	opening.sequence.skip()
+	await process_frame
+	await process_frame
 	var stage: Node = session.get_child(1)
 	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
 	var guide: ControlsGuide = stage.get_node(^"ControlsGuide") as ControlsGuide

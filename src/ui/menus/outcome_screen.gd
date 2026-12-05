@@ -19,10 +19,11 @@ extends Control
 ##     native `PanelContainer` for development fallback.
 ##   - Does NOT fabricate gameplay HUD values (no fake HP hearts or Ult gauge proxies).
 ##   - Preserves `restart_requested()`, `main_menu_requested()`, `set_outcome(is_victory)`,
-##     and all existing scene node contracts without altering SessionController or Audio.
+##     and all existing scene node and audio contracts.
 
 signal restart_requested()
 signal main_menu_requested()
+signal intro_completed()
 
 const DEFAULT_VICTORY_BADGE: String = "STAGE CLEARED"
 const DEFAULT_VICTORY_TITLE: String = "Victory"
@@ -228,6 +229,8 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 var _is_victory: bool = true
 var _outcome_set_explicitly: bool = false
 var _intro_playing: bool = false
+var _intro_completed: bool = false
+var _navigation_blocked: bool = false
 var _navigation_emitted: bool = false
 
 var _background_rect: ColorRect = null
@@ -306,12 +309,14 @@ func skip_intro_animation() -> void:
 	if not is_node_ready():
 		return
 	_kill_animation_tweens()
-	_intro_playing = false
-	_apply_final_resting_state()
-	_set_action_buttons_interactive(true)
-	_focus_default_control()
-	_update_easel_highlight(false)
-	call_deferred(&"_update_easel_highlight", false)
+	_on_intro_finished()
+
+
+## Keeps the storyboard intact. The final easel is hidden while ending dialogue runs.
+func set_navigation_blocked(blocked: bool) -> void:
+	_navigation_blocked = blocked
+	if is_node_ready() and _intro_completed:
+		_update_final_navigation()
 
 
 func _ready() -> void:
@@ -806,13 +811,11 @@ func _sync_panel_mode(has_approved_easel: bool) -> void:
 
 func _start_or_snap_intro() -> void:
 	_kill_animation_tweens()
+	_intro_completed = false
+	if _panel_stage != null:
+		_panel_stage.show()
 	if not play_intro_animation or not is_inside_tree():
-		_intro_playing = false
-		_apply_final_resting_state()
-		_set_action_buttons_interactive(true)
-		_focus_default_control()
-		call_deferred(&"_ensure_focus_if_unowned")
-		call_deferred(&"_update_easel_highlight", false)
+		_on_intro_finished()
 		return
 
 	_intro_playing = true
@@ -1110,9 +1113,19 @@ func _play_defeat_storyboard() -> void:
 
 
 func _on_intro_finished() -> void:
+	if _intro_completed:
+		return
 	_intro_playing = false
+	_intro_completed = true
 	_apply_final_resting_state()
-	_set_action_buttons_interactive(true)
+	_update_final_navigation()
+	intro_completed.emit()
+
+
+func _update_final_navigation() -> void:
+	if _panel_stage != null:
+		_panel_stage.visible = not _navigation_blocked
+	_set_action_buttons_interactive(not _navigation_blocked)
 	_focus_default_control()
 	_update_easel_highlight(false)
 	call_deferred(&"_update_easel_highlight", false)
@@ -1252,7 +1265,7 @@ func _ensure_focus_if_unowned() -> void:
 
 
 func _on_restart_button_pressed() -> void:
-	if _navigation_emitted:
+	if _navigation_emitted or _navigation_blocked:
 		return
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
@@ -1266,7 +1279,7 @@ func _on_restart_button_pressed() -> void:
 
 
 func _on_main_menu_button_pressed() -> void:
-	if _navigation_emitted:
+	if _navigation_emitted or _navigation_blocked:
 		return
 	if not is_inside_tree() or not is_visible_in_tree():
 		return

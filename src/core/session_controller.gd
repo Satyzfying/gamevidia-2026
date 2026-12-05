@@ -1,12 +1,13 @@
 class_name SessionController
 extends Node
 
-enum State { MAIN_MENU, PLAYING, VICTORY, GAME_OVER }
+enum State { MAIN_MENU, PLAYING, VICTORY, GAME_OVER, OPENING }
 
 signal state_changed(state: State)
 signal menu_action_taken()
 
 const EVENT_BUS_SCRIPT: GDScript = preload("res://src/core/event_bus.gd")
+const DAYTIME_SESSION_PATH: String = "res://src/levels/daytime_session.tscn"
 
 @export var main_menu_scene: PackedScene
 @export var gameplay_scene: PackedScene
@@ -20,9 +21,14 @@ var _active_scene: Node
 var _pause_menu: Node
 var _transition_pending: bool = false
 var _has_started_gameplay: bool = false
+var _opening_lines: Array[DialogueLine] = []
+var _ending_lines: Array[DialogueLine] = []
 
 
 func _enter_tree() -> void:
+	if not is_node_ready() and scene_file_path == DAYTIME_SESSION_PATH:
+		_opening_lines = DaytimeStory.opening_lines()
+		_ending_lines = DaytimeStory.ending_lines()
 	_event_bus = get_node("/root/EventBus") as EVENT_BUS_SCRIPT
 	_event_bus.stage_cleared.connect(_on_stage_cleared)
 	_event_bus.game_over.connect(_on_game_over)
@@ -148,6 +154,33 @@ func _on_screen_requested(screen: Node, next_state: State) -> void:
 		_request_transition(next_state)
 
 
+func _on_opening_completed(_skipped: bool, opening: DialogueOverlay) -> void:
+	if opening == _active_scene and _state == State.OPENING:
+		_request_transition(State.PLAYING)
+
+
+func _on_victory_intro_completed(outcome: OutcomeScreen) -> void:
+	_show_ending.call_deferred(outcome)
+
+
+func _show_ending(outcome: OutcomeScreen) -> void:
+	if not is_inside_tree() or is_queued_for_deletion() or not is_instance_valid(outcome):
+		return
+	if _state != State.VICTORY or outcome != _active_scene or not outcome.is_inside_tree():
+		return
+	var ending: DialogueOverlay = DialogueOverlay.new()
+	ending.name = &"EndingDialogue"
+	outcome.add_child(ending)
+	ending.sequence.sequence_completed.connect(_on_ending_completed.bind(outcome, ending), CONNECT_ONE_SHOT)
+	ending.start(_ending_lines)
+
+
+func _on_ending_completed(_skipped: bool, outcome: OutcomeScreen, ending: DialogueOverlay) -> void:
+	if is_instance_valid(outcome) and outcome == _active_scene and is_inside_tree() and not is_queued_for_deletion():
+		ending.queue_free()
+		outcome.set_navigation_blocked(false)
+
+
 func _request_transition(next_state: State) -> void:
 	if _transition_pending or not is_inside_tree() or is_queued_for_deletion():
 		return
@@ -176,12 +209,22 @@ func _apply_transition(next_state: State) -> void:
 	# The incoming stage can report an outcome as soon as it enters the tree.
 	_transition_pending = false
 	add_child(next_scene)
-	if next_state == State.VICTORY or next_state == State.GAME_OVER:
+	if next_state == State.OPENING:
+		(next_scene as DialogueOverlay).start(_opening_lines)
+	elif (next_state == State.VICTORY or next_state == State.GAME_OVER) and not next_scene is OutcomeScreen:
 		next_scene.call(&"set_outcome", next_state == State.VICTORY)
 	state_changed.emit(_state)
 
 
 func _instantiate_scene(next_state: State) -> Node:
+	if next_state == State.OPENING:
+		var opening: DialogueOverlay = DialogueOverlay.new()
+		opening.name = &"OpeningDialogue"
+		opening.reveal_backdrop = DaytimeStory.PAINTED_WORLD
+		opening.reveal_line_index = DaytimeStory.FIRST_PAINTED_LINE
+		opening.sequence.sequence_completed.connect(_on_opening_completed.bind(opening), CONNECT_ONE_SHOT)
+		return opening
+
 	var packed_scene: PackedScene
 	match next_state:
 		State.MAIN_MENU:
@@ -202,9 +245,9 @@ func _instantiate_scene(next_state: State) -> Node:
 				push_error("Main menu root must expose play_requested().")
 				scene.free()
 				return null
-			Signal(scene, &"play_requested").connect(_on_screen_requested.bind(scene, State.PLAYING))
+			var start_state: State = State.PLAYING if _opening_lines.is_empty() else State.OPENING
+			Signal(scene, &"play_requested").connect(_on_screen_requested.bind(scene, start_state))
 		State.PLAYING:
-			# A future story intro can finish before the Main Menu requests this transition.
 			if scene.has_method(&"set_intro_tutorial_enabled"):
 				scene.call(&"set_intro_tutorial_enabled", not _has_started_gameplay)
 			_has_started_gameplay = true
@@ -219,5 +262,12 @@ func _instantiate_scene(next_state: State) -> Node:
 				return null
 			Signal(scene, &"restart_requested").connect(_on_screen_requested.bind(scene, State.PLAYING))
 			Signal(scene, &"main_menu_requested").connect(_on_screen_requested.bind(scene, State.MAIN_MENU))
+			var outcome: OutcomeScreen = scene as OutcomeScreen
+			if outcome != null:
+				var victory: bool = next_state == State.VICTORY
+				outcome.set_outcome(victory)
+				if victory and not _ending_lines.is_empty():
+					outcome.set_navigation_blocked(true)
+					outcome.intro_completed.connect(_on_victory_intro_completed.bind(outcome), CONNECT_ONE_SHOT)
 
 	return scene

@@ -34,6 +34,7 @@ func _run() -> void:
 		and is_equal_approx(audio.get_volume(&"Music"), 0.42), "Production audio bus mix is applied")
 	_screen(session).emit_signal(&"play_requested")
 	_expect(_has_effect(audio, &"ui_click"), "START plays its effect on the SFX bus")
+	await _finish_opening(session, false)
 	await _frames(4)
 	var stage: Node = _screen(session)
 	_expect(not audio._music_player.has_stream_playback(), "Gameplay waits for approved music")
@@ -224,6 +225,22 @@ func _run() -> void:
 	_key(KEY_ESCAPE)
 	_expect(_screen(session) == victory and not bool(victory.call(&"is_intro_playing")) and _has_effect(audio, &"victory"),
 		"Escape skips Victory without navigating or cutting the outcome cue")
+	await _frames(2)
+	var ending: DialogueOverlay = victory.get_node_or_null(^"EndingDialogue") as DialogueOverlay
+	_expect(ending != null and ending.sequence.is_active(), "Animation skip opens the ending dialogue")
+	if ending == null:
+		quit(1)
+		return
+	_key(KEY_ESCAPE, false, false)
+	_expect(ending.sequence.is_active(), "Release of the animation skip does not skip the ending")
+	var restart: Button = victory.find_child("RestartButton", true, false) as Button
+	_expect(restart != null and not restart.is_visible_in_tree(), "The easel remains hidden during ending dialogue")
+	if restart != null:
+		restart.pressed.emit()
+	_skip_dialogue()
+	await _frames(2)
+	_expect(_screen(session) == victory and victory.get_node_or_null(^"EndingDialogue") == null
+		and restart != null and restart.is_visible_in_tree(), "Ending skip enables the easel without navigating")
 	_repeat_outcome_navigation(victory, true)
 	await _frames(4)
 	var fresh: Node = _screen(session)
@@ -255,6 +272,7 @@ func _run() -> void:
 	await _frames(2)
 	_expect(_screen(session) == defeat and not bool(defeat.call(&"is_intro_playing")) and _has_effect(audio, &"game_over"),
 		"The Defeat skip press and release do not navigate or interrupt the cue")
+	_expect(defeat.get_node_or_null(^"EndingDialogue") == null, "Defeat has no ending dialogue")
 	_repeat_outcome_navigation(defeat, false)
 	await _frames(4)
 	_expect(not paused and session.get_child_count() == 2 and _screen(session).scene_file_path == "res://src/ui/menus/main_menu.tscn",
@@ -299,6 +317,7 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 	await _frames(3)
 	for is_victory: bool in [true, false]:
 		_screen(session).emit_signal(&"play_requested")
+		await _finish_opening(session, true)
 		await _frames(4)
 		var cue: StringName = &"victory" if is_victory else &"game_over"
 		var emitted_before: int = _cues.get(cue, 0)
@@ -357,6 +376,20 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 			session.queue_free()
 			await _frames(3)
 			return
+		if is_victory:
+			var ending: DialogueOverlay = outcome.get_node_or_null(^"EndingDialogue") as DialogueOverlay
+			_expect(ending != null and ending.sequence.is_active(),
+				"Natural Victory opens the ending dialogue")
+			if ending != null:
+				var line_label: Label = ending.find_child("DialogueText", true, false) as Label
+				_expect(line_label != null and line_label.text == "KITA BERHASILL!!",
+					"Ending begins with Quinta's first line")
+				for index: int in range(8):
+					_key(KEY_SPACE)
+					_key(KEY_SPACE, false, false)
+				await _frames(2)
+				_expect(_screen(session) == outcome and outcome.get_node_or_null(^"EndingDialogue") == null,
+					"Ending completion leaves the final easel active")
 		var menu_button: Button = outcome.find_child("MainMenuButton", true, false) as Button
 		if is_victory:
 			_expect(Time.get_ticks_msec() - observed_start_ms >= 6150,
@@ -605,6 +638,7 @@ func _test_configured_music(source: PackedScene, audio: AUDIO_SCRIPT) -> void:
 	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == menu_track,
 		"An explicitly configured test session starts its menu track")
 	_screen(session).emit_signal(&"play_requested")
+	await _finish_opening(session, true)
 	await _frames(4)
 	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == stage_track,
 		"The optional gameplay track replaces menu music on the same player")
@@ -631,6 +665,48 @@ func _screen(session: Node) -> Node:
 	return session.get_child(1)
 
 
+func _finish_opening(session: Node, skip: bool) -> void:
+	await _frames(2)
+	var opening: DialogueOverlay = _screen(session) as DialogueOverlay
+	_expect(opening != null and opening.sequence.is_active()
+		and session.get_child_count() == 2 and not paused,
+		"Opening owns the active session slot before any gameplay or pause state exists")
+	if opening == null:
+		return
+	if skip:
+		_skip_dialogue()
+		return
+
+	var world: TextureRect = opening.get_node(^"PaintedWorld") as TextureRect
+	var speaker: Label = opening.find_child("Speaker", true, false) as Label
+	var body: Label = opening.find_child("DialogueText", true, false) as Label
+	var casts_before: int = _cast_count
+	_mouse(false)
+	_key(KEY_SPACE, true)
+	_expect(not world.visible and speaker.text == "???" and body.text == "Okayo...",
+		"Opening starts dark and ignores an inherited release and a held-key echo")
+	_mouse(true)
+	_extend()
+	_expect(body.text == "Okayo...", "A held click does not advance until released")
+	_mouse(false)
+	_expect(not world.visible and body.text == "Okayo, bangun!", "Left click advances one dark-screen line")
+	_key(KEY_SPACE)
+	_key(KEY_SPACE, true)
+	_key(KEY_SPACE, false, false)
+	_expect(world.visible and body.text == "Okayo, akhirnya kamu bangun!" and speaker.text == "???",
+		"Space advances exactly once and reveals the painted world")
+	for index: int in range(6):
+		_key(KEY_SPACE)
+		_key(KEY_SPACE, false, false)
+	_expect(not opening.sequence.is_active() and _cast_count == casts_before,
+		"Finishing the sequence consumes dialogue input instead of drawing spells")
+
+
+func _skip_dialogue() -> void:
+	_key(KEY_ESCAPE)
+	_key(KEY_ESCAPE, false, false)
+
+
 func _shot_from(enemy: Node) -> Node2D:
 	for child: Node in enemy.get_children():
 		if child is CharacterBody2D:
@@ -643,11 +719,11 @@ func _frames(count: int) -> void:
 		await physics_frame
 
 
-func _key(code: Key, echo: bool = false) -> void:
+func _key(code: Key, echo: bool = false, pressed: bool = true) -> void:
 	var event: InputEventKey = InputEventKey.new()
 	event.keycode = code
 	event.physical_keycode = code
-	event.pressed = true
+	event.pressed = pressed
 	event.echo = echo
 	root.push_input(event)
 
