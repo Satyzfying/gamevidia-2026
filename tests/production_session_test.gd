@@ -197,8 +197,9 @@ func _run() -> void:
 		and _cues.get(&"enemy_hit", 0) == cues_before_lightning.get(&"enemy_hit", 0),
 		"Applied Lightning requests only its dedicated cast cue")
 	_expect(_has_effect(audio, &"ultimate_attack"), "Applied Lightning has a playing voice")
-	for index: int in range(3):
+	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
+	_draw_stroke(PackedVector2Array([Vector2(560, 255), Vector2(560, 410)]))
 	_expect(player.get(&"ultimate_points") == 45 and binding.get(&"current_ult_points") == 45,
 		"Boss hits still earn on-hit charge while the defeat itself adds no kill bonus")
 	await _frames(3)
@@ -214,6 +215,12 @@ func _run() -> void:
 	var victory: Node = _screen(session)
 	_expect(bool(victory.call(&"is_intro_playing")) and is_equal_approx(victory.call(&"get_victory_intro_duration"), 6.30),
 		"Defeating Suited enters the animated Victory screen")
+	_key(KEY_ESCAPE, true)
+	_expect(bool(victory.call(&"is_intro_playing")), "An echoed Escape cannot skip Victory")
+	_mouse(true, Vector2(560, 255), true)
+	_mouse(false, Vector2(560, 255), true)
+	_expect(bool(victory.call(&"is_intro_playing")),
+		"A double-click continuation after the lethal stroke cannot skip Victory")
 	_key(KEY_ESCAPE)
 	_expect(_screen(session) == victory and not bool(victory.call(&"is_intro_playing")) and _has_effect(audio, &"victory"),
 		"Escape skips Victory without navigating or cutting the outcome cue")
@@ -231,6 +238,7 @@ func _run() -> void:
 		"Restart keeps the controls guide available and bypasses the one-time lesson")
 	for child: Node in fresh.get_node(^"Opponents").get_children():
 		child.call(&"die")
+	_mouse(true)
 	fresh_player.call(&"take_damage", 1000)
 	await _frames(4)
 	_expect(_losses == 1 and _wins == 1 and not is_instance_valid(fresh), "Defeat during intermission publishes one Game Over")
@@ -240,6 +248,8 @@ func _run() -> void:
 	_expect(defeat.scene_file_path.ends_with("/outcome_screen.tscn") and bool(defeat.call(&"is_intro_playing"))
 		and is_equal_approx(defeat.call(&"get_defeat_intro_duration"), 3.20),
 		"Lethal player damage enters the animated Defeat screen")
+	_mouse(false)
+	_expect(bool(defeat.call(&"is_intro_playing")), "Releasing a held combat drag does not skip Defeat")
 	_mouse(true)
 	_mouse(false)
 	await _frames(2)
@@ -293,7 +303,26 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 		var cue: StringName = &"victory" if is_victory else &"game_over"
 		var emitted_before: int = _cues.get(cue, 0)
 		if is_victory:
-			_bus.stage_cleared.emit()
+			var stage: Node = _screen(session)
+			var opponents: Node = stage.get_node(^"Opponents")
+			for wave: int in range(3):
+				for scout: Node in opponents.get_children():
+					scout.call(&"die")
+				await _frames(44)
+			var boss: Node = opponents.get_node_or_null(^"Boss")
+			if boss == null:
+				_expect(false, "Natural Victory fixture reaches Suited")
+				session.queue_free()
+				await _frames(3)
+				return
+			boss.call(&"take_damage", 90)
+			stage.get_node(^"Player").call(&"add_ultimate", 100)
+			var casts_before: int = _cast_count
+			_draw_stroke(PackedVector2Array([
+				Vector2(550, 430), Vector2(605, 330), Vector2(545, 330), Vector2(600, 230),
+			]))
+			_expect(_cast_count == casts_before + 1 and boss.get(&"current_hp") == 0,
+				"A native Lightning stroke defeats Suited")
 		else:
 			_bus.game_over.emit()
 		await _frames(3)
@@ -311,8 +340,15 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 		var intro_duration: float = outcome.call(&"get_victory_intro_duration") if is_victory \
 			else outcome.call(&"get_defeat_intro_duration")
 		var clip_duration: float = voice.stream.get_length()
+		var observed_start_ms: int = Time.get_ticks_msec()
 		# The audio driver and SceneTree timer can advance at different rates under load.
-		var deadline_ms: int = Time.get_ticks_msec() + ceili((maxf(intro_duration, clip_duration) + 2.0) * 1000.0)
+		var deadline_ms: int = observed_start_ms + ceili((maxf(intro_duration, clip_duration) + 2.0) * 1000.0)
+		if is_victory:
+			await create_timer(2.5).timeout
+			_expect(bool(outcome.call(&"is_intro_playing")), "Victory is still playing halfway through the storyboard")
+			_key(KEY_TAB)
+			_key(KEY_RIGHT)
+			_expect(bool(outcome.call(&"is_intro_playing")), "Accidental focus navigation cannot skip Victory")
 		while (is_instance_valid(outcome) and Time.get_ticks_msec() < deadline_ms
 			and (finished.is_empty() or bool(outcome.call(&"is_intro_playing")))):
 			await process_frame
@@ -322,6 +358,9 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 			await _frames(3)
 			return
 		var menu_button: Button = outcome.find_child("MainMenuButton", true, false) as Button
+		if is_victory:
+			_expect(Time.get_ticks_msec() - observed_start_ms >= 6150,
+				"Victory keeps playing for its full storyboard, allowing three setup frames")
 		_expect(_screen(session) == outcome and not bool(outcome.call(&"is_intro_playing"))
 			and menu_button != null and not menu_button.disabled,
 			"The %s intro finishes naturally with navigation enabled" % cue)
@@ -604,28 +643,41 @@ func _frames(count: int) -> void:
 		await physics_frame
 
 
-func _key(code: Key) -> void:
+func _key(code: Key, echo: bool = false) -> void:
 	var event: InputEventKey = InputEventKey.new()
 	event.keycode = code
 	event.physical_keycode = code
 	event.pressed = true
+	event.echo = echo
 	root.push_input(event)
 
 
-func _mouse(pressed: bool) -> void:
+func _mouse(pressed: bool, position: Vector2 = Vector2.INF, double_click: bool = false) -> void:
 	var event: InputEventMouseButton = InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
-	event.position = Vector2(420.0 if pressed else 560.0, 375.0)
+	event.position = Vector2(420.0 if pressed else 560.0, 375.0) if position == Vector2.INF else position
 	event.pressed = pressed
+	event.double_click = double_click
 	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
 
 func _extend() -> void:
+	_draw_motion(Vector2(420, 375), Vector2(540, 375))
+
+
+func _draw_stroke(points: PackedVector2Array) -> void:
+	_mouse(true, points[0])
+	for index: int in range(1, points.size()):
+		_draw_motion(points[index - 1], points[index])
+	_mouse(false, points[points.size() - 1])
+
+
+func _draw_motion(start: Vector2, end: Vector2) -> void:
 	for index: int in range(1, 12):
 		var event: InputEventMouseMotion = InputEventMouseMotion.new()
-		event.position = Vector2(420.0 + index * 10.0, 375.0)
+		event.position = start.lerp(end, float(index) / 12.0)
 		event.button_mask = MOUSE_BUTTON_MASK_LEFT
 		Input.parse_input_event(event)
 		Input.flush_buffered_events()

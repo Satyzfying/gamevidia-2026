@@ -133,7 +133,7 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 @export_group("Outcome Animation Timing (Akbar Preview Reference)")
 ## Enables the native Victory / Defeat storyboard intro sequence.
 @export var play_intro_animation: bool = true
-## Allows pressing Escape, Left Mouse Button, or focus navigation keys to skip to the final state.
+## Allows a fresh left click or cancel press to skip to the final state.
 @export var allow_skip_intro: bool = true
 
 ## Victory (6.30s active; matches Akbar preview 2.30-8.60s excluding initial static delay):
@@ -350,12 +350,12 @@ func _input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
 
-	# Left-click or Escape skips cleanly and consumes the event so pointer/cancel
-	# inputs from ending combat never leak into Restart or Main Menu.
+	# A double-click press can belong to a combat click sequence spanning the
+	# transition. Only a fresh single click can skip the storyboard.
 	var consume_skip: bool = false
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not mb.double_click:
 			consume_skip = true
 	elif event is InputEventKey:
 		var key_ev: InputEventKey = event as InputEventKey
@@ -369,14 +369,6 @@ func _input(event: InputEvent) -> void:
 		var viewport: Viewport = get_viewport()
 		if viewport != null:
 			viewport.set_input_as_handled()
-		return
-
-	# Focus navigation keys reveal the final resting panel immediately while letting
-	# Godot's GUI focus navigation proceed on the same keypress.
-	for action_name: StringName in FOCUS_RECOVERY_ACTIONS:
-		if event.is_action_pressed(action_name):
-			skip_intro_animation()
-			return
 
 
 func _unhandled_input(event: InputEvent) -> void:
