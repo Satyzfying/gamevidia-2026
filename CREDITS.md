@@ -57,6 +57,7 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 | Pose maskot diam (`mascot_idle.png`) | Quinta | `82:41`, `82:248`, `109:5` |
 | Pose maskot saat Ultimate siap (`mascot_ult_ready.png`) | Quinta | `82:309` |
 | Potret Victory pemain & maskot (`outcome_player_victory.png`, `outcome_mascot_victory.png`) | Quinta | `105:26`, `56:8` |
+| Panel kanvas/easel layar hasil (`outcome_easel.png`) | Quinta | Kiriman orisinal `Untitled88_20261205223204.png` |
 | Alas maskot (`mascot_canvas_pad.png`) | Quinta | `96:2` |
 | Tombol jeda (`pause_button.png`) | Akbar | `82:258`, `82:344` |
 | Sorotan menu jeda (`pause_menu_highlight.png`) | Akbar | `82:359` |
