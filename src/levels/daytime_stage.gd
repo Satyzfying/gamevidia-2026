@@ -9,6 +9,7 @@ const ARENA: Rect2 = Rect2(34, 130, 1212, 488)
 const WALL_LAYER: int = 4
 
 @export_range(1, 300, 1) var scout_hp: int = 60
+@export_range(1, 1000, 1) var scout_kill_charge: int = 75
 @export_range(1, 1000, 1) var boss_hp: int = 180
 @export_range(1, 100, 1) var boss_shot_damage: int = 22
 @export_range(100.0, 700.0, 5.0) var boss_attack_range: float = 380.0
@@ -23,7 +24,7 @@ var _combat: SpellCombat
 var _enemy_group: Node2D
 var _boss: Enemy
 var _boss_defeated: bool = false
-var _scouts_remaining: int = 2
+var _scouts: Array[Enemy] = []
 var _result_pending: bool = false
 var _stage_ended: bool = false
 var _target_visual: EnemyVisual
@@ -56,8 +57,8 @@ func _ready() -> void:
 	add_child(_combat)
 	_build_interface()
 	EventBus.spell_casted.connect(_on_spell_casted)
-	_spawn_enemy(&"Scout 1", Vector2(870, 255), false, EnemyVisual.EnemyPreset.ROBOT)
-	_spawn_enemy(&"Scout 2", Vector2(1030, 485), false, EnemyVisual.EnemyPreset.STRAWBERRY)
+	_scouts.append(_spawn_enemy(&"Scout 1", Vector2(870, 255), false, EnemyVisual.EnemyPreset.ROBOT))
+	_scouts.append(_spawn_enemy(&"Scout 2", Vector2(1030, 485), false, EnemyVisual.EnemyPreset.STRAWBERRY))
 	_selector.acquire_nearest()
 
 
@@ -168,22 +169,29 @@ func _on_target_changed(target: Node2D) -> void:
 
 
 func _on_enemy_died(enemy: Enemy) -> void:
-	if _stage_ended:
+	if _stage_ended or not is_instance_valid(enemy) or enemy.is_alive:
 		return
+	if enemy == _boss:
+		if _boss_defeated:
+			return
+		_boss_defeated = true
+		_queue_result()
+	else:
+		var scout_index: int = _scouts.find(enemy)
+		if scout_index == -1:
+			return
+		_scouts.remove_at(scout_index)
+		if _player.is_alive():
+			_player.add_ultimate(scout_kill_charge)
+		if _scouts.is_empty():
+			_spawn_boss.call_deferred()
+		else:
+			_objective.text = "Daytime stage   •   %d scout left" % _scouts.size()
 	EventBus.play_sfx.emit(&"enemy_defeat")
 	var visual: EnemyVisual = enemy.get_node(^"EnemyVisual") as EnemyVisual
 	visual.reparent(self)
 	visual.play_defeat_effect()
 	get_tree().create_timer(0.24, false).timeout.connect(visual.queue_free)
-	if enemy == _boss:
-		_boss_defeated = true
-		_queue_result()
-	else:
-		_scouts_remaining -= 1
-		if _scouts_remaining == 0:
-			_spawn_boss.call_deferred()
-		else:
-			_objective.text = "Daytime stage   •   %d scout left" % _scouts_remaining
 
 
 func _spawn_boss() -> void:
@@ -304,7 +312,7 @@ func _build_interface() -> void:
 	_notice.hide()
 	_controls_guide = ControlsGuide.new()
 	_controls_guide.name = &"ControlsGuide"
-	_controls_guide.basic_attack_charge = _combat.charge_per_hit
+	_controls_guide.scout_kill_charge = scout_kill_charge
 	_controls_guide.heal_charge_cost = _combat.heal_cost
 	add_child(_controls_guide)
 	_notice_timer = Timer.new()

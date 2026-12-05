@@ -8,7 +8,6 @@ signal action_rejected(message: String)
 @export_range(1, 200, 1) var horizontal_damage: int = 24
 @export_range(1, 200, 1) var vertical_damage: int = 30
 @export_range(1, 200, 1) var lightning_damage: int = 90
-@export_range(1, 100, 1) var charge_per_hit: int = 20
 @export_range(1, 100, 1) var heal_cost: int = 25
 @export_range(1, 100, 1) var heal_amount: int = 35
 
@@ -34,21 +33,25 @@ func resolve_spell(spell: StringName) -> bool:
 
 func _strike(spell: StringName, damage: int) -> bool:
 	var ultimate: bool = spell == EventBus.SPELL_LIGHTNING
-	if ultimate and player.ultimate_points < player.max_ultimate:
+	var ultimate_cost: int = player.max_ultimate
+	if ultimate and player.ultimate_points < ultimate_cost:
 		return _reject("Fill the gauge to cast Lightning.")
 	var target: Node2D = selector.current_target
 	if not is_instance_valid(target) or not selector.is_eligible(target):
 		return _reject("No target in range.")
 
 	var enemy: Enemy = target as Enemy
-	var hit_position: Vector2 = enemy.global_position
-	var applied: int = enemy.take_damage(damage)
-	if applied <= 0:
+	if damage <= 0 or enemy.current_hp <= 0:
 		return false
-	if ultimate:
-		player.spend_ultimate(player.max_ultimate)
-	else:
-		player.add_ultimate(charge_per_hit)
+	var hit_position: Vector2 = enemy.global_position
+	# Spend before the hit so its normal-enemy kill reward can refill the gauge.
+	if ultimate and not player.spend_ultimate(ultimate_cost):
+		return false
+	var applied: int = enemy.take_damage(damage) if is_instance_valid(enemy) else 0
+	if applied <= 0:
+		if ultimate:
+			player.add_ultimate(ultimate_cost)
+		return false
 	if is_instance_valid(feedback):
 		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
 			var presentation: EnemyVisual = enemy.get_node_or_null(^"EnemyVisual") as EnemyVisual

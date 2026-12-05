@@ -39,7 +39,7 @@ const GLYPH_LOVE: Color = Color(0.40, 0.92, 0.56, 1.0)
 @export var start_expanded: bool = true
 @export var allow_keyboard_toggle: bool = true
 @export var bottom_left_margin: Vector2 = Vector2(20.0, 18.0)
-@export_range(0, 100, 1) var basic_attack_charge: int = 0
+@export_range(0, 1000, 1) var scout_kill_charge: int = 0
 @export_range(0, 100, 1) var heal_charge_cost: int = 0
 
 var _root_control: Control = null
@@ -177,7 +177,7 @@ func _build_expanded_panel() -> PanelContainer:
 	panel.offset_left = bottom_left_margin.x
 	panel.offset_bottom = -bottom_left_margin.y
 	panel.offset_right = bottom_left_margin.x + 296.0
-	panel.offset_top = -bottom_left_margin.y - 178.0
+	panel.offset_top = -bottom_left_margin.y - (196.0 if scout_kill_charge > 0 else 178.0)
 	panel.add_theme_stylebox_override(&"panel", _make_panel_style())
 
 	var margin: MarginContainer = MarginContainer.new()
@@ -211,6 +211,9 @@ func _build_expanded_panel() -> PanelContainer:
 
 	var draw_hint: Label = _make_label("Hold Left Click + Drag to draw spells:", 11, TEXT_MUTED)
 	vbox.add_child(draw_hint)
+	if scout_kill_charge > 0:
+		var charge_hint: Label = _make_label("Defeat scouts: +%d charge each" % scout_kill_charge, 11, KEY_ACCENT)
+		vbox.add_child(charge_hint)
 
 	# 2x2 spell pattern visual grid
 	var grid: GridContainer = GridContainer.new()
@@ -220,10 +223,9 @@ func _build_expanded_panel() -> PanelContainer:
 	grid.add_theme_constant_override(&"v_separation", 6)
 	vbox.add_child(grid)
 
-	var basic_role: String = "Attack +%d charge" % basic_attack_charge if basic_attack_charge > 0 else "Attack"
 	var heal_role: String = "Heal (%d charge)" % heal_charge_cost if heal_charge_cost > 0 else "Heal Self"
-	grid.add_child(_make_spell_badge(&"horizontal", "Horizontal", basic_role, GLYPH_HORIZONTAL))
-	grid.add_child(_make_spell_badge(&"vertical", "Vertical", basic_role, GLYPH_VERTICAL))
+	grid.add_child(_make_spell_badge(&"horizontal", "Horizontal", "Slash Attack", GLYPH_HORIZONTAL))
+	grid.add_child(_make_spell_badge(&"vertical", "Vertical", "Cleave Attack", GLYPH_VERTICAL))
 	grid.add_child(_make_spell_badge(&"lightning", "Lightning", "Ult (full gauge)", GLYPH_LIGHTNING))
 	grid.add_child(_make_spell_badge(&"love", "Heart Loop", heal_role, GLYPH_LOVE))
 

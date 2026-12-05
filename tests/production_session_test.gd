@@ -40,7 +40,7 @@ func _run() -> void:
 	var player: Node2D = stage.get_node(^"Player") as Node2D
 	var opponents: Node = stage.get_node(^"Opponents")
 	var guide: Node = stage.get_node(^"ControlsGuide")
-	_expect(guide.get(&"basic_attack_charge") == 20 and guide.get(&"heal_charge_cost") == 25,
+	_expect(guide.get(&"scout_kill_charge") == 75 and guide.get(&"heal_charge_cost") == 25,
 		"Production controls guide reflects actual combat charge rules")
 	_expect(int(player.get(&"current_hp")) == 100 and opponents.get_child_count() == 2, "Fresh stage has player and both scouts")
 	var binding: Node = stage.get_node(^"GameplayHud/HudBinding")
@@ -93,26 +93,49 @@ func _run() -> void:
 	_mouse(true)
 	_extend()
 	_mouse(false)
-	_expect(_cast_count == 1 and binding.get(&"current_ult_points") == 20,
-		"Fresh drag after resume applies a real attack and updates HUD charge")
+	_expect(_cast_count == 1 and scout.get(&"current_hp") == 36 and binding.get(&"current_ult_points") == 0,
+		"Fresh drag after resume applies damage without charging the gauge")
 	_expect(_cues.get(&"spell_cast", 0) == 1 and _cues.get(&"enemy_hit", 0) == 1,
 		"Applied basic attack requests cast and hit audio once")
 
-	for index: int in range(6):
-		if opponents.has_node(^"Boss"):
-			break
+	_bus.spell_casted.emit(&"vertical")
+	_expect(scout.get(&"current_hp") == 6 and player.get(&"ultimate_points") == 0,
+		"Recognizing and landing another non-lethal spell earns no charge")
+	_bus.spell_casted.emit(&"vertical")
+	_expect(player.get(&"ultimate_points") == 75 and binding.get(&"current_ult_points") == 75,
+		"First scout defeat awards the configured charge and updates the HUD")
+	_bus.enemy_defeated.emit(scout)
+	_bus.enemy_defeated.emit(scout)
+	scout.emit_signal(&"died", scout)
+	_expect(player.get(&"ultimate_points") == 75 and _cues.get(&"enemy_defeat", 0) == 1
+		and not opponents.has_node(^"Boss"), "Duplicate defeats cannot award charge or advance the encounter")
+	# Let short voices retire after the deliberately back-to-back test inputs.
+	await create_timer(0.7).timeout
+	player.call(&"take_damage", 20)
+	_expect(_has_effect(audio, &"player_hit"), "Applied player damage plays its effect")
+	_bus.spell_casted.emit(&"love")
+	_expect(player.get(&"current_hp") == 100 and player.get(&"ultimate_points") == 50,
+		"Love heals and uses earned charge")
+	_expect(_has_effect(audio, &"heal"), "Applied Love plays its effect")
+
+	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
 		await _frames(3)
 	_expect(opponents.has_node(^"Boss") and opponents.get_child_count() == 1, "Two scout defeats spawn one final boss")
+	_expect(player.get(&"ultimate_points") == 100 and binding.get(&"current_ult_points") == 100,
+		"Second scout defeat fills and clamps the gauge even after using Love")
 	_expect(not audio._music_player.has_stream_playback(), "Boss entry has no automatic music")
 	_expect(_cues.get(&"attack_impact", 0) > 0, "An applied vertical attack requests its impact sound")
 
-	for index: int in range(8):
-		if _wins > 0 or _losses > 0:
-			break
-		var spell: StringName = &"lightning" if int(player.get(&"ultimate_points")) == 100 else &"vertical"
-		_bus.spell_casted.emit(spell)
-		await _frames(3)
+	var boss: Node = opponents.get_node(^"Boss")
+	_bus.spell_casted.emit(&"lightning")
+	_expect(boss.get(&"current_hp") == 90 and player.get(&"ultimate_points") == 0,
+		"Lightning spends the full gauge and damages the boss")
+	for index: int in range(3):
+		_bus.spell_casted.emit(&"vertical")
+	_expect(player.get(&"ultimate_points") == 0 and binding.get(&"current_ult_points") == 0,
+		"Boss defeat awards nothing and basic spells remain available at zero charge")
+	await _frames(3)
 	_expect(_wins == 1 and _losses == 0 and _screen(session).scene_file_path == "res://src/ui/menus/outcome_screen.tscn",
 		"Boss defeat publishes one Victory and swaps to the saved outcome")
 	_expect(_cues.get(&"enemy_defeat", 0) == 3 and _cues.get(&"ultimate_attack", 0) == 1,
@@ -128,12 +151,6 @@ func _run() -> void:
 		and fresh_player.get(&"ultimate_points") == 0 and not paused, "Restart disposes old actors and resets state")
 	_expect(not _has_effect(audio, &"victory") and not audio._music_player.has_stream_playback(),
 		"Restart cuts the outcome stinger and stages start without BGM")
-	fresh_player.call(&"take_damage", 20)
-	_expect(_has_effect(audio, &"player_hit"), "Applied player damage plays its effect")
-	fresh_player.call(&"add_ultimate", 25)
-	_bus.spell_casted.emit(&"love")
-	_expect(fresh_player.get(&"current_hp") == 100 and _has_effect(audio, &"heal"),
-		"An applied healing spell plays its effect")
 	fresh_player.call(&"take_damage", 1000)
 	await _frames(4)
 	_expect(_losses == 1 and _wins == 1, "Lethal damage publishes one Game Over")
@@ -147,12 +164,26 @@ func _run() -> void:
 		"Returning to the Main Menu cuts the outcome stinger without starting BGM")
 	session.queue_free()
 	await _frames(3)
+	await _test_lightning_kill_reward()
 	await _test_configured_music(source, audio)
 	# Let the headless audio driver retire canceled playbacks before its shutdown.
 	await create_timer(0.25).timeout
 	if _failures == 0:
 		print("DAY2 PRODUCTION SESSION PASS")
 	quit(1 if _failures else 0)
+
+
+func _test_lightning_kill_reward() -> void:
+	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var stage: Node = scene.instantiate()
+	stage.set(&"scout_kill_charge", 48)
+	root.add_child(stage)
+	var player: Node = stage.get_node(^"Player")
+	player.call(&"add_ultimate", 100)
+	_bus.spell_casted.emit(&"lightning")
+	_expect(player.get(&"ultimate_points") == 48, "Lethal Lightning spends first and then earns the configured scout reward")
+	stage.queue_free()
+	await _frames(3)
 
 
 func _test_configured_music(source: PackedScene, audio: AUDIO_SCRIPT) -> void:
