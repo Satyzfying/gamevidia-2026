@@ -7,9 +7,6 @@ extends Node2D
 ## Draws the stroke as a [Line2D] trail. Points are kept in world space and the
 ## node is top_level, so the trail stays where it was drawn even though this
 ## node rides along with the player entity.
-##
-## Input is gated by the turn phase, mirroring Player.input_enabled: you draw on
-## your own turn only.
 
 ## Emitted locally for visual feedback. Cross-system consumers listen to
 ## EventBus.spell_casted instead.
@@ -36,8 +33,12 @@ signal stroke_drawn(points: PackedVector2Array)
 ## built-in defaults; assign one to tune thresholds per scene.
 @export var recognizer: PatternRecognizer
 
-## When false, mouse input is ignored and any stroke in progress is dropped.
-var input_enabled: bool = true
+## Disabling input also discards an unfinished stroke.
+var input_enabled: bool = true:
+	set(enabled):
+		input_enabled = enabled
+		if not enabled:
+			cancel_current_stroke()
 
 var _drawing: bool = false
 var _points: PackedVector2Array = PackedVector2Array()
@@ -52,7 +53,25 @@ func _ready() -> void:
 	_trail.width = trail_width
 	_trail.default_color = trail_color
 	_trail.z_index = 10
-	EventBus.phase_changed.connect(_on_phase_changed)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		cancel_current_stroke()
+
+
+func _exit_tree() -> void:
+	cancel_current_stroke()
+
+
+## Discards the unfinished stroke without classifying it or emitting a signal.
+func cancel_current_stroke() -> void:
+	if not _drawing:
+		return
+	_drawing = false
+	_points.clear()
+	if is_instance_valid(_trail):
+		_trail.clear_points()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -133,13 +152,6 @@ func _finish_stroke() -> void:
 	_fade_tween.tween_property(_trail, "modulate:a", 0.0, fade_seconds)
 	_fade_tween.tween_callback(_trail.clear_points)
 
-
-func _on_phase_changed(is_player_turn: bool) -> void:
-	input_enabled = is_player_turn
-	if not is_player_turn and _drawing:
-		_drawing = false
-		_points.clear()
-		_trail.clear_points()
 
 
 ## The classifier in use. Exposed so debug views can show the exact features and

@@ -7,9 +7,6 @@ extends CharacterBody2D
 ## [member acceleration] and eases back to rest at [member deceleration].
 ## Blocking geometry is handled by the arena's StaticBody2D walls via
 ## [method move_and_slide].
-##
-## Movement is gated by the turn phase: [member input_enabled] is driven by
-## EventBus.phase_changed, so the player only moves on their own turn.
 
 @export_group("Movement")
 ## Top speed in pixels per second.
@@ -32,7 +29,6 @@ var input_enabled: bool = true
 func _ready() -> void:
 	# Enemies pursue whatever is in this group; see Enemy._resolve_target().
 	add_to_group(&"player")
-	EventBus.phase_changed.connect(_on_phase_changed)
 
 
 func _physics_process(delta: float) -> void:
@@ -52,9 +48,6 @@ func _physics_process(delta: float) -> void:
 func read_input_direction() -> Vector2:
 	return Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 
-
-func _on_phase_changed(is_player_turn: bool) -> void:
-	input_enabled = is_player_turn
 
 
 ## Eases [member rotation] toward the current velocity direction.

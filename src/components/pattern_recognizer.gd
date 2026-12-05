@@ -25,6 +25,8 @@ extends Resource
 @export_range(8, 128, 1) var resample_count: int = 32
 ## Turns smaller than this (radians) are treated as drawing noise.
 @export_range(0.0, 1.5, 0.01) var turn_threshold: float = 0.30
+## A heart needs a concave notch or cleft in addition to closing its loop.
+@export_range(0.0, 1.5, 0.01) var love_min_notch_turn: float = 0.45
 ## A stroke must be at most this direct to be considered a closed loop.
 @export_range(0.0, 1.0, 0.01) var love_max_directness: float = 0.55
 ## ...must wrap at least this far (radians) to be love...
@@ -51,11 +53,12 @@ func recognize(points: PackedVector2Array) -> StringName:
 
 	var directness: float = features["directness"]
 	var total_turn: float = features["total_turn"]
-	var reversals: int = features["reversals"]
+	var notch_turn: float = features["notch_turn"]
 	var closure: float = features["closure"]
 	var delta: Vector2 = features["delta"]
 
-	if directness < love_max_directness and absf(total_turn) > love_min_total_turn and closure < love_max_closure:
+	if (directness < love_max_directness and absf(total_turn) > love_min_total_turn
+			and closure < love_max_closure and notch_turn >= love_min_notch_turn):
 		return &"love"
 	# A bolt of N segments has N-1 corners, and the merge above makes adjacent
 	# corners alternate by construction, so a same-sign staircase cannot pass.
@@ -78,6 +81,7 @@ func recognize(points: PackedVector2Array) -> StringName:
 ##   reversals   int     — turn-direction flips above [member turn_threshold]
 ##   turn_count  int     — corners, merging consecutive same-sign turns
 ##   strokes     int     — straight segments implied by turn_count
+##   notch_turn  float   ? strongest turn opposite the winding direction
 ##   closure     float   — end-to-start distance / bounding-box diagonal
 ##   resampled_count int — points used for feature extraction
 ##   bounds      Rect2   — axis-aligned bounds of the raw stroke
@@ -93,6 +97,7 @@ func extract(points: PackedVector2Array) -> Dictionary:
 		"turn_count": 0,
 		"strokes": 1,
 		"closure": 1.0,
+		"notch_turn": 0.0,
 		"resampled_count": 0,
 		"bounds": Rect2(),
 		"delta": Vector2.ZERO,
@@ -134,6 +139,14 @@ func extract(points: PackedVector2Array) -> Dictionary:
 	features["chord"] = delta.length()
 	features["directness"] = clampf(delta.length() / path_length, 0.0, 1.0)
 	features["total_turn"] = total_turn
+	var winding: float = signf(total_turn)
+	# The heart may start and end at its top notch, outside the interior turns.
+	var first_segment: Vector2 = resampled[1] - resampled[0]
+	var last_segment: Vector2 = resampled[-1] - resampled[-2]
+	var notch_turn: float = maxf(0.0, -last_segment.angle_to(first_segment) * winding)
+	for turn: float in turns:
+		notch_turn = maxf(notch_turn, -turn * winding)
+	features["notch_turn"] = notch_turn
 	features["reversals"] = reversals
 	features["turn_count"] = corner_count
 	features["strokes"] = corner_count + 1

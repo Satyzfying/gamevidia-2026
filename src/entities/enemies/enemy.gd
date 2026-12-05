@@ -3,9 +3,7 @@ extends CharacterBody2D
 
 ## Enemy.gd — Dev 1 (Core Gameplay): minimal mob entity with simple tracking.
 ##
-## Exists so targeting has something real to lock onto. Health, death, and
-## pursuit are here; attack patterns belong to the phase manager and will be
-## added per enemy type.
+## Owns enemy health and direct-steering pursuit.
 ##
 ## Enemies register themselves in the `enemies` group, which is how
 ## [TargetSelector] discovers candidates. Keep that contract: anything the
@@ -40,7 +38,7 @@ signal died(enemy: Enemy)
 var current_hp: int = 0
 ## False once killed. The selector treats a dead enemy as an invalid target.
 var is_alive: bool = true
-## Whether the enemy is allowed to act this turn.
+## Whether this enemy can act.
 var is_active: bool = true
 
 var _target: Node2D
@@ -49,7 +47,6 @@ var _target: Node2D
 func _ready() -> void:
 	current_hp = max_hp
 	add_to_group(&"enemies")
-	EventBus.phase_changed.connect(_on_phase_changed)
 	_target = _resolve_target()
 
 
@@ -73,13 +70,11 @@ func _physics_process(delta: float) -> void:
 	var remaining: float = distance - stop_distance
 	if remaining <= 0.0 or distance < 0.001:
 		_stop(delta)
-	else:
-		# Arrive steering: cap speed at the value that can still be braked away
-		# before the stop ring. Running at move_speed until inside stop_distance
-		# and only then braking overshoots by v²/(2a) — 6.75 px at the defaults,
-		# which made the enemy settle noticeably closer than requested.
-		var brake_speed: float = sqrt(2.0 * deceleration * remaining)
-		velocity = to_target / distance * minf(move_speed, brake_speed)
+		return
+
+	# Brake on approach to the stop ring.
+	var brake_speed: float = sqrt(2.0 * deceleration * remaining)
+	velocity = to_target / distance * minf(move_speed, brake_speed)
 	move_and_slide()
 
 
@@ -125,8 +120,3 @@ func _resolve_target() -> Node2D:
 	if not target_path.is_empty():
 		return get_node_or_null(target_path) as Node2D
 	return get_tree().get_first_node_in_group(&"player") as Node2D
-
-
-## Mobs act on the boss turn, mirroring the player acting on their own turn.
-func _on_phase_changed(is_player_turn: bool) -> void:
-	is_active = not is_player_turn

@@ -38,15 +38,20 @@ signal target_changed(target: Node2D)
 
 ## Currently locked enemy, or null.
 var current_target: Node2D
-## When false, the toggle action is ignored (used to gate on turn phase).
+## When false, the toggle action is ignored.
 var input_enabled: bool = true
 
-var _last_emitted: Node2D = null
+var _last_emitted_id: int = -1
 
 
-func _ready() -> void:
+func _enter_tree() -> void:
 	EventBus.enemy_defeated.connect(_on_enemy_defeated)
-	EventBus.phase_changed.connect(_on_phase_changed)
+
+
+func _exit_tree() -> void:
+	EventBus.enemy_defeated.disconnect(_on_enemy_defeated)
+	current_target = null
+	_last_emitted_id = -1
 
 
 func _process(_delta: float) -> void:
@@ -65,7 +70,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Locks the nearest eligible enemy, or clears the lock if there is none.
 func acquire_nearest() -> void:
-	_set_target(_nearest(_candidates()))
+	if is_inside_tree() and not is_queued_for_deletion():
+		_set_target(_nearest(_candidates()))
 
 
 ## Moves the lock to the next candidate in nearest-first order, wrapping around.
@@ -76,11 +82,7 @@ func cycle_target() -> void:
 		_set_target(null)
 		return
 
-	if not _is_valid(current_target) or not candidates.has(current_target):
-		_set_target(candidates[0])
-		return
-
-	var index: int = candidates.find(current_target)
+	var index: int = candidates.find(current_target) if is_instance_valid(current_target) else -1
 	_set_target(candidates[(index + 1) % candidates.size()])
 
 
@@ -96,11 +98,11 @@ func get_candidates() -> Array[Node2D]:
 
 ## True when [param target] is alive, in range, and inside the facing arc.
 func is_eligible(target: Node2D) -> bool:
-	if target == null or not is_instance_valid(target):
+	if not is_instance_valid(target) or not target is Enemy:
 		return false
-	if not target.is_in_group(&"enemies"):
+	if not target.is_inside_tree() or target.is_queued_for_deletion() or not target.is_in_group(&"enemies"):
 		return false
-	if target.has_method(&"is_alive") and not bool(target.get(&"is_alive")):
+	if not (target as Enemy).is_alive:
 		return false
 	if origin().distance_to(target.global_position) > max_lock_range:
 		return false
@@ -121,6 +123,8 @@ func facing() -> Vector2:
 
 func _candidates() -> Array[Node2D]:
 	var found: Array[Node2D] = []
+	if not is_inside_tree():
+		return found
 	for node: Node in get_tree().get_nodes_in_group(&"enemies"):
 		var enemy: Node2D = node as Node2D
 		if enemy != null and is_eligible(enemy):
@@ -154,27 +158,22 @@ func _inside_arc(target: Node2D) -> bool:
 	return absf(facing().angle_to(to_target)) <= half_arc
 
 
-func _is_valid(target: Node2D) -> bool:
-	return is_eligible(target)
-
-
 ## Drops a lock whose target died, left range, or was freed.
 func _validate() -> void:
-	if current_target == null:
-		if auto_acquire:
-			acquire_nearest()
+	if is_instance_valid(current_target) and is_eligible(current_target):
 		return
-	if not is_eligible(current_target):
+	if auto_acquire:
+		acquire_nearest()
+	else:
 		_set_target(null)
-		if auto_acquire:
-			acquire_nearest()
 
 
 func _set_target(target: Node2D) -> void:
 	current_target = target
-	if target == _last_emitted:
+	var target_id: int = target.get_instance_id() if target != null else 0
+	if target_id == _last_emitted_id:
 		return
-	_last_emitted = target
+	_last_emitted_id = target_id
 	target_changed.emit(target)
 	EventBus.target_switched.emit(target)
 
@@ -186,7 +185,3 @@ func _on_enemy_defeated(enemy_node: Node2D) -> void:
 	if auto_acquire:
 		# Deferred so the dying node finishes queue_free before re-scanning.
 		acquire_nearest.call_deferred()
-
-
-func _on_phase_changed(is_player_turn: bool) -> void:
-	input_enabled = is_player_turn
