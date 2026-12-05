@@ -19,6 +19,7 @@ config/icon="res://assets/sprites/ui/game_icon.png"
 
 EventBus="*res://src/core/event_bus.gd"
 AudioManager="*res://src/core/audio_manager.gd"
+Localization="*res://src/core/language_preference.gd"
 
 [display]
 

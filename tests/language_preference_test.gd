@@ -1,0 +1,160 @@
+extends SceneTree
+
+var _failures: int = 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var preference: LanguagePreference = root.get_node(^"Localization") as LanguagePreference
+	var previous_language: StringName = preference.get_language()
+	var previous_path: String = preference.get(&"_preference_path")
+	var test_path: String = "user://language-test-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	_expect(previous_path == "user://language.cfg", "The autoload persists to the gameplay user profile")
+	preference.set(&"_preference_path", test_path)
+
+	_test_preferences(preference, test_path)
+	_test_dialogue_text(preference)
+	await _test_live_session(preference)
+
+	preference.set_language(previous_language)
+	preference.set(&"_preference_path", previous_path)
+	if FileAccess.file_exists(test_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
+	if _failures == 0:
+		print("BILINGUAL LOCALIZATION PASS")
+	quit(1 if _failures else 0)
+
+
+func _test_preferences(preference: LanguagePreference, test_path: String) -> void:
+	_expect(preference.call(&"_load_language") == &"en", "A missing profile falls back to ENG")
+	preference.set_language(&"en")
+	_expect(preference.get_language_label() == "ENG", "English uses the player-facing label ENG")
+
+	var observed: Array[StringName] = []
+	var watch: Callable = func(code: StringName) -> void: observed.append(code)
+	preference.language_changed.connect(watch)
+	_expect(preference.set_language(&"id") and preference.get_language() == &"id"
+		and preference.get_language_label() == "ID", "Selecting id activates the ID preference")
+	_expect(preference.set_language(&"id") and not preference.set_language(&"fr")
+		and observed == [&"id"], "Only a supported change emits a notification")
+
+	var saved: ConfigFile = ConfigFile.new()
+	_expect(saved.load(test_path) == OK and saved.get_value("language", "selected", "") == "id"
+		and preference.call(&"_load_language") == &"id", "A reopened ConfigFile restores the persisted selection")
+
+	saved.set_value("language", "selected", 42)
+	_expect(saved.save(test_path) == OK and preference.call(&"_load_language") == &"en",
+		"A saved value with an invalid type falls back to English")
+	saved.set_value("language", "selected", "fr")
+	_expect(saved.save(test_path) == OK and preference.call(&"_load_language") == &"en",
+		"An unsupported saved language falls back to English")
+	saved.clear()
+	saved.set_value("unrelated", "key", true)
+	_expect(saved.save(test_path) == OK and preference.call(&"_load_language") == &"en",
+		"A file without a language value falls back to English")
+
+	preference.set(&"_preference_path", test_path.path_join("unavailable.cfg"))
+	_expect(preference.set_language(&"en") and preference.get_language_label() == "ENG"
+		and observed == [&"id", &"en"], "An unwritable destination leaves the in-memory change active")
+	preference.language_changed.disconnect(watch)
+	preference.set(&"_preference_path", test_path)
+
+
+func _test_dialogue_text(preference: LanguagePreference) -> void:
+	var line: DialogueLine = DialogueLine.new()
+	_expect(line.speaker.is_empty() and line.text_en.is_empty() and line.text_id.is_empty() and line.expression == null,
+		"A dialogue line accepts deferred human-authored content and an optional expression")
+	line.text_en = "EN test value"
+	line.text_id = "ID test value"
+	preference.set_language(&"en")
+	_expect(preference.pick_text(line.text_en, line.text_id) == line.text_en, "The same line supplies English")
+	preference.set_language(&"id")
+	_expect(preference.pick_text(line.text_en, line.text_id) == line.text_id, "The same line supplies Indonesian")
+	_expect(preference.pick_text(line.text_en, "  ") == line.text_en
+		and preference.pick_text(line.text_en, "") == line.text_en, "Missing and blank Indonesian text fall back to English")
+	_expect(preference.pick_text("", "") == "", "An empty line stays empty")
+	preference.set_language(&"en")
+
+
+func _test_live_session(preference: LanguagePreference) -> void:
+	var source: PackedScene = load("res://src/levels/daytime_session.tscn") as PackedScene
+	var session: Node = source.instantiate()
+	root.add_child(session)
+	await process_frame
+	await process_frame
+	session.get_child(1).emit_signal(&"play_requested")
+	await process_frame
+	await process_frame
+	var stage: Node = session.get_child(1)
+	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
+	var guide: ControlsGuide = stage.get_node(^"ControlsGuide") as ControlsGuide
+	var heading: Label = _find_label(guide, "Controls ([H] Hide)")
+	var reward: Label = _find_label(guide, "Defeat scouts: +75 charge each")
+	_expect(hint != null and heading != null and reward != null, "The saved gameplay stage loads the real guide and tutorial")
+	if hint == null or heading == null or reward == null:
+		session.queue_free()
+		await process_frame
+		return
+
+	_check_label(hint, "Move with WASD.  •  T skips the tutorial.")
+	_check_label(heading, "Controls ([H] Hide)")
+	preference.set_language(&"id")
+	await process_frame
+	_check_label(hint, "Gunakan WASD untuk bergerak.  •  T lewati tutorial.")
+	_check_label(heading, "Kontrol ([H] Sembunyikan)")
+	_check_label(reward, "Kalahkan scout: +75 poin per musuh")
+	guide.set_expanded(false)
+	var collapsed: Label = _find_label(guide, "[H] Controls")
+	_check_label(collapsed, "[H] Kontrol")
+	preference.prepare_stage_text(42, 100, 15)
+	_expect(TranslationServer.translate(&"Heart Loop: Heal (15 charge)") == &"Heart Loop: Pulihkan HP (15 poin)"
+		and TranslationServer.translate(&"Scout defeat +42 charge  •  Lightning 100  •  Love 15  •  T dismisses")
+			== &"Kalahkan scout: +42 poin  •  Lightning 100  •  Love 15  •  T tutup",
+		"Localized gameplay copy uses the stage's configured values and fixed spell names")
+	_expect(TranslationServer.translate(&"Victory") == &"Victory"
+		and TranslationServer.translate(&"Game Over") == &"Game Over", "Outcome labels retain their MVP text")
+
+	root.get_node(^"EventBus").emit_signal(&"game_over")
+	await process_frame
+	await process_frame
+	var outcome: Node = session.get_child(1)
+	_expect(outcome.scene_file_path.ends_with("/outcome_screen.tscn") and preference.get_language() == &"id",
+		"The chosen language survives the transition to the real outcome")
+	outcome.emit_signal(&"restart_requested")
+	await process_frame
+	await process_frame
+	var restarted: Node = session.get_child(1)
+	_expect(not is_instance_valid(stage) and restarted.find_child("TutorialHint", true, false) == null
+		and preference.get_language() == &"id", "Restart retains ID and skips the first-run lesson")
+	var restarted_guide: Node = restarted.get_node(^"ControlsGuide")
+	var restarted_heading: Label = _find_label(restarted_guide, "Controls ([H] Hide)")
+	_check_label(restarted_heading, "Kontrol ([H] Sembunyikan)")
+	preference.set_language(&"en")
+	await process_frame
+	_check_label(restarted_heading, "Controls ([H] Hide)")
+	session.queue_free()
+	# Let the headless audio driver release stopped menu and outcome cues.
+	await create_timer(0.25).timeout
+
+
+func _find_label(parent: Node, text: String) -> Label:
+	for child: Node in parent.find_children("*", "Label", true, false):
+		var label: Label = child as Label
+		if label.text == text:
+			return label
+	return null
+
+
+func _check_label(label: Label, expected: String) -> void:
+	_expect(label != null and String(TranslationServer.translate(StringName(label.text))) == expected
+		and label.get_total_character_count() == expected.length(),
+		"The actual label renders the selected language: %s" % expected)
+
+
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		_failures += 1
+		push_error("LOCALIZATION FAIL: " + message)

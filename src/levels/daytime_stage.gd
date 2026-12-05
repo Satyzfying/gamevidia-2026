@@ -79,6 +79,7 @@ func _ready() -> void:
 	_combat.action_resolved.connect(_on_action_resolved)
 	_combat.action_rejected.connect(_on_action_rejected)
 	add_child(_combat)
+	Localization.prepare_stage_text(scout_kill_charge, _player.max_ultimate, _combat.heal_cost)
 	_build_interface()
 	EventBus.spell_casted.connect(_on_spell_casted)
 	_wave_timer = Timer.new()
@@ -249,7 +250,7 @@ func _refresh_tutorial_hint() -> void:
 	elif not _tutorial_landed_basic:
 		hint = "Drag a straight line with the left mouse button to hit.  •  T skips."
 	else:
-		hint = "Scout defeat +%d charge  •  Lightning %d  •  Love %d  •  T dismisses" % [
+		hint = GameplayTranslation.TUTORIAL_CHARGE_HINT % [
 			scout_kill_charge, _player.max_ultimate, _combat.heal_cost,
 		]
 	_tutorial_hint.text = hint
