@@ -205,7 +205,7 @@ func _check_session(controller: SessionController) -> void:
 		if outcome == null:
 			_expect(false, "Outcome scene loads from the fixture event")
 			return
-		var expected_title: String = "Victory" if result_key == KEY_V else "Game Over"
+		var expected_title: String = "Victory" if result_key == KEY_V else "Defeat"
 		_expect(_label(outcome, "OutcomeTitleLabel").text == expected_title, "Shows " + expected_title)
 		_bus.player_hp_changed.emit(1, 120)
 		if outcome_index == outcomes.size() - 1:

@@ -10,13 +10,13 @@ extends Control
 ##     and background zoom per Quinta's final character expression direction).
 ##
 ## Asset & Policy Guardrails:
-##   - Figma's wooden easel (`57945.png` / `download 1` / `download 2`) is intentionally a
-##     temporary placeholder and is strictly excluded from the repo and exported builds.
-##   - `outcome_panel_texture` provides a replaceable drop-in texture slot for the upcoming
-##     original human-authored outcome artwork, paired with configurable panel rect, title
-##     positioning, button positioning, and animation transform exports.
-##   - While `outcome_panel_texture` is null, retains Godot's temporary native `PanelContainer`
-##     for development previews.
+##   - Uses Quinta's original human-authored easel/canvas artwork (`outcome_easel.png`,
+##     from `Untitled88_20261205223204.png`) via the replaceable `outcome_panel_texture` slot
+##     for both Victory and Defeat; Figma's temporary wooden easel placeholder (`57945.png`)
+##     is strictly excluded.
+##   - Retains configurable panel rect, title positioning, button positioning, and animation
+##     transform exports; clearing `outcome_panel_texture` to null restores Godot's temporary
+##     native `PanelContainer` for development fallback.
 ##   - Does NOT fabricate gameplay HUD values (no fake HP hearts or Ult gauge proxies).
 ##   - Preserves `restart_requested()`, `main_menu_requested()`, `set_outcome(is_victory)`,
 ##     and all existing scene node contracts without altering SessionController or Audio.
@@ -29,9 +29,8 @@ const DEFAULT_VICTORY_TITLE: String = "Victory"
 const DEFAULT_VICTORY_MESSAGE: String = "You completed the stage. Play again or return to the main menu."
 
 const DEFAULT_DEFEAT_BADGE: String = "DEFEATED"
-## Preserves INT-03 temporary placeholder contract ("Game Over") while final panel art is pending;
-## switches to Figma 129:265 "Defeat" automatically once final outcome_panel_texture is assigned.
-const DEFAULT_DEFEAT_TITLE: String = "Game Over"
+## Final artist-approved outcome label per Figma 129:265 & ASSET-13.
+const DEFAULT_DEFEAT_TITLE: String = "Defeat"
 const EASEL_DEFEAT_TITLE: String = "Defeat"
 const DEFAULT_DEFEAT_MESSAGE: String = "You fell in battle. Try again or return to the main menu."
 
@@ -57,6 +56,8 @@ const DEFAULT_DEFEAT_MASCOT_TEXTURE: Texture2D = preload("res://assets/sprites/m
 const DEFAULT_VICTORY_EMBLEM_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_ult_ready.png")
 const DEFAULT_DEFEAT_EMBLEM_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_idle.png")
 const DEFAULT_HIGHLIGHT_TEXTURE: Texture2D = preload("res://assets/sprites/ui/pause/pause_menu_highlight.png")
+## Quinta's original human-authored easel/canvas artwork (ASSET-13; replaces Figma wooden easel placeholder).
+const DEFAULT_OUTCOME_PANEL_TEXTURE: Texture2D = preload("res://assets/sprites/ui/outcome_easel.png")
 
 # Akbar's verified Figma Result (125:7) typography & highlight colors (used with final outcome panel art).
 const COLOR_FIGMA_VICTORY_TITLE: Color = Color(0.9333, 0.4627, 0.3333, 1.0) # #EE7655
@@ -176,24 +177,28 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 @export var victory_emblem_texture: Texture2D = DEFAULT_VICTORY_EMBLEM_TEXTURE
 @export var defeat_emblem_texture: Texture2D = DEFAULT_DEFEAT_EMBLEM_TEXTURE
 @export var highlight_banner_texture: Texture2D = DEFAULT_HIGHLIGHT_TEXTURE
-## Replaceable texture slot for the upcoming original human-authored outcome panel artwork.
-## While null, retains Godot's temporary native PanelContainer (Figma wooden easel placeholder excluded).
-@export var outcome_panel_texture: Texture2D = null
+## Original human-authored outcome panel artwork (Quinta ASSET-13); replaceable drop-in slot.
+## Setting to null falls back to Godot's temporary native PanelContainer (wooden easel placeholder excluded).
+@export var outcome_panel_texture: Texture2D = DEFAULT_OUTCOME_PANEL_TEXTURE
 
 @export_group("Replaceable Outcome Panel Layout & Transforms")
 ## 1920x1080 Figma-space placement rect for outcome_panel_texture on Victory / Defeat.
-@export var outcome_panel_rect_victory: Rect2 = Rect2(461.0, -7.0, 998.0, 1398.0)
-@export var outcome_panel_rect_defeat: Rect2 = Rect2(461.0, -55.0, 998.0, 1398.0)
+## Matches Quinta's trimmed 768x1436 easel aspect ratio (0.5348) with painted canvas centered on screen.
+@export var outcome_panel_rect_victory: Rect2 = Rect2(577.0, 16.0, 766.0, 1432.0)
+@export var outcome_panel_rect_defeat: Rect2 = Rect2(577.0, -18.0, 766.0, 1432.0)
 ## 1920x1080 Figma-space size for the active button highlight banner when outcome_panel_texture is assigned.
-@export var outcome_panel_highlight_size: Vector2 = Vector2(394.0, 44.0)
-## Configurable pixel offsets for overall content, title, and button group to align with final artwork.
+@export var outcome_panel_highlight_size: Vector2 = Vector2(440.0, 56.0)
+## Per-outcome content alignment offsets inside Quinta's painted canvas (1280x720 design pixels).
+@export var outcome_easel_content_offset_victory: Vector2 = Vector2(0.0, -24.0)
+@export var outcome_easel_content_offset_defeat: Vector2 = Vector2(0.0, -46.0)
+## Configurable additive pixel offsets for overall content, title, and button group.
 @export var outcome_content_offset: Vector2 = Vector2.ZERO
 @export var outcome_title_offset: Vector2 = Vector2.ZERO
 @export var outcome_button_group_offset: Vector2 = Vector2.ZERO
-@export_range(0, 64, 1, "suffix:px") var outcome_section_separation: int = 20
-@export_range(0, 64, 1, "suffix:px") var outcome_button_separation: int = 14
-@export_range(24, 120, 1, "suffix:px") var outcome_title_font_size: int = 64
-@export_range(16, 64, 1, "suffix:px") var outcome_button_font_size: int = 28
+@export_range(0, 96, 1, "suffix:px") var outcome_section_separation: int = 52
+@export_range(0, 64, 1, "suffix:px") var outcome_button_separation: int = 26
+@export_range(24, 120, 1, "suffix:px") var outcome_title_font_size: int = 76
+@export_range(16, 64, 1, "suffix:px") var outcome_button_font_size: int = 32
 ## Configurable panel animation start & resting transforms for final artwork alignment.
 @export_range(-0.5, 2.0, 0.02) var victory_panel_start_offset_y_ratio: float = 0.92
 @export_range(0.1, 2.5, 0.005) var victory_panel_start_scale: float = 0.585
@@ -306,6 +311,7 @@ func skip_intro_animation() -> void:
 	_set_action_buttons_interactive(true)
 	_focus_default_control()
 	_update_easel_highlight(false)
+	call_deferred(&"_update_easel_highlight", false)
 
 
 func _ready() -> void:
@@ -333,6 +339,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_RESIZED:
 		if is_node_ready() and not _intro_playing:
 			_apply_final_resting_state()
+			call_deferred(&"_update_easel_highlight", false)
 
 
 func _input(event: InputEvent) -> void:
@@ -666,11 +673,16 @@ func _configure_controls() -> void:
 
 
 func _apply_configurable_panel_layout() -> void:
+	var has_panel_art: bool = outcome_panel_texture != null
+	var base_content_offset: Vector2 = Vector2.ZERO
+	if has_panel_art:
+		base_content_offset = outcome_easel_content_offset_victory if _is_victory else outcome_easel_content_offset_defeat
+	var total_content_offset: Vector2 = base_content_offset + outcome_content_offset
 	if _safe_area_margin != null:
-		_safe_area_margin.add_theme_constant_override(&"margin_left", int(round(48.0 + outcome_content_offset.x)))
-		_safe_area_margin.add_theme_constant_override(&"margin_right", int(round(48.0 - outcome_content_offset.x)))
-		_safe_area_margin.add_theme_constant_override(&"margin_top", int(round(48.0 + outcome_content_offset.y)))
-		_safe_area_margin.add_theme_constant_override(&"margin_bottom", int(round(48.0 - outcome_content_offset.y)))
+		_safe_area_margin.add_theme_constant_override(&"margin_left", int(round(48.0 + total_content_offset.x)))
+		_safe_area_margin.add_theme_constant_override(&"margin_right", int(round(48.0 - total_content_offset.x)))
+		_safe_area_margin.add_theme_constant_override(&"margin_top", int(round(48.0 + total_content_offset.y)))
+		_safe_area_margin.add_theme_constant_override(&"margin_bottom", int(round(48.0 - total_content_offset.y)))
 	if _title_offset_margin != null:
 		_title_offset_margin.add_theme_constant_override(&"margin_left", int(round(outcome_title_offset.x)))
 		_title_offset_margin.add_theme_constant_override(&"margin_right", int(round(-outcome_title_offset.x)))
@@ -682,9 +694,9 @@ func _apply_configurable_panel_layout() -> void:
 		_button_offset_margin.add_theme_constant_override(&"margin_top", int(round(outcome_button_group_offset.y)))
 		_button_offset_margin.add_theme_constant_override(&"margin_bottom", int(round(-outcome_button_group_offset.y)))
 	if _content_vbox != null:
-		_content_vbox.add_theme_constant_override(&"separation", outcome_section_separation)
+		_content_vbox.add_theme_constant_override(&"separation", outcome_section_separation if has_panel_art else 20)
 	if _button_group != null:
-		_button_group.add_theme_constant_override(&"separation", outcome_button_separation)
+		_button_group.add_theme_constant_override(&"separation", outcome_button_separation if has_panel_art else 14)
 	if _outcome_title_label != null:
 		_outcome_title_label.add_theme_font_size_override(&"font_size", outcome_title_font_size)
 	for btn: Button in [_next_stage_button, _restart_button, _main_menu_button]:
@@ -808,6 +820,7 @@ func _start_or_snap_intro() -> void:
 		_set_action_buttons_interactive(true)
 		_focus_default_control()
 		call_deferred(&"_ensure_focus_if_unowned")
+		call_deferred(&"_update_easel_highlight", false)
 		return
 
 	_intro_playing = true
@@ -818,6 +831,7 @@ func _start_or_snap_intro() -> void:
 		_play_victory_storyboard()
 	else:
 		_play_defeat_storyboard()
+	call_deferred(&"_update_easel_highlight", false)
 
 
 func _viewport_dim() -> Vector2:
@@ -989,7 +1003,7 @@ func _play_victory_storyboard() -> void:
 		else:
 			seq.parallel().tween_property(panel_node, "position", panel_resting_offset, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		seq.parallel().tween_property(panel_node, "scale", resting_scale_vec, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		seq.parallel().tween_property(panel_node, "modulate:a", 1.0, victory_panel_rise_duration * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(panel_node, "modulate:a", 1.0, minf(0.18, victory_panel_rise_duration * 0.25)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	seq.tween_callback(_on_intro_finished)
 
@@ -1098,7 +1112,7 @@ func _play_defeat_storyboard() -> void:
 	for panel_node: Control in _get_panel_anim_nodes():
 		seq.parallel().tween_property(panel_node, "position", panel_resting_offset, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		seq.parallel().tween_property(panel_node, "scale", resting_scale_vec, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		seq.parallel().tween_property(panel_node, "modulate:a", 1.0, defeat_settle_duration * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(panel_node, "modulate:a", 1.0, minf(0.18, defeat_settle_duration * 0.25)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	seq.tween_callback(_on_intro_finished)
 
@@ -1109,6 +1123,7 @@ func _on_intro_finished() -> void:
 	_set_action_buttons_interactive(true)
 	_focus_default_control()
 	_update_easel_highlight(false)
+	call_deferred(&"_update_easel_highlight", false)
 
 
 func _apply_final_resting_state() -> void:
