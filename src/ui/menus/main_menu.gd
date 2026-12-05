@@ -14,19 +14,21 @@ const START_BUTTON_TEXT: String = "START"
 const FALLBACK_PLAY_BUTTON_TEXT: String = "Play"
 const HINT_TEXT: String = "Press Enter / Space or Click Play"
 
-# Approved Main Menu artwork paths (Phase A asset intake).
+# Approved Main Menu artwork paths (Phase A / ASSET-12 Figma 29:52).
 const DEFAULT_BG_PATH: String = "res://assets/sprites/ui/main_menu_bg.png"
 const DEFAULT_CHARACTER_PATH: String = "res://assets/sprites/ui/main_menu_character.png"
+const DEFAULT_MASCOT_PATH: String = "res://assets/sprites/mascot/mascot_idle.png"
 const DEFAULT_TITLE_LOGO_PATH: String = "res://assets/sprites/ui/title_logo.png"
 const DEFAULT_HIGHLIGHT_PATH: String = "res://assets/sprites/ui/menu_button_highlight.png"
 
-# Exact Figma 1920x1080 -> normalized [0..1] viewport rects (frame 29:52).
+# Exact Figma 1920x1080 -> normalized [0..1] viewport rects (updated frame 29:52).
 const FIGMA_WIDTH: float = 1920.0
 const FIGMA_HEIGHT: float = 1080.0
-const CHARACTER_ANCHORS: Rect2 = Rect2(207.0 / FIGMA_WIDTH, 288.0 / FIGMA_HEIGHT, 518.0 / FIGMA_WIDTH, 753.0 / FIGMA_HEIGHT)
-const TITLE_ANCHORS: Rect2 = Rect2(831.1 / FIGMA_WIDTH, 138.1 / FIGMA_HEIGHT, 995.759 / FIGMA_WIDTH, 297.8 / FIGMA_HEIGHT)
-const PLAY_BUTTON_ANCHORS: Rect2 = Rect2(866.0 / FIGMA_WIDTH, 497.0 / FIGMA_HEIGHT, 924.0 / FIGMA_WIDTH, 66.0 / FIGMA_HEIGHT)
-const HIGHLIGHT_ANCHORS: Rect2 = Rect2(976.7 / FIGMA_WIDTH, 436.7 / FIGMA_HEIGHT, 668.6 / FIGMA_WIDTH, 94.6 / FIGMA_HEIGHT)
+const CHARACTER_ANCHORS: Rect2 = Rect2(173.0 / FIGMA_WIDTH, 241.0 / FIGMA_HEIGHT, 518.0 / FIGMA_WIDTH, 753.0 / FIGMA_HEIGHT)
+const MASCOT_ANCHORS: Rect2 = Rect2(507.0 / FIGMA_WIDTH, 99.0 / FIGMA_HEIGHT, 327.0 / FIGMA_WIDTH, 327.0 / FIGMA_HEIGHT)
+const TITLE_ANCHORS: Rect2 = Rect2(831.1 / FIGMA_WIDTH, 206.1 / FIGMA_HEIGHT, 995.759 / FIGMA_WIDTH, 297.8 / FIGMA_HEIGHT)
+const PLAY_BUTTON_ANCHORS: Rect2 = Rect2(866.0 / FIGMA_WIDTH, 565.0 / FIGMA_HEIGHT, 924.0 / FIGMA_WIDTH, 66.0 / FIGMA_HEIGHT)
+const HIGHLIGHT_ANCHORS: Rect2 = Rect2(976.7 / FIGMA_WIDTH, 504.7 / FIGMA_HEIGHT, 668.6 / FIGMA_WIDTH, 94.6 / FIGMA_HEIGHT)
 
 # Artist Main Menu palette (Figma 29:52).
 const COLOR_ARTIST_TEXT: Color = Color(0.302, 0.369, 0.698, 1.0) # #4D5EB2
@@ -79,6 +81,7 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 @export_group("Optional Node Overrides")
 @export var background_texture_rect: TextureRect = null
 @export var character_art_rect: TextureRect = null
+@export var mascot_art_rect: TextureRect = null
 @export var title_logo_rect: TextureRect = null
 @export var button_highlight_rect: TextureRect = null
 @export var background_rect: ColorRect = null
@@ -90,6 +93,7 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 
 var _background_texture_rect: TextureRect = null
 var _character_art_rect: TextureRect = null
+var _mascot_art_rect: TextureRect = null
 var _title_logo_rect: TextureRect = null
 var _button_highlight_rect: TextureRect = null
 var _background_rect: ColorRect = null
@@ -144,6 +148,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _resolve_nodes() -> void:
 	_background_texture_rect = _resolve_texture_rect(background_texture_rect, "Background")
 	_character_art_rect = _resolve_texture_rect(character_art_rect, "CharacterArt")
+	_mascot_art_rect = _resolve_texture_rect(mascot_art_rect, "MascotArt")
 	_title_logo_rect = _resolve_texture_rect(title_logo_rect, "TitleLogo")
 	_button_highlight_rect = _resolve_texture_rect(button_highlight_rect, "ButtonHighlight")
 
@@ -210,6 +215,14 @@ func _configure_artist_layout() -> void:
 		_character_art_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if apply_figma_proportions:
 			_apply_proportional_anchors(_character_art_rect, CHARACTER_ANCHORS)
+
+	if _mascot_art_rect != null:
+		_ensure_texture(_mascot_art_rect, DEFAULT_MASCOT_PATH)
+		_mascot_art_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_mascot_art_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_mascot_art_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if apply_figma_proportions:
+			_apply_proportional_anchors(_mascot_art_rect, MASCOT_ANCHORS)
 
 	if _title_logo_rect != null:
 		_ensure_texture(_title_logo_rect, DEFAULT_TITLE_LOGO_PATH)
