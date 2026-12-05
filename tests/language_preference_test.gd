@@ -129,6 +129,13 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	await process_frame
 	await process_frame
 	var stage: Node = session.get_child(1)
+	var tutorial_dialogue: DialogueOverlay = stage.get_node_or_null(^"Tutorial/TutorialDialogue") as DialogueOverlay
+	_expect(tutorial_dialogue != null and tutorial_dialogue.sequence.is_active(), "Opening skip still enters eligible onboarding")
+	if tutorial_dialogue != null:
+		var tutorial_text: Label = tutorial_dialogue.find_child("DialogueText", true, false) as Label
+		_expect(tutorial_text != null and tutorial_text.text == "Kamu bisa naik ke atas ku untuk terbang!",
+			"The original tutorial draft is the English dialogue fallback")
+		tutorial_dialogue.sequence.skip()
 	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
 	var guide: ControlsGuide = stage.get_node(^"ControlsGuide") as ControlsGuide
 	var heading: Label = _find_label(guide, "Controls ([H] Hide)")

@@ -9,7 +9,6 @@ const ARENA: Rect2 = Rect2(34, 130, 1212, 488)
 const WALL_LAYER: int = 4
 const MAX_NORMAL_ATTACKERS: int = 2
 const WAVE_INTERMISSION_SECONDS: float = 0.65
-const INTRO_MOVE_DISTANCE: float = 24.0
 const SCOUT_DISPLAY_HEIGHT: float = 116.0
 const BOSS_DISPLAY_HEIGHT: float = 160.0
 const SCOUT_COLLIDER_RADIUS: float = 23.0
@@ -52,13 +51,8 @@ var _notice_timer: Timer
 var _left_facing: bool = false
 var _ultimate_ready: bool = false
 var _intro_tutorial_enabled: bool = true
-var _tutorial_active: bool = false
+var _tutorial: DaytimeTutorial
 var _tutorial_hint: Label
-var _tutorial_previous_position: Vector2
-var _tutorial_distance: float = 0.0
-var _tutorial_moved: bool = false
-var _tutorial_switched: bool = false
-var _tutorial_landed_basic: bool = false
 
 
 func _ready() -> void:
@@ -92,11 +86,17 @@ func _ready() -> void:
 	add_child(_wave_timer)
 	if waves.is_empty():
 		waves = [DaytimeWave.new()]
-	_advance_wave()
 	if _intro_tutorial_enabled:
-		_tutorial_active = true
-		_tutorial_previous_position = _player.position
-		_refresh_tutorial_hint()
+		_tutorial = DaytimeTutorial.new()
+		_tutorial.name = &"Tutorial"
+		_tutorial.player = _player
+		_tutorial.drawer = _drawer
+		_tutorial.selector = _selector
+		_tutorial.combat = _combat
+		_tutorial.hint = _tutorial_hint
+		_tutorial.safety_changed.connect(_apply_attack_permissions)
+		add_child(_tutorial)
+	_advance_wave()
 
 
 func _exit_tree() -> void:
@@ -116,16 +116,7 @@ func set_intro_tutorial_enabled(enabled: bool) -> void:
 	_intro_tutorial_enabled = enabled
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if _tutorial_active and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
-		get_viewport().set_input_as_handled()
-		_drawer.cancel_current_stroke()
-		_end_tutorial()
-
-
 func _process(_delta: float) -> void:
-	if _tutorial_active and not _tutorial_moved:
-		_track_tutorial_movement()
 	if absf(_player.velocity.x) > 6.0 and (_player.velocity.x < 0.0) != _left_facing:
 		_left_facing = _player.velocity.x < 0.0
 		_player_visual.set_facing_left(_left_facing)
@@ -159,7 +150,6 @@ func _spawn_player() -> void:
 	_drawer.stroke_resolved.connect(_on_stroke_resolved)
 	_selector = _player.get_node(^"TargetSelector") as TargetSelector
 	_selector.target_changed.connect(_on_target_changed)
-	_selector.target_cycled.connect(_on_tutorial_target_cycled)
 	_player.damaged.connect(_on_player_damaged)
 	_player.died.connect(_queue_result)
 	add_child(_player)
@@ -177,7 +167,6 @@ func _spawn_enemy(
 	enemy.position = spawn
 	enemy.max_hp = hp
 	enemy.collision_mask = WALL_LAYER | 1
-	enemy.attacks_enabled = boss
 	var body_shape: CircleShape2D = CircleShape2D.new()
 	body_shape.radius = BOSS_COLLIDER_RADIUS if boss else SCOUT_COLLIDER_RADIUS
 	(enemy.get_node(^"CollisionShape2D") as CollisionShape2D).shape = body_shape
@@ -223,46 +212,8 @@ func _on_target_changed(target: Node2D) -> void:
 			_target_visual.set_targeted(true)
 			if had_target:
 				EventBus.play_sfx.emit(&"target_switch")
-	_refresh_tutorial_hint()
-
-
-func _track_tutorial_movement() -> void:
-	var movement: Vector2 = _player.position - _tutorial_previous_position
-	_tutorial_previous_position = _player.position
-	_tutorial_distance += maxf(0.0, movement.dot(_player.read_input_direction()))
-	if _tutorial_distance >= INTRO_MOVE_DISTANCE:
-		_tutorial_moved = true
-		_refresh_tutorial_hint()
-
-
-func _on_tutorial_target_cycled() -> void:
-	if _tutorial_active and not _tutorial_switched:
-		_tutorial_switched = true
-		_refresh_tutorial_hint()
-
-
-func _refresh_tutorial_hint() -> void:
-	if not _tutorial_active:
-		return
-	var hint: String
-	if not _tutorial_moved:
-		hint = "Move with WASD.  •  T skips the tutorial."
-	elif not _tutorial_switched and _selector.get_candidates().size() > 1:
-		hint = "Press E to switch targets.  •  T skips."
-	elif not _tutorial_landed_basic:
-		hint = "Drag a straight line with the left mouse button to hit.  •  T skips."
-	else:
-		hint = GameplayTranslation.TUTORIAL_CHARGE_HINT % [
-			basic_hit_charge, _player.max_ultimate, _combat.heal_cost,
-		]
-	_tutorial_hint.text = hint
-	_tutorial_hint.show()
-
-
-func _end_tutorial() -> void:
-	if _tutorial_active:
-		_tutorial_active = false
-		_tutorial_hint.hide()
+	if _tutorial != null:
+		_tutorial.refresh_targets()
 
 
 func _on_enemy_died(enemy: Enemy) -> void:
@@ -302,15 +253,24 @@ func _update_wave() -> void:
 		return
 	if _scouts.is_empty():
 		if _wave_timer.is_stopped():
-			_end_tutorial()
 			_objective.text = "Wave %d / %d cleared" % [_wave_index + 1, waves.size()]
 			_wave_timer.start(WAVE_INTERMISSION_SECONDS)
+		if _tutorial != null:
+			_tutorial.refresh_targets()
 		return
 
 	_objective.text = "Wave %d / %d   •   %d left" % [_wave_index + 1, waves.size(), _scouts.size()]
-	for index: int in range(mini(MAX_NORMAL_ATTACKERS, _scouts.size())):
-		_scouts[index].attacks_enabled = true
-	_refresh_tutorial_hint()
+	_apply_attack_permissions()
+	if _tutorial != null:
+		_tutorial.refresh_targets()
+
+
+func _apply_attack_permissions() -> void:
+	var allow_attacks: bool = not _stage_ended and (_tutorial == null or not _tutorial.blocks_aggression())
+	for index: int in range(_scouts.size()):
+		_scouts[index].attacks_enabled = allow_attacks and index < MAX_NORMAL_ATTACKERS
+	if is_instance_valid(_boss):
+		_boss.attacks_enabled = allow_attacks
 
 
 func _advance_wave() -> void:
@@ -342,6 +302,7 @@ func _advance_wave() -> void:
 func _spawn_boss() -> void:
 	var spawn: Vector2 = Vector2(1020, 365) if _player.position.x < 640.0 else Vector2(260, 365)
 	_boss = _spawn_enemy(&"Boss", spawn, boss_hp, true, EnemyVisual.EnemyPreset.SUITED)
+	_apply_attack_permissions()
 	_selector.acquire_nearest()
 	_show_notice("Final Boss • Watch for the fan and ring volleys.")
 
@@ -356,10 +317,12 @@ func _finish_stage() -> void:
 	if not is_inside_tree() or is_queued_for_deletion() or _stage_ended:
 		return
 	_stage_ended = true
-	_end_tutorial()
+	if _tutorial != null:
+		_tutorial.dismiss()
 	_wave_timer.stop()
 	_drawer.input_enabled = false
 	_player.input_enabled = false
+	_selector.input_enabled = false
 	_enemy_group.process_mode = Node.PROCESS_MODE_DISABLED
 	# A lethal player hit takes precedence if it lands in the same frame.
 	if not _player.is_alive():
@@ -369,7 +332,7 @@ func _finish_stage() -> void:
 
 
 func _on_spell_casted(spell: StringName) -> void:
-	if not _stage_ended and not _result_pending:
+	if not _stage_ended and not _result_pending and (_tutorial == null or not _tutorial.blocks_spell_input()):
 		_combat.resolve_spell(spell)
 
 
@@ -384,10 +347,8 @@ func _on_action_rejected(message: String) -> void:
 
 
 func _on_action_resolved(spell: StringName) -> void:
-	if (_tutorial_active and not _tutorial_landed_basic
-		and (spell == EventBus.SPELL_HORIZONTAL or spell == EventBus.SPELL_VERTICAL)):
-		_tutorial_landed_basic = true
-		_refresh_tutorial_hint()
+	if _tutorial != null:
+		_tutorial.observe_action(spell)
 	_notice.hide()
 	_controls_guide.highlight_pattern(spell)
 	_player_visual.play_spell_pose(spell)
@@ -409,6 +370,8 @@ func _on_ultimate_changed(points: int, maximum: int) -> void:
 	if ready and not _ultimate_ready:
 		EventBus.play_sfx.emit(&"ult_ready")
 	_ultimate_ready = ready
+	if _tutorial != null:
+		_tutorial.refresh_power()
 
 
 func _on_player_damaged(amount: int) -> void:
