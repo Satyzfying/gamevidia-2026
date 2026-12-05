@@ -18,6 +18,9 @@ extends CharacterBody2D
 ## Emitted just before the node is freed, for listeners that want to react
 ## while the node is still valid.
 signal died(enemy: Enemy)
+## Emitted after positive applied damage updates HP, and before any lethal
+## death callback, so listeners can cache the final value safely.
+signal hp_changed(current_hp: int, max_hp: int)
 signal attack_fired(projectile_count: int)
 signal attack_telegraphed(duration: float)
 
@@ -118,6 +121,7 @@ func take_damage(amount: int) -> int:
 		return 0
 	var applied: int = mini(amount, current_hp)
 	current_hp -= applied
+	hp_changed.emit(current_hp, max_hp)
 	if current_hp == 0:
 		die()
 	return applied
