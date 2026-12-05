@@ -377,7 +377,7 @@ func _test_vis12_outcome_screen() -> void:
 		menu.queue_free()
 		await process_frame
 
-	# ASSET-12: Verify official fonts, licenses, and Victory portraits (and removed Defeat fallback).
+	# ASSET-12 / ASSET-13: Verify official fonts, licenses, Victory portraits, and Quinta's original easel.
 	for asset_path: String in [
 		"res://assets/fonts/PermanentMarker-Regular.ttf",
 		"res://assets/fonts/PermanentMarker-LICENSE.txt",
@@ -385,9 +385,14 @@ func _test_vis12_outcome_screen() -> void:
 		"res://assets/fonts/Kavoon-OFL.txt",
 		"res://assets/sprites/ui/outcome_player_victory.png",
 		"res://assets/sprites/ui/outcome_mascot_victory.png",
+		"res://assets/sprites/ui/outcome_easel.png",
 		"res://assets/sprites/player/player_idle.png",
 	]:
-		_assert(FileAccess.file_exists(asset_path), "ASSET-12: exists %s" % asset_path)
+		_assert(FileAccess.file_exists(asset_path), "ASSET-12/13: exists %s" % asset_path)
+	var easel_uid: int = ResourceLoader.get_resource_uid("res://assets/sprites/ui/outcome_easel.png")
+	_assert(easel_uid != ResourceUID.INVALID_ID and ResourceUID.get_id_path(easel_uid) == "res://assets/sprites/ui/outcome_easel.png", "ASSET-13: outcome_easel.png UID valid")
+	var easel_tex_loaded: Texture2D = ResourceLoader.load("res://assets/sprites/ui/outcome_easel.png") as Texture2D
+	_assert(easel_tex_loaded != null and easel_tex_loaded.get_size() == Vector2(768.0, 1436.0), "ASSET-13: outcome_easel.png preserves trimmed proportional 768x1436 size")
 	_assert(not FileAccess.file_exists("res://assets/sprites/ui/outcome_player_defeat_fallback.png"), "ASSET-12 Amendment: Removed temporary frowning Defeat fallback sprite")
 
 	var scene: PackedScene = ResourceLoader.load("res://src/ui/menus/outcome_screen.tscn") as PackedScene
@@ -411,14 +416,19 @@ func _test_vis12_outcome_screen() -> void:
 	var mascot_actor: TextureRect = screen.find_child("OutcomeMascotActor", true, false) as TextureRect
 	var content_panel: PanelContainer = screen.find_child("ContentPanel", true, false) as PanelContainer
 
+	var easel_layer_main: Control = screen.find_child("EaselLayer", true, false) as Control
+	var easel_rect_main: TextureRect = screen.find_child("OutcomeEaselTexture", true, false) as TextureRect
+	var highlight_rect_main: TextureRect = screen.find_child("OutcomeButtonHighlight", true, false) as TextureRect
+
 	_assert(not screen.apply_placeholder_theme, "UI-CLEANUP-01: OutcomeScreen disables AI-designed placeholder theme by default")
-	_assert(screen.outcome_panel_texture == null, "ASSET-12: Temporary Figma easel placeholder remains excluded (outcome_panel_texture null)")
-	_assert(not restart_btn.has_theme_stylebox_override(&"normal") and not menu_btn.has_theme_stylebox_override(&"normal"), "UI-CLEANUP-01: OutcomeScreen buttons use unstyled Godot defaults while easel pending")
-	_assert(content_panel != null and not content_panel.has_theme_stylebox_override(&"panel"), "UI-CLEANUP-01: OutcomeScreen panel omits AI-designed StyleBoxFlat while easel pending")
+	_assert(screen.outcome_panel_texture != null and screen.outcome_panel_texture.resource_path == "res://assets/sprites/ui/outcome_easel.png", "ASSET-13: OutcomeScreen assigns Quinta's original outcome_easel.png by default")
+	_assert(easel_layer_main != null and easel_layer_main.visible and easel_rect_main != null and easel_rect_main.texture == screen.outcome_panel_texture, "ASSET-13: EaselLayer renders Quinta's easel on Victory")
+	_assert(content_panel != null and content_panel.get_theme_stylebox(&"panel") is StyleBoxEmpty, "ASSET-13: OutcomeScreen uses frameless StyleBoxEmpty over Quinta's painted canvas")
+	_assert(restart_btn.get_theme_stylebox(&"normal") is StyleBoxEmpty and menu_btn.get_theme_stylebox(&"normal") is StyleBoxEmpty, "ASSET-13: Outcome buttons render frameless Kavoon text over painted canvas")
 	_assert(next_btn != null and not next_btn.visible and next_btn.focus_mode == Control.FOCUS_NONE, "ASSET-12: NextStageButton stays hidden and non-focusable in 1-stage MVP")
 	_assert(restart_btn.text == "Restart" and menu_btn.text == "Main Menu", "ASSET-12: Outcome buttons read Restart and Main Menu")
 	_assert(backdrop != null and backdrop.visible and backdrop.texture != null, "VIS-12: artist daytime backdrop visible")
-	_assert(emblem != null and emblem.visible and emblem.texture == screen.victory_emblem_texture, "VIS-12: victory mascot emblem shown")
+	_assert(emblem != null and not emblem.visible, "ASSET-13: Legacy temporary emblem hidden while artist easel is active")
 	_assert(title_lbl != null and title_lbl.text == "Victory", "VIS-12: victory title preserved")
 	_assert(screen.is_intro_playing(), "ASSET-12: Victory storyboard intro plays on enter")
 	_assert(is_equal_approx(screen.get_victory_intro_duration(), 6.30), "ASSET-12 Amendment: Victory default timing matches Akbar preview (6.30s active)")
@@ -441,6 +451,14 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(not screen.is_intro_playing(), "ASSET-12: Escape skips Victory intro cleanly to resting state")
 	_assert(int(counts["restart"]) == 0 and int(counts["menu"]) == 0, "ASSET-12: Skip input does not leak into navigation")
 	_assert(restart_btn.has_focus() and restart_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "ASSET-12: RestartButton focused and clickable after skip")
+	await process_frame
+	_assert(highlight_rect_main != null and highlight_rect_main.visible, "ASSET-13: Brush highlight visible behind focused RestartButton on Victory easel")
+	var hl_y_restart: float = highlight_rect_main.position.y if highlight_rect_main != null else 0.0
+	menu_btn.grab_focus()
+	await create_timer(0.16).timeout
+	_assert(highlight_rect_main != null and highlight_rect_main.position.y > hl_y_restart, "ASSET-13: Brush highlight glides down to focused MainMenuButton")
+	restart_btn.grab_focus()
+	await process_frame
 
 	# Verify duplicate navigation guard prevents double Restart / conflicting Main Menu emissions.
 	restart_btn.pressed.emit()
@@ -452,8 +470,8 @@ func _test_vis12_outcome_screen() -> void:
 	screen.set_outcome(false)
 	await process_frame
 	_assert(screen.is_intro_playing(), "ASSET-12: Repeated set_outcome(false) restarts Defeat storyboard")
-	_assert(emblem != null and emblem.texture == screen.defeat_emblem_texture, "VIS-12: defeat mascot emblem swaps cleanly")
-	_assert(title_lbl != null and title_lbl.text == "Game Over", "VIS-12: temporary placeholder defeat title preserves INT-03 contract")
+	_assert(easel_layer_main != null and easel_layer_main.visible and easel_rect_main != null and easel_rect_main.texture == screen.outcome_panel_texture, "ASSET-13: EaselLayer uses Quinta's easel on Defeat as well")
+	_assert(title_lbl != null and title_lbl.text == "Defeat", "ASSET-13: Final artist Defeat label displays 'Defeat'")
 	_assert(hero_actor != null and hero_actor.texture == screen.defeat_player_texture and screen.defeat_player_texture.resource_path == "res://assets/sprites/player/player_idle.png", "ASSET-12 Amendment: Defeat reuses existing player_idle.png per Quinta direction")
 	_assert(screen.defeat_flicker_enabled and screen.defeat_flicker_pulse_duration >= 0.34 and screen.defeat_flicker_min_alpha >= 0.15, "ASSET-12 Amendment: Defeat MC flicker uses gentle configurable non-strobe defaults")
 	await create_timer(0.18).timeout
@@ -530,6 +548,10 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(easel_layer != null and easel_layer.visible and easel_tex_rect != null and easel_tex_rect.texture == custom_tex, "ASSET-12 Amendment: Replaceable outcome_panel_texture slot activates cleanly")
 	_assert(panel_stage != null and panel_stage.position == Vector2(8.0, -6.0) and panel_stage.scale.is_equal_approx(Vector2(0.95, 0.95)), "ASSET-12 Amendment: Outcome panel resting transforms remain configurable")
 	_assert(title_offset != null and title_offset.get_theme_constant(&"margin_top") == 16 and btn_offset != null and btn_offset.get_theme_constant(&"margin_top") == 24, "ASSET-12 Amendment: Title and button positioning remain configurable for final art")
+	# Verify clearing outcome_panel_texture to null cleanly restores native dev fallback panel.
+	timed_screen.outcome_panel_texture = null
+	timed_screen.apply_panel_layout()
+	_assert(easel_layer != null and not easel_layer.visible, "ASSET-13: Clearing outcome_panel_texture cleanly restores native fallback panel")
 
 	timed_screen.queue_free()
 	await process_frame
