@@ -362,13 +362,39 @@ func _test_vis11_controls_guide() -> void:
 
 
 func _test_vis12_outcome_screen() -> void:
+	# ASSET-12: Verify updated Main Menu (29:52) MascotArt & refreshed coordinates.
+	var menu_scene: PackedScene = ResourceLoader.load("res://src/ui/menus/main_menu.tscn") as PackedScene
+	_assert(menu_scene != null, "ASSET-12: main_menu.tscn loads")
+	if menu_scene != null:
+		var menu: MainMenu = menu_scene.instantiate() as MainMenu
+		root.add_child(menu)
+		await process_frame
+		var mascot_rect: TextureRect = menu.find_child("MascotArt", true, false) as TextureRect
+		_assert(mascot_rect != null and mascot_rect.texture != null and mascot_rect.texture.resource_path == "res://assets/sprites/mascot/mascot_idle.png", "ASSET-12: MainMenu MascotArt reuses mascot_idle.png")
+		if mascot_rect != null:
+			var r: Rect2 = mascot_rect.get_global_rect()
+			_assert(is_equal_approx(r.position.x, 338.0) and is_equal_approx(r.position.y, 66.0) and is_equal_approx(r.size.x, 218.0) and is_equal_approx(r.size.y, 218.0), "ASSET-12: MainMenu MascotArt matches 1280x720 rect (338,66,218x218)")
+		menu.queue_free()
+		await process_frame
+
+	# ASSET-12: Verify official fonts, licenses, and high-res Quinta portraits.
+	for asset_path: String in [
+		"res://assets/fonts/PermanentMarker-Regular.ttf",
+		"res://assets/fonts/PermanentMarker-LICENSE.txt",
+		"res://assets/fonts/Kavoon-Regular.ttf",
+		"res://assets/fonts/Kavoon-OFL.txt",
+		"res://assets/sprites/ui/outcome_player_victory.png",
+		"res://assets/sprites/ui/outcome_mascot_victory.png",
+		"res://assets/sprites/ui/outcome_player_defeat_fallback.png",
+	]:
+		_assert(FileAccess.file_exists(asset_path), "ASSET-12: exists %s" % asset_path)
+
 	var scene: PackedScene = ResourceLoader.load("res://src/ui/menus/outcome_screen.tscn") as PackedScene
 	_assert(scene != null, "VIS-12: outcome_screen.tscn loads")
 	if scene == null:
 		return
 
 	var screen: OutcomeScreen = scene.instantiate() as OutcomeScreen
-	screen.entry_fade_duration = 0.0
 	screen.set_outcome(true)
 	root.add_child(screen)
 	await process_frame
@@ -376,27 +402,65 @@ func _test_vis12_outcome_screen() -> void:
 	var backdrop: TextureRect = screen.find_child("ArtistBackdrop", true, false) as TextureRect
 	var emblem: TextureRect = screen.find_child("OutcomeEmblem", true, false) as TextureRect
 	var title_lbl: Label = screen.find_child("OutcomeTitleLabel", true, false) as Label
+	var next_btn: Button = screen.find_child("NextStageButton", true, false) as Button
 	var restart_btn: Button = screen.find_child("RestartButton", true, false) as Button
 	var menu_btn: Button = screen.find_child("MainMenuButton", true, false) as Button
+	var arc_layer: Control = screen.find_child("VictoryArcLayer", true, false) as Control
+	var hero_actor: TextureRect = screen.find_child("OutcomeHeroActor", true, false) as TextureRect
+	var mascot_actor: TextureRect = screen.find_child("OutcomeMascotActor", true, false) as TextureRect
+	var content_panel: PanelContainer = screen.find_child("ContentPanel", true, false) as PanelContainer
 
 	_assert(not screen.apply_placeholder_theme, "UI-CLEANUP-01: OutcomeScreen disables AI-designed placeholder theme by default")
-	_assert(not restart_btn.has_theme_stylebox_override(&"normal") and not menu_btn.has_theme_stylebox_override(&"normal"), "UI-CLEANUP-01: OutcomeScreen buttons use unstyled Godot defaults")
-	var content_panel: PanelContainer = screen.find_child("ContentPanel", true, false) as PanelContainer
-	_assert(content_panel != null and not content_panel.has_theme_stylebox_override(&"panel"), "UI-CLEANUP-01: OutcomeScreen panel omits AI-designed StyleBoxFlat")
+	_assert(screen.outcome_panel_texture == null, "ASSET-12: Unverified easel asset remains excluded (outcome_panel_texture null)")
+	_assert(not restart_btn.has_theme_stylebox_override(&"normal") and not menu_btn.has_theme_stylebox_override(&"normal"), "UI-CLEANUP-01: OutcomeScreen buttons use unstyled Godot defaults while easel pending")
+	_assert(content_panel != null and not content_panel.has_theme_stylebox_override(&"panel"), "UI-CLEANUP-01: OutcomeScreen panel omits AI-designed StyleBoxFlat while easel pending")
+	_assert(next_btn != null and not next_btn.visible and next_btn.focus_mode == Control.FOCUS_NONE, "ASSET-12: NextStageButton stays hidden and non-focusable in 1-stage MVP")
+	_assert(restart_btn.text == "Restart" and menu_btn.text == "Main Menu", "ASSET-12: Outcome buttons read Restart and Main Menu")
 	_assert(backdrop != null and backdrop.visible and backdrop.texture != null, "VIS-12: artist daytime backdrop visible")
 	_assert(emblem != null and emblem.visible and emblem.texture == screen.victory_emblem_texture, "VIS-12: victory mascot emblem shown")
 	_assert(title_lbl != null and title_lbl.text == "Victory", "VIS-12: victory title preserved")
+	_assert(screen.is_intro_playing(), "ASSET-12: Victory storyboard intro plays on enter")
+	_assert(arc_layer != null and arc_layer.get_child_count() == 8, "ASSET-12: VictoryArcLayer spawns all 8 V-I-C-T-O-R-Y-! bounce letters")
+	_assert(hero_actor != null and hero_actor.texture == screen.victory_player_texture, "ASSET-12: Victory uses Quinta joyful expression (105:26)")
+	_assert(mascot_actor != null and mascot_actor.texture == screen.victory_mascot_texture, "ASSET-12: Victory uses Quinta laughing mascot (56:8)")
 
-	screen.set_outcome(false)
-	_assert(emblem != null and emblem.texture == screen.defeat_emblem_texture, "VIS-12: defeat mascot emblem swaps cleanly")
-	_assert(title_lbl != null and title_lbl.text == "Game Over", "VIS-12: defeat title preserved")
-
+	# Verify skipping via Escape or Left-Click does NOT leak into Restart or Main Menu navigation.
 	var counts: Dictionary = {"restart": 0, "menu": 0}
 	screen.restart_requested.connect(func() -> void: counts["restart"] = int(counts["restart"]) + 1)
 	screen.main_menu_requested.connect(func() -> void: counts["menu"] = int(counts["menu"]) + 1)
+	var skip_key: InputEventKey = InputEventKey.new()
+	skip_key.keycode = KEY_ESCAPE
+	skip_key.pressed = true
+	root.push_input(skip_key)
+	await process_frame
+	_assert(not screen.is_intro_playing(), "ASSET-12: Escape skips Victory intro cleanly to resting state")
+	_assert(int(counts["restart"]) == 0 and int(counts["menu"]) == 0, "ASSET-12: Skip input does not leak into navigation")
+	_assert(restart_btn.has_focus() and restart_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "ASSET-12: RestartButton focused and clickable after skip")
+
+	# Verify duplicate navigation guard prevents double Restart / conflicting Main Menu emissions.
+	restart_btn.pressed.emit()
 	restart_btn.pressed.emit()
 	menu_btn.pressed.emit()
-	_assert(int(counts["restart"]) == 1 and int(counts["menu"]) == 1, "VIS-12: restart and main_menu signals preserved")
+	_assert(int(counts["restart"]) == 1 and int(counts["menu"]) == 0, "ASSET-12: Duplicate/conflicting navigation prevented once triggered")
+
+	# Verify repeated set_outcome(false) resets navigation lock cleanly, starts Defeat storyboard, and click-skips without leakage.
+	screen.set_outcome(false)
+	await process_frame
+	_assert(screen.is_intro_playing(), "ASSET-12: Repeated set_outcome(false) restarts Defeat storyboard")
+	_assert(emblem != null and emblem.texture == screen.defeat_emblem_texture, "VIS-12: defeat mascot emblem swaps cleanly")
+	_assert(title_lbl != null and title_lbl.text == "Game Over", "VIS-12: temporary placeholder defeat title preserves INT-03 contract")
+	_assert(hero_actor != null and hero_actor.texture == screen.defeat_player_texture, "ASSET-12: Defeat uses temporary fallback expression (105:28)")
+	var click_skip: InputEventMouseButton = InputEventMouseButton.new()
+	click_skip.button_index = MOUSE_BUTTON_LEFT
+	click_skip.pressed = true
+	click_skip.position = Vector2(640.0, 360.0)
+	root.push_input(click_skip)
+	await process_frame
+	_assert(not screen.is_intro_playing() and int(counts["menu"]) == 0, "ASSET-12: Left-click skips Defeat intro without accidental navigation")
+	_assert(restart_btn.mouse_filter == Control.MOUSE_FILTER_STOP and menu_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "ASSET-12: Both action buttons clickable after Defeat skip")
+	menu_btn.pressed.emit()
+	menu_btn.pressed.emit()
+	_assert(int(counts["menu"]) == 1, "ASSET-12: Main Menu emits exactly once after repeated outcome init")
 
 	screen.queue_free()
 	await process_frame
