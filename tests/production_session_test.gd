@@ -119,6 +119,8 @@ func _run() -> void:
 	_mouse(false)
 	_expect(_cast_count == 1 and scout.get(&"current_hp") == 36 and binding.get(&"current_ult_points") == 15,
 		"A fresh basic hit applies damage and grants its on-hit charge")
+	_expect(binding.get(&"target_current_hp") == 36 and binding.get(&"target_max_hp") == 60,
+		"The saved HUD binding caches the active scout's HP")
 	_expect("+15 charge" in tutorial.text and "Lightning 100" in tutorial.text and "Love 25" in tutorial.text,
 		"An applied basic cast completes the exercise and shows the resource rules")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_HORIZONTAL
