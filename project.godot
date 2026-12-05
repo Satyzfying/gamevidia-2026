@@ -13,7 +13,7 @@ config_version=5
 config/name="Gamevidia2026"
 run/main_scene="res://src/levels/daytime_session.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://assets/sprites/ui/game_icon.png"
 
 [autoload]
 
