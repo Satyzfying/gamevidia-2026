@@ -62,6 +62,15 @@ const COLOR_SPELL_CANCELED: Color = Color(0.98, 0.48, 0.48, 1.0)
 ## Applies built-in high-contrast styling when no Theme is assigned on HudRoot.
 @export var apply_placeholder_theme: bool = true
 
+## UI-CLEANUP-01: Applies AI-designed dark navy StyleBoxFlat styling to TargetPanel.
+## Disabled by default so TargetPanel uses bare native Godot default PanelContainer styling
+## until Akbar provides a human-authored target indicator design.
+@export var style_target_panel: bool = false
+
+## UI-CLEANUP-01: Displays the decorative procedural GradientTexture2D radial halo behind
+## Akbar's UltReadyIcon. Disabled by default so only Akbar's artist-authored emblem renders.
+@export var show_ult_ready_glow: bool = false
+
 ## Hides the Target card when target is null/unavailable instead of showing "None".
 @export var hide_target_when_none: bool = false
 
@@ -300,7 +309,7 @@ func set_ult_display(current_ult: int, max_ult: int) -> void:
 	if _ult_ready_icon != null:
 		_ult_ready_icon.visible = ready
 	if _ult_ready_glow != null:
-		_ult_ready_glow.visible = ready
+		_ult_ready_glow.visible = ready and show_ult_ready_glow
 
 	if _ult_bar != null:
 		_ult_bar.min_value = 0.0
@@ -720,8 +729,8 @@ func _enforce_non_blocking_controls(node: Node) -> void:
 
 
 func _apply_hud_styling() -> void:
-	var card_style: StyleBoxFlat = _make_style_box(COLOR_CARD_BG, COLOR_CARD_BORDER, 2, 10)
-	if _target_panel != null:
+	if style_target_panel and _target_panel != null:
+		var card_style: StyleBoxFlat = _make_style_box(COLOR_CARD_BG, COLOR_CARD_BORDER, 2, 10)
 		_target_panel.add_theme_stylebox_override(&"panel", card_style)
 
 	_apply_readable_outline(_hp_value_label, COLOR_LABEL_BRIGHT)
@@ -730,10 +739,11 @@ func _apply_hud_styling() -> void:
 
 	if _phase_label != null:
 		_phase_label.add_theme_color_override(&"font_color", COLOR_LABEL_BRIGHT)
-	if _target_title_label != null:
-		_target_title_label.add_theme_color_override(&"font_color", COLOR_LABEL_MUTED)
-	if _target_value_label != null:
-		_target_value_label.add_theme_color_override(&"font_color", COLOR_LABEL_BRIGHT)
+	if style_target_panel:
+		if _target_title_label != null:
+			_target_title_label.add_theme_color_override(&"font_color", COLOR_LABEL_MUTED)
+		if _target_value_label != null:
+			_target_value_label.add_theme_color_override(&"font_color", COLOR_LABEL_BRIGHT)
 
 	if _hp_bar != null:
 		_hp_bar.add_theme_stylebox_override(&"background", _make_style_box(COLOR_BAR_BG, COLOR_CARD_BORDER, 1, 4))
