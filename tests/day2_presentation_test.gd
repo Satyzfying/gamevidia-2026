@@ -439,7 +439,7 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(hero_actor != null and hero_actor.texture == screen.victory_player_texture, "ASSET-12: Victory uses Quinta joyful expression (105:26)")
 	_assert(mascot_actor != null and mascot_actor.texture == screen.victory_mascot_texture, "ASSET-12: Victory uses Quinta laughing mascot (56:8)")
 
-	# Verify skipping via Escape or Left-Click does NOT leak into Restart or Main Menu navigation.
+	# Verify Escape skips without leaking into Restart or Main Menu navigation.
 	var counts: Dictionary = {"restart": 0, "menu": 0}
 	screen.restart_requested.connect(func() -> void: counts["restart"] = int(counts["restart"]) + 1)
 	screen.main_menu_requested.connect(func() -> void: counts["menu"] = int(counts["menu"]) + 1)
@@ -466,7 +466,7 @@ func _test_vis12_outcome_screen() -> void:
 	menu_btn.pressed.emit()
 	_assert(int(counts["restart"]) == 1 and int(counts["menu"]) == 0, "ASSET-12: Duplicate/conflicting navigation prevented once triggered")
 
-	# Verify repeated set_outcome(false) resets navigation lock cleanly, starts Defeat storyboard, and click-skips without leakage.
+	# Verify repeated set_outcome(false) resets navigation and only Escape skips.
 	screen.set_outcome(false)
 	await process_frame
 	_assert(screen.is_intro_playing(), "ASSET-12: Repeated set_outcome(false) restarts Defeat storyboard")
@@ -476,13 +476,17 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(screen.defeat_flicker_enabled and screen.defeat_flicker_pulse_duration >= 0.34 and screen.defeat_flicker_min_alpha >= 0.15, "ASSET-12 Amendment: Defeat MC flicker uses gentle configurable non-strobe defaults")
 	await create_timer(0.18).timeout
 	_assert(hero_actor != null and hero_actor.modulate.a < 0.99, "ASSET-12 Amendment: Defeat MC opacity flickers smoothly during collapse")
-	var click_skip: InputEventMouseButton = InputEventMouseButton.new()
-	click_skip.button_index = MOUSE_BUTTON_LEFT
-	click_skip.pressed = true
-	click_skip.position = Vector2(640.0, 360.0)
-	root.push_input(click_skip)
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(640.0, 360.0)
+	root.push_input(click)
+	click.pressed = false
+	root.push_input(click)
+	_assert(screen.is_intro_playing() and int(counts["menu"]) == 0, "Left-click cannot skip or navigate during Defeat")
+	root.push_input(skip_key)
 	await process_frame
-	_assert(not screen.is_intro_playing() and int(counts["menu"]) == 0, "ASSET-12: Left-click skips Defeat intro without accidental navigation")
+	_assert(not screen.is_intro_playing() and int(counts["menu"]) == 0, "Escape skips Defeat without accidental navigation")
 	_assert(hero_actor != null and is_equal_approx(hero_actor.modulate.a, 1.0), "ASSET-12 Amendment: Skipping mid-flicker restores MC opacity to 1.0")
 	_assert(restart_btn.mouse_filter == Control.MOUSE_FILTER_STOP and menu_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "ASSET-12: Both action buttons clickable after Defeat skip")
 	menu_btn.pressed.emit()

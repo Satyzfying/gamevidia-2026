@@ -134,7 +134,7 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 @export_group("Outcome Animation Timing (Akbar Preview Reference)")
 ## Enables the native Victory / Defeat storyboard intro sequence.
 @export var play_intro_animation: bool = true
-## Allows a fresh left click or cancel press to skip to the final state.
+## Allows a fresh Escape press to skip the animation.
 @export var allow_skip_intro: bool = true
 
 ## Victory (6.30s active; matches Akbar preview 2.30-8.60s excluding initial static delay):
@@ -229,6 +229,8 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 var _is_victory: bool = true
 var _outcome_set_explicitly: bool = false
 var _intro_playing: bool = false
+var _intro_escape_held: bool = false
+var _intro_mouse_held: bool = false
 var _intro_completed: bool = false
 var _navigation_blocked: bool = false
 var _navigation_emitted: bool = false
@@ -348,32 +350,26 @@ func _notification(what: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not _intro_playing or not allow_skip_intro:
-		return
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
-	if event.is_echo():
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if _intro_playing:
+			_intro_mouse_held = event.pressed
+		elif _intro_mouse_held:
+			_intro_mouse_held = false
+			if not event.pressed:
+				get_viewport().set_input_as_handled()
+	if not _intro_playing:
 		return
 
-	# A double-click press can belong to a combat click sequence spanning the
-	# transition. Only a fresh single click can skip the storyboard.
-	var consume_skip: bool = false
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not mb.double_click:
-			consume_skip = true
-	elif event is InputEventKey:
-		var key_ev: InputEventKey = event as InputEventKey
-		if key_ev.pressed and key_ev.keycode == KEY_ESCAPE:
-			consume_skip = true
-	elif event.is_action_pressed(&"ui_cancel"):
-		consume_skip = true
-
-	if consume_skip:
-		skip_intro_animation()
-		var viewport: Viewport = get_viewport()
-		if viewport != null:
-			viewport.set_input_as_handled()
+	# Input that arrives during the storyboard cannot reach GUI buttons.
+	get_viewport().set_input_as_handled()
+	if event is InputEventKey and not event.echo:
+		if event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE:
+			if not event.pressed:
+				_intro_escape_held = false
+			elif allow_skip_intro and not _intro_escape_held:
+				skip_intro_animation()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -819,6 +815,8 @@ func _start_or_snap_intro() -> void:
 		return
 
 	_intro_playing = true
+	_intro_escape_held = Input.is_key_pressed(KEY_ESCAPE) or Input.is_physical_key_pressed(KEY_ESCAPE)
+	_intro_mouse_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	_set_action_buttons_interactive(false)
 	_focus_default_control()
 	call_deferred(&"_ensure_focus_if_unowned")
@@ -1167,8 +1165,7 @@ func _set_vignette_strength(value: float) -> void:
 
 
 func _set_action_buttons_interactive(interactive: bool) -> void:
-	# Block pointer hits while the panel is animating in so combat clicks skip instead of
-	# accidentally activating a button; keep keyboard focus available for accessibility & INT-03.
+	# Block pointer hits until the panel is ready for navigation.
 	var mode_mouse: Control.MouseFilter = Control.MOUSE_FILTER_STOP if interactive else Control.MOUSE_FILTER_IGNORE
 	if _restart_button != null:
 		_restart_button.focus_mode = Control.FOCUS_ALL

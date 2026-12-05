@@ -235,7 +235,11 @@ func _run() -> void:
 	_expect(_has_effect(audio, &"ultimate_attack"), "Applied Lightning has a playing voice")
 	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
+	_key(KEY_W, false, true, true)
 	_draw_stroke(PackedVector2Array([Vector2(560, 255), Vector2(560, 410)]))
+	var lethal_cast_count: int = _cast_count
+	_repeat_combat_stroke()
+	_expect(_cast_count == lethal_cast_count, "The terminal latch immediately blocks more combat strokes")
 	_expect(player.get(&"ultimate_points") == 45 and binding.get(&"current_ult_points") == 45,
 		"Boss hits still earn on-hit charge while the defeat itself adds no kill bonus")
 	await _frames(3)
@@ -253,10 +257,14 @@ func _run() -> void:
 		"Defeating Suited enters the animated Victory screen")
 	_key(KEY_ESCAPE, true)
 	_expect(bool(victory.call(&"is_intro_playing")), "An echoed Escape cannot skip Victory")
+	_repeat_combat_stroke()
 	_mouse(true, Vector2(560, 255), true)
 	_mouse(false, Vector2(560, 255), true)
-	_expect(bool(victory.call(&"is_intro_playing")),
-		"A double-click continuation after the lethal stroke cannot skip Victory")
+	_key(KEY_W, false, false, true)
+	_expect(bool(victory.call(&"is_intro_playing")) and _cast_count == lethal_cast_count,
+		"Repeated drawing, a double-click and held WASD after lethal Basic cannot skip Victory")
+	_mouse(true)
+	_extend()
 	_key(KEY_ESCAPE)
 	_expect(_screen(session) == victory and not bool(victory.call(&"is_intro_playing")) and _has_effect(audio, &"victory"),
 		"Escape skips Victory without navigating or cutting the outcome cue")
@@ -267,7 +275,13 @@ func _run() -> void:
 		quit(1)
 		return
 	_key(KEY_ESCAPE, false, false)
-	_expect(ending.sequence.is_active(), "Release of the animation skip does not skip the ending")
+	_mouse(false)
+	var ending_text: Label = ending.find_child("DialogueText", true, false) as Label
+	_expect(ending.sequence.is_active() and ending_text.text == "KITA BERHASILL!!",
+		"Inherited Escape and mouse releases do not skip or advance the ending")
+	_mouse(true)
+	_mouse(false)
+	_expect(ending_text.text == "YAY KITA BERHASILL!!", "A fresh click still advances Ending dialogue")
 	var restart: Button = victory.find_child("RestartButton", true, false) as Button
 	_expect(restart != null and not restart.is_visible_in_tree(), "The easel remains hidden during ending dialogue")
 	if restart != null:
@@ -294,7 +308,12 @@ func _run() -> void:
 	for child: Node in fresh.get_node(^"Opponents").get_children():
 		child.call(&"die")
 	_mouse(true)
+	_extend()
+	var drawer: Node = fresh_player.get_node(^"SpellDrawer")
 	fresh_player.call(&"take_damage", 1000)
+	_expect(not bool(drawer.get(&"_drawing")) and not bool(drawer.get(&"input_enabled")),
+		"Accepting Defeat cancels the active stroke synchronously")
+	_key(KEY_ESCAPE, false, true, true)
 	await _frames(4)
 	_expect(_losses == 1 and _wins == 1 and not is_instance_valid(fresh), "Defeat during intermission publishes one Game Over")
 	_expect(_cues.get(&"game_over", 0) == 1 and _has_effect(audio, &"game_over")
@@ -307,6 +326,11 @@ func _run() -> void:
 	_expect(bool(defeat.call(&"is_intro_playing")), "Releasing a held combat drag does not skip Defeat")
 	_mouse(true)
 	_mouse(false)
+	_key(KEY_ESCAPE, false, true, true)
+	_expect(bool(defeat.call(&"is_intro_playing")), "Inherited Escape press and mouse input cannot skip Defeat")
+	_key(KEY_ESCAPE, false, false, true)
+	_key(KEY_ESCAPE, false, true, true)
+	_key(KEY_ESCAPE, false, false, true)
 	await _frames(2)
 	_expect(_screen(session) == defeat and not bool(defeat.call(&"is_intro_playing")) and _has_effect(audio, &"game_over"),
 		"The Defeat skip press and release do not navigate or interrupt the cue")
@@ -383,6 +407,8 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 			]))
 			_expect(_cast_count == casts_before + 1 and boss.get(&"current_hp") == 0,
 				"A native Lightning stroke defeats Suited")
+			_repeat_combat_stroke()
+			_expect(_cast_count == casts_before + 1, "A second drag after lethal Lightning cannot cast")
 		else:
 			_bus.game_over.emit()
 		await _frames(3)
@@ -403,15 +429,23 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 		var observed_start_ms: int = Time.get_ticks_msec()
 		# The audio driver and SceneTree timer can advance at different rates under load.
 		var deadline_ms: int = observed_start_ms + ceili((maxf(intro_duration, clip_duration) + 2.0) * 1000.0)
-		if is_victory:
-			await create_timer(2.5).timeout
-			_expect(bool(outcome.call(&"is_intro_playing")), "Victory is still playing halfway through the storyboard")
-			_key(KEY_TAB)
-			_key(KEY_RIGHT)
-			_expect(bool(outcome.call(&"is_intro_playing")), "Accidental focus navigation cannot skip Victory")
+		var next_spam_ms: int = observed_start_ms
+		var checked_midpoint: bool = false
 		while (is_instance_valid(outcome) and Time.get_ticks_msec() < deadline_ms
 			and (finished.is_empty() or bool(outcome.call(&"is_intro_playing")))):
+			var now_ms: int = Time.get_ticks_msec()
+			if bool(outcome.call(&"is_intro_playing")) and now_ms >= next_spam_ms and (is_victory or not checked_midpoint):
+				_repeat_combat_stroke()
+				next_spam_ms = now_ms + 100
+				if not checked_midpoint and now_ms - observed_start_ms >= 2500:
+					checked_midpoint = true
+					_key(KEY_TAB)
+					_key(KEY_RIGHT)
+					_expect(bool(outcome.call(&"is_intro_playing")), "Drawing and focus navigation cannot skip the storyboard")
+					if not is_victory:
+						_mouse(true)
 			await process_frame
+		_expect(checked_midpoint, "Repeated mouse strokes cannot end the storyboard before its midpoint")
 		_expect(is_instance_valid(outcome), "The outcome stays active until its animation and cue finish")
 		if not is_instance_valid(outcome):
 			session.queue_free()
@@ -445,8 +479,19 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 			session.queue_free()
 			await _frames(3)
 			return
-		menu_button.pressed.emit()
+		var menu_position: Vector2 = menu_button.get_global_transform_with_canvas() * (menu_button.size * 0.5)
+		if not is_victory:
+			_easel_mouse(false, menu_position)
+			await _frames(2)
+			_expect(_screen(session) == outcome, "A held intro click cannot activate the Defeat easel")
+		var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+		motion.position = menu_position
+		root.push_input(motion, true)
+		_easel_mouse(true, menu_position)
+		_easel_mouse(false, menu_position)
 		await _frames(4)
+		_expect(_screen(session).scene_file_path.ends_with("/main_menu.tscn"),
+			"A fresh easel click navigates to the saved Main Menu")
 	session.queue_free()
 	await _frames(3)
 
@@ -839,13 +884,17 @@ func _frames(count: int) -> void:
 		await physics_frame
 
 
-func _key(code: Key, echo: bool = false, pressed: bool = true) -> void:
+func _key(code: Key, echo: bool = false, pressed: bool = true, native: bool = false) -> void:
 	var event: InputEventKey = InputEventKey.new()
 	event.keycode = code
 	event.physical_keycode = code
 	event.pressed = pressed
 	event.echo = echo
-	root.push_input(event)
+	if native:
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+	else:
+		root.push_input(event)
 
 
 func _mouse(pressed: bool, position: Vector2 = Vector2.INF, double_click: bool = false) -> void:
@@ -859,8 +908,24 @@ func _mouse(pressed: bool, position: Vector2 = Vector2.INF, double_click: bool =
 	Input.flush_buffered_events()
 
 
+func _easel_mouse(pressed: bool, viewport_position: Vector2) -> void:
+	var event: InputEventMouseButton = InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = viewport_position
+	event.global_position = viewport_position
+	event.pressed = pressed
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	root.push_input(event, true)
+
+
 func _extend() -> void:
 	_draw_motion(Vector2(420, 375), Vector2(540, 375))
+
+
+func _repeat_combat_stroke() -> void:
+	_mouse(true)
+	_extend()
+	_mouse(false)
 
 
 func _draw_stroke(points: PackedVector2Array) -> void:

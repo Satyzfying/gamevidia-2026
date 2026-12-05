@@ -208,6 +208,7 @@ func _check_session(controller: SessionController) -> void:
 		var expected_title: String = "Victory" if result_key == KEY_V else "Defeat"
 		_expect(_label(outcome, "OutcomeTitleLabel").text == expected_title, "Shows " + expected_title)
 		_bus.player_hp_changed.emit(1, 120)
+		_key(KEY_ESCAPE)
 		if outcome_index == outcomes.size() - 1:
 			_key(KEY_DOWN)
 			_key(KEY_ENTER)

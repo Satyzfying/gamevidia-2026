@@ -313,6 +313,7 @@ func _spawn_boss() -> void:
 func _queue_result() -> void:
 	if not _stage_ended and not _result_pending:
 		_result_pending = true
+		_disable_combat_input()
 		_finish_stage.call_deferred()
 
 
@@ -323,15 +324,20 @@ func _finish_stage() -> void:
 	if _tutorial != null:
 		_tutorial.dismiss()
 	_wave_timer.stop()
-	_drawer.input_enabled = false
-	_player.input_enabled = false
-	_selector.input_enabled = false
+	_disable_combat_input()
 	_enemy_group.process_mode = Node.PROCESS_MODE_DISABLED
 	# A lethal player hit takes precedence if it lands in the same frame.
 	if not _player.is_alive():
 		EventBus.game_over.emit()
 	elif _boss_defeated:
 		EventBus.stage_cleared.emit()
+
+
+func _disable_combat_input() -> void:
+	_drawer.input_enabled = false
+	_drawer.cancel_current_stroke()
+	_player.input_enabled = false
+	_selector.input_enabled = false
 
 
 func _on_spell_casted(spell: StringName) -> void:
