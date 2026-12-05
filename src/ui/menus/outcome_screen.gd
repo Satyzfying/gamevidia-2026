@@ -5,9 +5,9 @@ extends Control
 ## Reproduces Akbar's Figma storyboard (`Stage UI 29:9` -> `Result 125:7`):
 ##   - Victory: 125:33 -> 125:97 -> 128:173 -> 129:217 (with Quinta joyful portrait
 ##     105:26, laughing mascot 56:8, and sequential "VICTORY!" bounce-in arc).
-##   - Defeat:  125:133 -> 125:153 -> 129:245 (with black inner vignette, background
-##     zoom, and Quinta 105:28 temporary development fallback expression until a
-##     dedicated artist-authored Defeat expression arrives).
+##   - Defeat:  125:133 -> 125:153 -> 129:245 (reuses existing `player_idle.png` with a
+##     brief, configurable, gentle opacity flicker during collapse, black inner vignette,
+##     and background zoom per Quinta's final character expression direction).
 ##
 ## Provenance & Policy Guardrails:
 ##   - Unverified easel asset `57945.png` (`download 1`/`download 2`) is strictly excluded.
@@ -47,8 +47,8 @@ const DEFAULT_BACKDROP_TEXTURE: Texture2D = preload("res://assets/sprites/backgr
 const DEFAULT_CLOUDS_TEXTURE: Texture2D = preload("res://assets/sprites/backgrounds/daytime_clouds.png")
 const DEFAULT_VICTORY_PLAYER_TEXTURE: Texture2D = preload("res://assets/sprites/ui/outcome_player_victory.png")
 const DEFAULT_VICTORY_MASCOT_TEXTURE: Texture2D = preload("res://assets/sprites/ui/outcome_mascot_victory.png")
-## Temporary development fallback (Quinta 105:28 frowning pose) — NOT final artist-approved Defeat art.
-const TEMP_DEFEAT_PLAYER_FALLBACK_TEXTURE: Texture2D = preload("res://assets/sprites/ui/outcome_player_defeat_fallback.png")
+## Reuses existing human-authored Player idle sprite (Quinta 82:222) paired with a gentle Defeat opacity flicker.
+const DEFAULT_DEFEAT_PLAYER_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_idle.png")
 const DEFAULT_DEFEAT_MASCOT_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_idle.png")
 const DEFAULT_VICTORY_EMBLEM_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_ult_ready.png")
 const DEFAULT_DEFEAT_EMBLEM_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_idle.png")
@@ -152,6 +152,13 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 @export_range(0.05, 3.0, 0.05, "suffix:s") var defeat_settle_duration: float = 1.30
 @export_range(0.05, 1.5, 0.05, "suffix:s") var defeat_vignette_duration: float = 0.25
 
+## Brief, gentle opacity flicker on the MC during Defeat collapse (Quinta's final direction).
+## Default 3 pulses x 0.36s (~2.78 Hz, alpha 1.0 -> 0.35 -> 1.0) avoids rapid high-contrast flashing.
+@export var defeat_flicker_enabled: bool = true
+@export_range(1, 6, 1) var defeat_flicker_pulses: int = 3
+@export_range(0.10, 0.80, 0.02, "suffix:s") var defeat_flicker_pulse_duration: float = 0.36
+@export_range(0.15, 0.85, 0.05) var defeat_flicker_min_alpha: float = 0.35
+
 @export_group("Artist Assets & Replaceable Easel Slot")
 @export var use_artist_backdrop: bool = true
 @export var show_character_accent: bool = true
@@ -159,8 +166,8 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 @export var clouds_texture: Texture2D = DEFAULT_CLOUDS_TEXTURE
 @export var victory_player_texture: Texture2D = DEFAULT_VICTORY_PLAYER_TEXTURE
 @export var victory_mascot_texture: Texture2D = DEFAULT_VICTORY_MASCOT_TEXTURE
-## Temporary development fallback (Quinta 105:28). Replace once dedicated Defeat expression arrives.
-@export var defeat_player_texture: Texture2D = TEMP_DEFEAT_PLAYER_FALLBACK_TEXTURE
+## Reuses existing Player idle sprite (Quinta 82:222) per Quinta's final Defeat direction.
+@export var defeat_player_texture: Texture2D = DEFAULT_DEFEAT_PLAYER_TEXTURE
 @export var defeat_mascot_texture: Texture2D = DEFAULT_DEFEAT_MASCOT_TEXTURE
 @export var victory_emblem_texture: Texture2D = DEFAULT_VICTORY_EMBLEM_TEXTURE
 @export var defeat_emblem_texture: Texture2D = DEFAULT_DEFEAT_EMBLEM_TEXTURE
@@ -818,6 +825,7 @@ func _play_victory_storyboard() -> void:
 	# Victory - 1 (125:33) starting Hero & Mascot placement
 	if _hero_actor != null:
 		_hero_actor.visible = true
+		_hero_actor.modulate = Color.WHITE
 		_hero_actor.rotation_degrees = 0.0
 		_hero_actor.scale = Vector2.ONE
 		_hero_actor.position = _from_figma_pos(Vector2(802.0, 344.0))
@@ -825,6 +833,7 @@ func _play_victory_storyboard() -> void:
 		_hero_actor.pivot_offset = _hero_actor.size * 0.5
 	if _mascot_actor != null:
 		_mascot_actor.visible = true
+		_mascot_actor.modulate = Color.WHITE
 		_mascot_actor.rotation_degrees = 0.0
 		_mascot_actor.scale = Vector2.ONE
 		_mascot_actor.position = _from_figma_pos(Vector2(1035.0, 303.0))
@@ -903,14 +912,15 @@ func _play_defeat_storyboard() -> void:
 		_actor_stage.visible = true
 
 	# Defeat - 1 (125:133) starting Hero & Mascot positions
-	# Defeat fallback portrait is 1:1 (512x512) to preserve wide horizontal brush without clipping;
-	# size to matching 458x458 box centered on Hero's Figma 125:136 center (959.5, 573).
+	# Reuses existing 1:1 Player idle sprite (256x256) sized to matching 458x458 box
+	# centered on Hero's Figma 125:136 center (959.5, 573) so paintbrush stays unclipped.
 	var hero_start_sz: Vector2 = _from_figma_size(Vector2(458.0, 458.0))
 	var hero_collapse_pos: Vector2 = _from_figma_pos(Vector2(865.0, 1014.6)) - hero_start_sz * 0.5
 	var hero_off_pos: Vector2 = _from_figma_pos(Vector2(863.0, 1373.2)) - hero_start_sz * 0.5
 
 	if _hero_actor != null:
 		_hero_actor.visible = true
+		_hero_actor.modulate = Color.WHITE
 		_hero_actor.scale = Vector2.ONE
 		_hero_actor.size = hero_start_sz
 		_hero_actor.pivot_offset = hero_start_sz * 0.5
@@ -923,6 +933,7 @@ func _play_defeat_storyboard() -> void:
 
 	if _mascot_actor != null:
 		_mascot_actor.visible = true
+		_mascot_actor.modulate = Color.WHITE
 		_mascot_actor.scale = Vector2.ONE
 		_mascot_actor.size = mascot_start_sz
 		_mascot_actor.pivot_offset = mascot_start_sz * 0.5
@@ -935,6 +946,18 @@ func _play_defeat_storyboard() -> void:
 		panel_node.position = Vector2(0.0, vp.y * 0.96)
 		panel_node.scale = Vector2(1.43, 1.43)
 		panel_node.modulate = Color(1.0, 1.0, 1.0, 0.0)
+
+	# Gentle, configurable opacity flicker on MC during Beat 1 collapse (never exceeds collapse window).
+	if defeat_flicker_enabled and _hero_actor != null and defeat_flicker_pulses > 0 and defeat_collapse_duration > 0.01:
+		var pulse_count: int = maxi(defeat_flicker_pulses, 1)
+		var max_total: float = maxf(defeat_collapse_duration, 0.02)
+		var pulse_dur: float = minf(maxf(defeat_flicker_pulse_duration, 0.02), max_total / float(pulse_count))
+		var half_dur: float = pulse_dur * 0.5
+		var min_alpha: float = clampf(defeat_flicker_min_alpha, 0.10, 0.95)
+		var flicker_tween: Tween = _spawn_tween()
+		for _p: int in range(pulse_count):
+			flicker_tween.tween_property(_hero_actor, "modulate:a", min_alpha, half_dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			flicker_tween.tween_property(_hero_actor, "modulate:a", 1.0, half_dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 	var seq: Tween = _spawn_tween()
 
@@ -1006,6 +1029,10 @@ func _apply_final_resting_state() -> void:
 
 	if _actor_stage != null:
 		_actor_stage.visible = false
+	if _hero_actor != null:
+		_hero_actor.modulate = Color.WHITE
+	if _mascot_actor != null:
+		_mascot_actor.modulate = Color.WHITE
 	if _victory_arc_layer != null:
 		_victory_arc_layer.visible = false
 
@@ -1046,6 +1073,10 @@ func _kill_animation_tweens() -> void:
 		if tw != null and tw.is_valid():
 			tw.kill()
 	_active_tweens.clear()
+	if _hero_actor != null:
+		_hero_actor.modulate = Color.WHITE
+	if _mascot_actor != null:
+		_mascot_actor.modulate = Color.WHITE
 
 
 func _kill_highlight_tween() -> void:

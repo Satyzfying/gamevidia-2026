@@ -109,7 +109,6 @@ Each defeated scout grants 75 charge, up to the 100-point gauge maximum. Lightni
   - `assets/sprites/mascot/mascot_canvas_pad.png`
   - `assets/sprites/ui/outcome_player_victory.png` (Figma `105:26`, deterministic high-res crop for Victory outcome animation)
   - `assets/sprites/ui/outcome_mascot_victory.png` (Figma `56:8`, native 1:1 lossless crop for Victory outcome animation)
-  - `assets/sprites/ui/outcome_player_defeat_fallback.png` (Figma `105:28`, temporary development fallback for Defeat until Quinta's dedicated Defeat expression arrives)
   - `assets/sprites/enemies/robot_pose_1.png`, `robot_pose_2.png`, `robot_silhouette_1.png`, `robot_silhouette_2.png`
   - `assets/sprites/enemies/strawberry_pose_1.png`, `strawberry_pose_2.png`, `strawberry_silhouette_1.png`, `strawberry_silhouette_2.png`
   - `assets/sprites/enemies/suited_pose_1.png`, `suited_pose_2.png`, `suited_silhouette_1.png`, `suited_silhouette_2.png`

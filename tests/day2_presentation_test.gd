@@ -377,7 +377,7 @@ func _test_vis12_outcome_screen() -> void:
 		menu.queue_free()
 		await process_frame
 
-	# ASSET-12: Verify official fonts, licenses, and high-res Quinta portraits.
+	# ASSET-12: Verify official fonts, licenses, and Victory portraits (and removed Defeat fallback).
 	for asset_path: String in [
 		"res://assets/fonts/PermanentMarker-Regular.ttf",
 		"res://assets/fonts/PermanentMarker-LICENSE.txt",
@@ -385,9 +385,10 @@ func _test_vis12_outcome_screen() -> void:
 		"res://assets/fonts/Kavoon-OFL.txt",
 		"res://assets/sprites/ui/outcome_player_victory.png",
 		"res://assets/sprites/ui/outcome_mascot_victory.png",
-		"res://assets/sprites/ui/outcome_player_defeat_fallback.png",
+		"res://assets/sprites/player/player_idle.png",
 	]:
 		_assert(FileAccess.file_exists(asset_path), "ASSET-12: exists %s" % asset_path)
+	_assert(not FileAccess.file_exists("res://assets/sprites/ui/outcome_player_defeat_fallback.png"), "ASSET-12 Amendment: Removed temporary frowning Defeat fallback sprite")
 
 	var scene: PackedScene = ResourceLoader.load("res://src/ui/menus/outcome_screen.tscn") as PackedScene
 	_assert(scene != null, "VIS-12: outcome_screen.tscn loads")
@@ -453,7 +454,10 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(screen.is_intro_playing(), "ASSET-12: Repeated set_outcome(false) restarts Defeat storyboard")
 	_assert(emblem != null and emblem.texture == screen.defeat_emblem_texture, "VIS-12: defeat mascot emblem swaps cleanly")
 	_assert(title_lbl != null and title_lbl.text == "Game Over", "VIS-12: temporary placeholder defeat title preserves INT-03 contract")
-	_assert(hero_actor != null and hero_actor.texture == screen.defeat_player_texture, "ASSET-12: Defeat uses temporary fallback expression (105:28)")
+	_assert(hero_actor != null and hero_actor.texture == screen.defeat_player_texture and screen.defeat_player_texture.resource_path == "res://assets/sprites/player/player_idle.png", "ASSET-12 Amendment: Defeat reuses existing player_idle.png per Quinta direction")
+	_assert(screen.defeat_flicker_enabled and screen.defeat_flicker_pulse_duration >= 0.34 and screen.defeat_flicker_min_alpha >= 0.15, "ASSET-12 Amendment: Defeat MC flicker uses gentle configurable non-strobe defaults")
+	await create_timer(0.18).timeout
+	_assert(hero_actor != null and hero_actor.modulate.a < 0.99, "ASSET-12 Amendment: Defeat MC opacity flickers smoothly during collapse")
 	var click_skip: InputEventMouseButton = InputEventMouseButton.new()
 	click_skip.button_index = MOUSE_BUTTON_LEFT
 	click_skip.pressed = true
@@ -461,6 +465,7 @@ func _test_vis12_outcome_screen() -> void:
 	root.push_input(click_skip)
 	await process_frame
 	_assert(not screen.is_intro_playing() and int(counts["menu"]) == 0, "ASSET-12: Left-click skips Defeat intro without accidental navigation")
+	_assert(hero_actor != null and is_equal_approx(hero_actor.modulate.a, 1.0), "ASSET-12 Amendment: Skipping mid-flicker restores MC opacity to 1.0")
 	_assert(restart_btn.mouse_filter == Control.MOUSE_FILTER_STOP and menu_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "ASSET-12: Both action buttons clickable after Defeat skip")
 	menu_btn.pressed.emit()
 	menu_btn.pressed.emit()
@@ -493,8 +498,17 @@ func _test_vis12_outcome_screen() -> void:
 	timed_screen.set_outcome(false)
 	await process_frame
 	_assert(timed_screen.is_intro_playing(), "ASSET-12 Amendment: Timed Defeat intro active on start")
+	var timed_hero: TextureRect = timed_screen.find_child("OutcomeHeroActor", true, false) as TextureRect
+	await create_timer(0.03).timeout
+	# Verify reset mid-flicker restores full opacity cleanly before testing natural completion.
+	timed_screen.set_outcome(true)
+	await process_frame
+	_assert(timed_hero != null and is_equal_approx(timed_hero.modulate.a, 1.0), "ASSET-12 Amendment: Resetting mid-flicker restores MC opacity to 1.0")
+	timed_screen.set_outcome(false)
+	await process_frame
 	await create_timer(0.24).timeout
 	_assert(not timed_screen.is_intro_playing(), "ASSET-12 Amendment: Timed Defeat intro finishes naturally to resting state")
+	_assert(timed_hero != null and is_equal_approx(timed_hero.modulate.a, 1.0), "ASSET-12 Amendment: Completing Defeat intro restores MC opacity to 1.0")
 	var defeat_vig: ColorRect = timed_screen.find_child("DefeatVignette", true, false) as ColorRect
 	_assert(defeat_vig != null and defeat_vig.visible, "ASSET-12 Amendment: Defeat vignette active at resting state")
 	timed_screen.queue_free()
