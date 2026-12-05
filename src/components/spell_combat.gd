@@ -44,6 +44,13 @@ func _strike(spell: StringName, damage: int) -> bool:
 	if damage <= 0 or enemy.current_hp <= 0:
 		return false
 	var hit_position: Vector2 = enemy.global_position
+	var presentation: EnemyVisual = enemy.get_node_or_null(^"EnemyVisual") as EnemyVisual
+	var damage_position: Vector2 = hit_position
+	if presentation != null:
+		# Resolve the label anchor before a lethal hit reparents the visual.
+		damage_position = presentation.to_global(
+			presentation.visual_offset + Vector2.UP * presentation.display_height * 0.4
+		)
 	# Spend before the hit so its normal-enemy kill reward can refill the gauge.
 	if ultimate and not player.spend_ultimate(ultimate_cost):
 		return false
@@ -54,13 +61,12 @@ func _strike(spell: StringName, damage: int) -> bool:
 		return false
 	if is_instance_valid(feedback):
 		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
-			var presentation: EnemyVisual = enemy.get_node_or_null(^"EnemyVisual") as EnemyVisual
-			if presentation != null:
+			if is_instance_valid(presentation):
 				presentation.play_pose_2()
 				feedback.play_hit(presentation.get_visual_target())
 			else:
 				feedback.play_hit(enemy)
-		feedback.show_damage(hit_position, applied)
+		feedback.show_damage(damage_position, applied)
 		feedback.play_spell_effect(spell, hit_position)
 	action_resolved.emit(spell)
 	return true

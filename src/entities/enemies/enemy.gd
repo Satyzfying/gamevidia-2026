@@ -35,6 +35,9 @@ const MAX_ACTIVE_SHOTS: int = 24
 @export_range(0.0, 35.0, 1.0) var fan_spacing_degrees: float = 13.0
 ## If positive, alternate the fan with a radial volley of this size.
 @export_range(0, 12, 1) var radial_shots: int = 0
+## Distance from the body center to both the shot spawn and its warning line.
+@export_range(0.0, 80.0, 1.0, "suffix:px") var projectile_muzzle_distance: float = 24.0
+@export_range(8.0, 80.0, 1.0, "suffix:px") var telegraph_radius: float = 28.0
 
 var _phase: AttackPhase = AttackPhase.APPROACH
 var _phase_remaining: float = 0.0
@@ -181,7 +184,7 @@ func _fire() -> void:
 		var direction: Vector2 = _shot_direction(index, count)
 		var shot: EnemyShot = EnemyShot.new()
 		shot.top_level = true
-		shot.position = global_position + direction * 24.0
+		shot.position = global_position + direction * projectile_muzzle_distance
 		shot.velocity = direction * projectile_speed
 		shot.damage = projectile_damage
 		_active_shots += 1
@@ -206,12 +209,12 @@ func _draw() -> void:
 	if _phase != AttackPhase.TELEGRAPH:
 		return
 	var warning: Color = Color("#fb6bb2") if _radial else Color("#ffe293")
-	draw_arc(Vector2.ZERO, 28.0, 0.0, TAU, 30, warning, 3.0, true)
+	draw_arc(Vector2.ZERO, telegraph_radius, 0.0, TAU, 30, warning, 3.0, true)
 	var count: int = radial_shots if _radial else fan_shots
-	var reach: float = 72.0 if _radial else attack_range
+	var reach: float = projectile_muzzle_distance + 48.0 if _radial else attack_range
 	for index: int in range(count):
 		var direction: Vector2 = _shot_direction(index, count)
-		draw_line(direction * 24.0, direction * reach, warning, 2.0, true)
+		draw_line(direction * projectile_muzzle_distance, direction * reach, warning, 2.0, true)
 
 
 func _resolve_target() -> Node2D:

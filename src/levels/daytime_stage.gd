@@ -9,6 +9,11 @@ const ARENA: Rect2 = Rect2(34, 130, 1212, 488)
 const WALL_LAYER: int = 4
 const MAX_NORMAL_ATTACKERS: int = 2
 const WAVE_INTERMISSION_SECONDS: float = 0.65
+const SCOUT_DISPLAY_HEIGHT: float = 116.0
+const BOSS_DISPLAY_HEIGHT: float = 160.0
+const SCOUT_COLLIDER_RADIUS: float = 23.0
+const BOSS_COLLIDER_RADIUS: float = 40.0
+const BOSS_STOP_DISTANCE: float = 100.0
 const SCOUT_SPAWNS: Array[Vector2] = [
 	Vector2(870, 255), Vector2(1030, 485), Vector2(1110, 235), Vector2(805, 510),
 ]
@@ -142,8 +147,15 @@ func _spawn_enemy(
 	enemy.max_hp = hp
 	enemy.collision_mask = WALL_LAYER | 1
 	enemy.attacks_enabled = boss
+	var body_shape: CircleShape2D = CircleShape2D.new()
+	body_shape.radius = BOSS_COLLIDER_RADIUS if boss else SCOUT_COLLIDER_RADIUS
+	(enemy.get_node(^"CollisionShape2D") as CollisionShape2D).shape = body_shape
+	# Clear the body by the projectile radius (7 px) plus 2 px.
+	enemy.projectile_muzzle_distance = body_shape.radius + 9.0
+	enemy.telegraph_radius = body_shape.radius + 8.0
 	if boss:
 		enemy.move_speed = 100.0
+		enemy.stop_distance = BOSS_STOP_DISTANCE
 		enemy.attack_range = boss_attack_range
 		enemy.windup_seconds = 0.8
 		enemy.recovery_seconds = 1.25
@@ -151,16 +163,12 @@ func _spawn_enemy(
 		enemy.projectile_speed = 270.0
 		enemy.fan_shots = 5
 		enemy.radial_shots = 10
-		var boss_shape: CircleShape2D = CircleShape2D.new()
-		boss_shape.radius = 32.0
-		(enemy.get_node(^"CollisionShape2D") as CollisionShape2D).shape = boss_shape
 	(enemy.get_node(^"Body") as CanvasItem).hide()
 	(enemy.get_node(^"Core") as CanvasItem).hide()
 	var visual: EnemyVisual = EnemyVisual.new()
 	visual.name = &"EnemyVisual"
 	visual.set_enemy_preset(preset)
-	if not boss:
-		visual.display_height = 94.0
+	visual.display_height = BOSS_DISPLAY_HEIGHT if boss else SCOUT_DISPLAY_HEIGHT
 	enemy.add_child(visual)
 	enemy.attack_telegraphed.connect(visual.play_telegraph)
 	enemy.attack_fired.connect(_on_enemy_fired.bind(visual))

@@ -61,10 +61,18 @@ func _run() -> void:
 	_expect(scout_visual.is_targeted(), "The selected scout shows a real lock-on reticle")
 	_check_enemy_art(scout, EnemyVisual.EnemyPreset.ROBOT)
 	_check_enemy_art(opponents.get_child(1) as Node2D, EnemyVisual.EnemyPreset.STRAWBERRY)
+	var launch_offsets: Array[float] = []
+	scout.connect(&"attack_fired", func(_count: int) -> void:
+		var fired_shot: Node2D = _shot_from(scout)
+		if fired_shot != null:
+			launch_offsets.append(scout.global_position.distance_to(fired_shot.global_position)),
+		CONNECT_ONE_SHOT)
 	scout.position = player.position + Vector2(150.0, 0.0)
 	await _frames(42)
 	var shot: Node2D = _shot_from(scout)
 	_expect(is_instance_valid(shot), "Actual production scout has an active projectile")
+	_expect(launch_offsets.size() == 1 and is_equal_approx(launch_offsets[0], 32.0),
+		"The first projectile spawns outside the scaled scout collider")
 	_mouse(true)
 	_extend()
 	_key(KEY_ESCAPE)
@@ -100,6 +108,11 @@ func _run() -> void:
 		"Applied horizontal damage shows its artist pose and the scout hit pose")
 	_expect(_cues.get(&"spell_cast", 0) == 1 and _cues.get(&"enemy_hit", 0) == 1,
 		"Applied basic attack requests cast and hit audio once")
+	var feedback: Node = stage.get(&"_feedback") as Node
+	var numbers: Array[Node] = feedback.find_children("FloatingNumber_*", "", false, false)
+	var damage_label: Node2D = numbers.back() as Node2D if not numbers.is_empty() else null
+	_expect(damage_label != null and damage_label.global_position.y < scout.global_position.y - 50.0,
+		"Damage text starts above the enlarged scout")
 
 	_bus.spell_casted.emit(&"vertical")
 	_expect(scout.get(&"current_hp") == 6 and player.get(&"ultimate_points") == 0,
@@ -280,6 +293,19 @@ func _check_enemy_art(enemy: Node2D, preset: EnemyVisual.EnemyPreset) -> void:
 	var visual: EnemyVisual = enemy.get_node(^"EnemyVisual") as EnemyVisual
 	var collider: CollisionShape2D = enemy.get_node(^"CollisionShape2D") as CollisionShape2D
 	var sprite: Sprite2D = visual.get_sprite()
+	var boss: bool = preset == EnemyVisual.EnemyPreset.SUITED
+	var expected_height: float = 160.0 if boss else 116.0
+	var expected_radius: float = 40.0 if boss else 23.0
+	var ring: Node2D = visual.get_node(^"TargetReticle") as Node2D
+	_expect(enemy.scale == Vector2.ONE and is_equal_approx(visual.display_height, expected_height)
+		and is_equal_approx((collider.shape as CircleShape2D).radius, expected_radius)
+		and is_equal_approx(float(ring.get(&"radius")), expected_height * (0.52 if boss else 0.54))
+		and ring.global_position == collider.global_position, "Scaled art, collider, and reticle use the expected stage bounds")
+	_expect(enemy.get(&"projectile_muzzle_distance") == expected_radius + 9.0
+		and enemy.get(&"telegraph_radius") == expected_radius + 8.0
+		and enemy.get(&"stop_distance") == (100.0 if boss else 70.0), "Attack origin and pursuit clear the scaled body")
+	_expect(Rect2(34, 130, 1212, 488).grow(-expected_height * 0.54).has_point(enemy.position),
+		"The full reticle and body have room at spawn")
 	_expect(visual.get_enemy_preset() == preset and visual.uses_artist_textures()
 		and sprite != null and sprite.texture != null and not visual.is_silhouette_enabled(),
 		"Enemy uses its assigned normal artist preset")
