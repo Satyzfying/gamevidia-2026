@@ -207,6 +207,33 @@ func _test_vis09_enemy_visual() -> void:
 		var e_uid: int = ResourceLoader.get_resource_uid(e_path)
 		_assert(e_uid != ResourceUID.INVALID_ID and ResourceUID.get_id_path(e_uid) == e_path, "ASSET-08: UID valid for %s" % e_path)
 
+	var extra_paths: Array[String] = [
+		"res://assets/sprites/player/player_attack_horizontal.png",
+		"res://assets/sprites/player/player_attack_lightning.png",
+		"res://assets/sprites/player/player_pose_vertical_clean.png",
+		"res://assets/sprites/player/player_pose_horizontal_clean.png",
+		"res://assets/sprites/player/player_pose_lightning_clean.png",
+		"res://assets/sprites/player/player_pose_joy_clean.png",
+		"res://assets/sprites/mascot/mascot_canvas_pad.png",
+	]
+	for p_path: String in extra_paths:
+		var p_uid: int = ResourceLoader.get_resource_uid(p_path)
+		_assert(p_uid != ResourceUID.INVALID_ID and ResourceUID.get_id_path(p_uid) == p_path, "ASSET-08: UID valid for %s" % p_path)
+
+	var pv: PlayerVisual = PlayerVisual.new()
+	root.add_child(pv)
+	await process_frame
+	pv.play_spell_pose(&"horizontal", 0.06)
+	_assert(pv.get_current_pose() == PlayerVisual.Pose.ATTACK_HORIZONTAL and pv.get_sprite().texture == pv.horizontal_attack_texture, "ASSET-08: PlayerVisual horizontal spell pose")
+	pv.play_spell_pose(&"lightning", 0.06)
+	_assert(pv.get_current_pose() == PlayerVisual.Pose.ATTACK_LIGHTNING and pv.get_sprite().texture == pv.lightning_attack_texture, "ASSET-08: PlayerVisual lightning spell pose")
+	pv.play_spell_pose(&"love", 0.06)
+	_assert(pv.get_current_pose() == PlayerVisual.Pose.HEAL_JOY and pv.get_sprite().texture == pv.heal_joy_texture, "ASSET-08: PlayerVisual love heal pose")
+	await create_timer(0.10).timeout
+	_assert(pv.get_current_pose() == PlayerVisual.Pose.IDLE, "ASSET-08: PlayerVisual returns cleanly to IDLE")
+	pv.queue_free()
+	await process_frame
+
 	var test_tex: Texture2D = ResourceLoader.load("res://assets/sprites/mascot/mascot_idle.png") as Texture2D
 	boss.idle_texture = test_tex
 	_assert(boss.uses_artist_textures() and boss.get_sprite().visible, "VIS-09: artist texture drop-in activates sprite")
@@ -534,7 +561,7 @@ class _Day2PreviewHarness extends Node2D:
 		var target: EnemyVisual = _active_enemy()
 		match k.keycode:
 			KEY_1:
-				_player.play_attack_pose()
+				_player.play_spell_pose(&"horizontal", 0.34)
 				target.play_pose_2(0.32)
 				_feedback.play_horizontal_slash(target.global_position)
 				_feedback.play_hit(target.get_visual_target())
@@ -542,9 +569,9 @@ class _Day2PreviewHarness extends Node2D:
 				_guide.highlight_pattern(&"horizontal")
 				_play_sfx(&"spell_cast")
 				_play_sfx(&"attack_impact")
-				_update_status("Horizontal Slash + Pose 2 + hit flash + SFX")
+				_update_status("Horizontal Slash + Player Horizontal Pose + Pose 2 + SFX")
 			KEY_2:
-				_player.play_attack_pose()
+				_player.play_spell_pose(&"vertical", 0.34)
 				target.play_pose_2(0.32)
 				_feedback.play_vertical_slash(target.global_position)
 				_feedback.play_hit(target.get_visual_target())
@@ -552,10 +579,11 @@ class _Day2PreviewHarness extends Node2D:
 				_guide.highlight_pattern(&"vertical")
 				_play_sfx(&"attack_impact")
 				_play_sfx(&"enemy_hit")
-				_update_status("Vertical Cleave + Pose 2 + enemy_hit SFX")
+				_update_status("Vertical Cleave + Player Vertical Pose + Pose 2 + SFX")
 			KEY_3:
 				_player.set_ultimate_ready(true)
 				_mascot.set_ultimate_ready(true)
+				_player.play_spell_pose(&"lightning", 0.42)
 				target.play_silhouette_pulse(0.42, true)
 				_feedback.play_lightning_strike(target.global_position)
 				_feedback.play_ultimate(target.global_position)
@@ -564,13 +592,14 @@ class _Day2PreviewHarness extends Node2D:
 				_feedback.shake_camera(_camera, 9.0, 0.22)
 				_guide.highlight_pattern(&"lightning")
 				_play_sfx(&"ultimate_attack")
-				_update_status("Lightning Ultimate + Silhouette pulse + shake + SFX")
+				_update_status("Lightning Ultimate + Player Lightning Pose + Silhouette pulse + SFX")
 			KEY_4:
+				_player.play_spell_pose(&"love", 0.42)
 				_feedback.play_heal_pulse(_player.global_position)
 				_feedback.show_heal(_player.global_position + Vector2(0.0, -42.0), 25)
 				_guide.highlight_pattern(&"love")
 				_play_sfx(&"heal")
-				_update_status("Love Heal Pulse + heal SFX")
+				_update_status("Love Heal Pulse + Player Joy Pose + heal SFX")
 			KEY_5:
 				target.play_telegraph(0.45)
 				_feedback.play_enemy_telegraph(_player.global_position, 58.0, 0.45)
