@@ -1,0 +1,560 @@
+extends SceneTree
+
+## Consolidated Day 2 Presentation & Audio Verification Suite + Interactive QA Harness.
+## Covers AUD-01, VIS-09 (EnemyVisual), VIS-10 (Spell Visual Feedback),
+## VIS-11 (ControlsGuide), VIS-12 (OutcomeScreen polish), and REL-ASSET-01.
+##
+## Automated headless run:
+##   godot --headless --path <repo> --script res://tests/day2_presentation_test.gd
+##
+## Interactive visual & audio QA preview:
+##   godot --path <repo> --script res://tests/day2_presentation_test.gd -- --preview
+
+const MUSIC_ASSETS: Dictionary = {
+	&"main_menu_bgm": "res://assets/audio/music/main_menu_bgm.ogg",
+	&"gameplay_bgm": "res://assets/audio/music/gameplay_bgm.ogg",
+}
+
+const SFX_ASSETS: Dictionary = {
+	&"ui_click": "res://assets/audio/sfx/ui_click.ogg",
+	&"target_switch": "res://assets/audio/sfx/target_switch.ogg",
+	&"invalid_gesture": "res://assets/audio/sfx/invalid_gesture.ogg",
+	&"ult_ready": "res://assets/audio/sfx/ult_ready.ogg",
+	&"spell_cast": "res://assets/audio/sfx/spell_cast.ogg",
+	&"attack_impact": "res://assets/audio/sfx/attack_impact.ogg",
+	&"enemy_hit": "res://assets/audio/sfx/enemy_hit.ogg",
+	&"player_hit": "res://assets/audio/sfx/player_hit.ogg",
+	&"heal": "res://assets/audio/sfx/heal.ogg",
+	&"ultimate_attack": "res://assets/audio/sfx/ultimate_attack.ogg",
+	&"enemy_defeat": "res://assets/audio/sfx/enemy_defeat.ogg",
+	&"victory": "res://assets/audio/sfx/victory.ogg",
+	&"game_over": "res://assets/audio/sfx/game_over.ogg",
+}
+
+var _passed: int = 0
+var _failed: int = 0
+var _is_preview: bool = false
+
+
+func _init() -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg == "--preview":
+			_is_preview = true
+			break
+	if _is_preview:
+		call_deferred("_start_preview")
+	else:
+		call_deferred("_run_automated_suite")
+
+
+func _assert(condition: bool, message: String) -> void:
+	if condition:
+		_passed += 1
+	else:
+		_failed += 1
+		push_error("FAIL: %s" % message)
+
+
+func _stop_audio_players(am: Node) -> void:
+	for child: Node in am.get_children():
+		if child is AudioStreamPlayer:
+			(child as AudioStreamPlayer).stop()
+
+
+func _assert_all_mouse_ignore(node: Node) -> bool:
+	if node is Control and (node as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		return false
+	for child: Node in node.get_children():
+		if not _assert_all_mouse_ignore(child):
+			return false
+	return true
+
+
+func _run_automated_suite() -> void:
+	root.size = Vector2i(1280, 720)
+	await _test_aud01_audio_assets()
+	await _test_vis09_enemy_visual()
+	await _test_vis10_spell_feedback()
+	await _test_vis11_controls_guide()
+	await _test_vis12_outcome_screen()
+	_test_rel_asset_01()
+
+	await process_frame
+	if _failed > 0:
+		push_error("DAY 2 PRESENTATION FAILED: %d passed, %d failed" % [_passed, _failed])
+		quit(1)
+		return
+
+	print("DAY 2 PRESENTATION PASS (%d assertions across 6 groups)" % _passed)
+	quit(0)
+
+
+func _test_aud01_audio_assets() -> void:
+	var am_script: Script = ResourceLoader.load("res://src/core/audio_manager.gd") as Script
+	_assert(am_script != null, "AUD-01: audio_manager.gd loads")
+	if am_script == null:
+		return
+
+	var am: Node = am_script.new() as Node
+	root.add_child(am)
+	am.call("enable_audio")
+
+	for music_id: StringName in MUSIC_ASSETS.keys():
+		var path: String = str(MUSIC_ASSETS[music_id])
+		var stream: AudioStream = ResourceLoader.load(path) as AudioStream
+		var uid_id: int = ResourceLoader.get_resource_uid(path)
+		_assert(stream is AudioStreamOggVorbis and stream.get_length() > 10.0, "AUD-01: music %s valid OGG" % String(music_id))
+		_assert(uid_id != ResourceUID.INVALID_ID and ResourceUID.get_id_path(uid_id) == path, "AUD-01: music %s UID valid" % String(music_id))
+		_assert(bool(am.call("register_stream", music_id, stream)), "AUD-01: music %s registers" % String(music_id))
+		_assert(bool(am.call("play_music", music_id, true)), "AUD-01: music %s plays looping" % String(music_id))
+	am.call("stop_music")
+
+	for sfx_id: StringName in SFX_ASSETS.keys():
+		var path: String = str(SFX_ASSETS[sfx_id])
+		var stream: AudioStream = ResourceLoader.load(path) as AudioStream
+		var uid_id: int = ResourceLoader.get_resource_uid(path)
+		var is_non_looping: bool = stream is AudioStreamOggVorbis and not (stream as AudioStreamOggVorbis).loop
+		_assert(is_non_looping and stream.get_length() > 0.0, "AUD-01: sfx %s non-looping OGG" % String(sfx_id))
+		_assert(uid_id != ResourceUID.INVALID_ID and ResourceUID.get_id_path(uid_id) == path, "AUD-01: sfx %s UID valid" % String(sfx_id))
+		_assert(bool(am.call("register_stream", sfx_id, stream)), "AUD-01: sfx %s registers" % String(sfx_id))
+		_assert(bool(am.call("play_sfx", sfx_id)), "AUD-01: sfx %s plays via AudioManager" % String(sfx_id))
+		_stop_audio_players(am)
+
+	_stop_audio_players(am)
+	am.queue_free()
+	await process_frame
+
+
+func _test_vis09_enemy_visual() -> void:
+	var rotating_parent: Node2D = Node2D.new()
+	rotating_parent.rotation = 1.25
+	root.add_child(rotating_parent)
+
+	var mob: EnemyVisual = EnemyVisual.new()
+	rotating_parent.add_child(mob)
+	await process_frame
+
+	_assert(mob.get_archetype() == EnemyVisual.Archetype.MOB, "VIS-09: defaults to MOB")
+	_assert(is_equal_approx(mob.display_height, EnemyVisual.DEFAULT_MOB_HEIGHT), "VIS-09: default MOB height")
+	_assert(not mob.uses_artist_textures(), "VIS-09: fallback silhouette active without texture")
+	_assert(is_zero_approx(mob.global_rotation), "VIS-09: keep_upright neutralizes parent rotation")
+
+	mob.set_targeted(true)
+	_assert(mob.is_targeted(), "VIS-09: set_targeted(true) works")
+	mob.set_facing_left(true)
+	_assert(mob.is_facing_left(), "VIS-09: set_facing_left(true) works")
+
+	mob.play_telegraph(0.08)
+	_assert(mob.get_visual_state() == EnemyVisual.VisualState.TELEGRAPH, "VIS-09: telegraph state active")
+	await create_timer(0.14).timeout
+	_assert(mob.get_visual_state() == EnemyVisual.VisualState.IDLE, "VIS-09: telegraph returns to IDLE")
+
+	mob.play_attack_lunge(0.08)
+	_assert(mob.get_visual_state() == EnemyVisual.VisualState.ATTACK, "VIS-09: attack lunge state active")
+	await create_timer(0.14).timeout
+	_assert(mob.get_visual_state() == EnemyVisual.VisualState.IDLE, "VIS-09: attack lunge returns to IDLE")
+
+	var boss: EnemyVisual = EnemyVisual.new()
+	boss.set_archetype(EnemyVisual.Archetype.BOSS)
+	root.add_child(boss)
+	await process_frame
+	_assert(boss.get_archetype() == EnemyVisual.Archetype.BOSS, "VIS-09: BOSS archetype set")
+	_assert(is_equal_approx(boss.display_height, EnemyVisual.DEFAULT_BOSS_HEIGHT), "VIS-09: default BOSS height")
+
+	var test_tex: Texture2D = ResourceLoader.load("res://assets/sprites/mascot/mascot_idle.png") as Texture2D
+	boss.idle_texture = test_tex
+	_assert(boss.uses_artist_textures() and boss.get_sprite().visible, "VIS-09: artist texture drop-in activates sprite")
+
+	boss.play_defeat_effect(0.06)
+	await create_timer(0.10).timeout
+	_assert(boss.get_visual_state() == EnemyVisual.VisualState.DEFEATED and is_instance_valid(boss), "VIS-09: defeat visual does not free node")
+	boss.reset_visual()
+	_assert(boss.get_visual_state() == EnemyVisual.VisualState.IDLE, "VIS-09: reset_visual restores IDLE")
+
+	boss.queue_free()
+	rotating_parent.queue_free()
+	await process_frame
+
+
+func _test_vis10_spell_feedback() -> void:
+	var fb: CombatFeedback = CombatFeedback.new()
+	fb.slash_duration = 0.08
+	fb.lightning_duration = 0.08
+	fb.heal_pulse_duration = 0.08
+	fb.max_active_bursts = 6
+	root.add_child(fb)
+
+	fb.play_horizontal_slash(Vector2(200.0, 200.0))
+	fb.play_vertical_slash(Vector2(260.0, 200.0))
+	fb.play_lightning_strike(Vector2(320.0, 200.0))
+	fb.play_heal_pulse(Vector2(380.0, 200.0))
+	fb.play_enemy_telegraph(Vector2(440.0, 200.0), 48.0, 0.08)
+	_assert(fb.get_active_effect_count() == 5, "VIS-10: all 5 spell visual types spawn cleanly")
+
+	await create_timer(0.16).timeout
+	await process_frame
+	_assert(fb.get_active_effect_count() == 0, "VIS-10: spell visuals auto-free on completion")
+
+	for idx: int in range(10):
+		fb.play_spell_effect(&"horizontal" if idx % 2 == 0 else &"lightning", Vector2(300.0, 300.0))
+	_assert(fb.get_active_effect_count() <= 6, "VIS-10: spell visuals respect max_active_bursts cap")
+
+	fb.clear_all_effects()
+	await process_frame
+	_assert(fb.get_active_effect_count() == 0, "VIS-10: clear_all_effects removes active spell visuals")
+
+	fb.play_spell_effect(&"vertical", Vector2(200.0, 200.0))
+	fb.play_spell_effect(&"love", Vector2(240.0, 200.0))
+	fb.play_spell_effect(&"fallback_unknown", Vector2(280.0, 200.0))
+	_assert(fb.get_active_effect_count() == 3, "VIS-10: play_spell_effect handles known and unknown patterns")
+	fb.clear_all_effects()
+
+	fb.queue_free()
+	await process_frame
+
+
+func _test_vis11_controls_guide() -> void:
+	var hud_scene: PackedScene = ResourceLoader.load("res://src/ui/hud/gameplay_hud.tscn") as PackedScene
+	var hud: CanvasLayer = hud_scene.instantiate() as CanvasLayer
+	var pause_menu: PauseMenu = PauseMenu.new()
+	var guide: ControlsGuide = ControlsGuide.new()
+
+	root.add_child(hud)
+	root.add_child(pause_menu)
+	root.add_child(guide)
+	await process_frame
+	await process_frame
+
+	_assert(guide.layer == 12, "VIS-11: ControlsGuide renders on layer 12")
+	_assert(_assert_all_mouse_ignore(guide), "VIS-11: all ControlsGuide controls use MOUSE_FILTER_IGNORE")
+	_assert(guide.is_expanded(), "VIS-11: guide starts expanded by default")
+
+	var g_rect: Rect2 = guide.get_guide_rect()
+	_assert(g_rect.size.x >= 200.0 and g_rect.size.y >= 120.0, "VIS-11: expanded guide has readable bounds")
+
+	var target_node: Node = hud.find_child("TargetPanel", true, false)
+	if target_node is Control:
+		_assert(not g_rect.intersects((target_node as Control).get_global_rect()), "VIS-11: no overlap with TargetPanel")
+
+	var pause_btn: Control = pause_menu.get_pause_button()
+	if pause_btn != null:
+		_assert(not g_rect.intersects(pause_btn.get_global_rect()), "VIS-11: no overlap with PauseButton")
+
+	# Bottom-center artist Ult Gauge occupies x ~= 411..869 on 1280x720
+	_assert(g_rect.end.x < 380.0, "VIS-11: stays cleanly left of bottom-center Ultimate gauge")
+	# Top-left HP hearts occupy y ~= 0..120
+	_assert(g_rect.position.y > 400.0, "VIS-11: stays cleanly below top-left HP hearts")
+
+	guide.highlight_pattern(&"lightning", 0.08)
+	guide.toggle_expanded()
+	await process_frame
+	_assert(not guide.is_expanded() and guide.get_guide_rect().size.y < g_rect.size.y, "VIS-11: toggle_expanded collapses cleanly")
+
+	guide.set_guide_visible(false)
+	_assert(not guide.is_guide_visible() and guide.get_guide_rect() == Rect2(), "VIS-11: set_guide_visible(false) hides guide")
+
+	guide.queue_free()
+	pause_menu.queue_free()
+	hud.queue_free()
+	await process_frame
+
+
+func _test_vis12_outcome_screen() -> void:
+	var scene: PackedScene = ResourceLoader.load("res://src/ui/menus/outcome_screen.tscn") as PackedScene
+	_assert(scene != null, "VIS-12: outcome_screen.tscn loads")
+	if scene == null:
+		return
+
+	var screen: OutcomeScreen = scene.instantiate() as OutcomeScreen
+	screen.entry_fade_duration = 0.0
+	screen.set_outcome(true)
+	root.add_child(screen)
+	await process_frame
+
+	var backdrop: TextureRect = screen.find_child("ArtistBackdrop", true, false) as TextureRect
+	var emblem: TextureRect = screen.find_child("OutcomeEmblem", true, false) as TextureRect
+	var title_lbl: Label = screen.find_child("OutcomeTitleLabel", true, false) as Label
+	var restart_btn: Button = screen.find_child("RestartButton", true, false) as Button
+	var menu_btn: Button = screen.find_child("MainMenuButton", true, false) as Button
+
+	_assert(backdrop != null and backdrop.visible and backdrop.texture != null, "VIS-12: artist daytime backdrop visible")
+	_assert(emblem != null and emblem.visible and emblem.texture == screen.victory_emblem_texture, "VIS-12: victory mascot emblem shown")
+	_assert(title_lbl != null and title_lbl.text == "Victory", "VIS-12: victory title preserved")
+
+	screen.set_outcome(false)
+	_assert(emblem != null and emblem.texture == screen.defeat_emblem_texture, "VIS-12: defeat mascot emblem swaps cleanly")
+	_assert(title_lbl != null and title_lbl.text == "Game Over", "VIS-12: defeat title preserved")
+
+	var counts: Dictionary = {"restart": 0, "menu": 0}
+	screen.restart_requested.connect(func() -> void: counts["restart"] = int(counts["restart"]) + 1)
+	screen.main_menu_requested.connect(func() -> void: counts["menu"] = int(counts["menu"]) + 1)
+	restart_btn.pressed.emit()
+	menu_btn.pressed.emit()
+	_assert(int(counts["restart"]) == 1 and int(counts["menu"]) == 1, "VIS-12: restart and main_menu signals preserved")
+
+	screen.queue_free()
+	await process_frame
+
+
+func _test_rel_asset_01() -> void:
+	var icon_path: String = "res://assets/sprites/ui/game_icon.png"
+	var icon_tex: Texture2D = ResourceLoader.load(icon_path) as Texture2D
+	var uid_id: int = ResourceLoader.get_resource_uid(icon_path)
+	_assert(icon_tex != null and icon_tex.get_size() == Vector2(256.0, 256.0), "REL-ASSET-01: game_icon.png is 256x256")
+	_assert(uid_id != ResourceUID.INVALID_ID and ResourceUID.get_id_path(uid_id) == icon_path, "REL-ASSET-01: game_icon.png UID valid")
+
+	var release_files: Array[String] = [
+		"res://docs/release/RELEASE_PRESENTATION.md",
+		"res://docs/release/assets/itch_cover_630x500.png",
+		"res://docs/release/assets/itch_banner_960x240.png",
+		"res://docs/release/assets/game_logo.png",
+		"res://docs/release/assets/main_menu_promo_1280x720.png",
+	]
+	for rel_path: String in release_files:
+		_assert(FileAccess.file_exists(rel_path), "REL-ASSET-01: exists %s" % rel_path)
+
+
+func _start_preview() -> void:
+	var harness: _Day2PreviewHarness = _Day2PreviewHarness.new()
+	root.add_child(harness)
+
+
+class _Day2PreviewHarness extends Node2D:
+	var _audio: Node = null
+	var _camera: Camera2D = null
+	var _player: PlayerVisual = null
+	var _mascot: MascotVisual = null
+	var _mob: EnemyVisual = null
+	var _boss: EnemyVisual = null
+	var _feedback: CombatFeedback = null
+	var _guide: ControlsGuide = null
+	var _pause_menu: PauseMenu = null
+	var _outcome_layer: CanvasLayer = null
+	var _status_label: Label = null
+	var _target_index: int = 0
+	var _bgm_mode: int = 0
+	var _mob_defeated: bool = false
+
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		_setup_audio()
+		_setup_stage()
+		_update_target_highlight()
+		_update_status("Ready | Press 1-6 spells/enemy, E Target, H Guide, B BGM, V/G Outcome, Esc Pause, Q Quit")
+
+	func _setup_audio() -> void:
+		var am_script: Script = ResourceLoader.load("res://src/core/audio_manager.gd") as Script
+		if am_script == null:
+			return
+		_audio = am_script.new() as Node
+		add_child(_audio)
+		_audio.call("enable_audio")
+		for id: StringName in MUSIC_ASSETS.keys():
+			_audio.call("register_stream", id, ResourceLoader.load(str(MUSIC_ASSETS[id])))
+		for id: StringName in SFX_ASSETS.keys():
+			_audio.call("register_stream", id, ResourceLoader.load(str(SFX_ASSETS[id])))
+		_audio.call("set_volume", &"Music", 0.55)
+		_audio.call("set_volume", &"SFX", 0.85)
+
+	func _setup_stage() -> void:
+		var bg_scene: PackedScene = ResourceLoader.load("res://src/effects/daytime_background.tscn") as PackedScene
+		if bg_scene != null:
+			add_child(bg_scene.instantiate())
+
+		_camera = Camera2D.new()
+		_camera.position = Vector2(640.0, 360.0)
+		add_child(_camera)
+		_camera.make_current()
+
+		_player = PlayerVisual.new()
+		_player.position = Vector2(360.0, 420.0)
+		add_child(_player)
+
+		_mascot = MascotVisual.new()
+		_mascot.position = Vector2(360.0, 420.0)
+		add_child(_mascot)
+
+		_mob = EnemyVisual.new()
+		_mob.set_archetype(EnemyVisual.Archetype.MOB)
+		_mob.position = Vector2(740.0, 430.0)
+		_mob.set_facing_left(true)
+		add_child(_mob)
+
+		_boss = EnemyVisual.new()
+		_boss.set_archetype(EnemyVisual.Archetype.BOSS)
+		_boss.position = Vector2(960.0, 385.0)
+		_boss.set_facing_left(true)
+		add_child(_boss)
+
+		_feedback = CombatFeedback.new()
+		add_child(_feedback)
+
+		var hud_scene: PackedScene = ResourceLoader.load("res://src/ui/hud/gameplay_hud.tscn") as PackedScene
+		if hud_scene != null:
+			var hud: Node = hud_scene.instantiate()
+			hud.set(&"use_preview_values_when_unbound", true)
+			add_child(hud)
+
+		_guide = ControlsGuide.new()
+		add_child(_guide)
+
+		_pause_menu = PauseMenu.new()
+		add_child(_pause_menu)
+		_pause_menu.pause_requested.connect(_on_pause_requested)
+		_pause_menu.resume_requested.connect(_on_resume_requested)
+		_pause_menu.quit_requested.connect(func() -> void: get_tree().quit(0))
+
+		var info_layer: CanvasLayer = CanvasLayer.new()
+		info_layer.layer = 25
+		add_child(info_layer)
+		_status_label = Label.new()
+		_status_label.position = Vector2(20.0, 96.0)
+		_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_status_label.add_theme_font_size_override(&"font_size", 13)
+		_status_label.add_theme_color_override(&"font_color", Color(1.0, 0.96, 0.80, 1.0))
+		_status_label.add_theme_color_override(&"font_outline_color", Color(0.08, 0.10, 0.16, 0.95))
+		_status_label.add_theme_constant_override(&"outline_size", 3)
+		info_layer.add_child(_status_label)
+
+	func _active_enemy() -> EnemyVisual:
+		return _mob if _target_index == 0 else _boss
+
+	func _update_target_highlight() -> void:
+		_mob.set_targeted(_target_index == 0 and not _mob_defeated)
+		_boss.set_targeted(_target_index == 1)
+
+	func _play_sfx(id: StringName) -> void:
+		if _audio != null:
+			_audio.call("play_sfx", id)
+
+	func _on_pause_requested() -> void:
+		_play_sfx(&"ui_click")
+		get_tree().paused = true
+		_pause_menu.open_pause()
+
+	func _on_resume_requested() -> void:
+		_play_sfx(&"ui_click")
+		_pause_menu.close_pause()
+		get_tree().paused = false
+
+	func _show_outcome_preview(is_victory: bool) -> void:
+		_dismiss_outcome()
+		var scene: PackedScene = ResourceLoader.load("res://src/ui/menus/outcome_screen.tscn") as PackedScene
+		if scene == null:
+			return
+		_outcome_layer = CanvasLayer.new()
+		_outcome_layer.layer = 30
+		add_child(_outcome_layer)
+		var screen: OutcomeScreen = scene.instantiate() as OutcomeScreen
+		screen.set_outcome(is_victory)
+		screen.restart_requested.connect(_dismiss_outcome)
+		screen.main_menu_requested.connect(_dismiss_outcome)
+		_outcome_layer.add_child(screen)
+		_play_sfx(&"victory" if is_victory else &"game_over")
+		_update_status("Previewing %s OutcomeScreen (click Restart/Main Menu to return)" % ("VICTORY" if is_victory else "GAME OVER"))
+
+	func _dismiss_outcome() -> void:
+		if _outcome_layer != null and is_instance_valid(_outcome_layer):
+			_play_sfx(&"ui_click")
+			_outcome_layer.queue_free()
+		_outcome_layer = null
+
+	func _update_status(msg: String) -> void:
+		if _status_label != null:
+			_status_label.text = "[DAY 2 QA] " + msg
+
+	func _unhandled_key_input(event: InputEvent) -> void:
+		if not (event is InputEventKey):
+			return
+		var k: InputEventKey = event as InputEventKey
+		if not k.pressed or k.echo:
+			return
+		if k.keycode == KEY_Q:
+			get_tree().quit(0)
+			return
+		if k.keycode == KEY_ESCAPE:
+			if _outcome_layer != null:
+				_dismiss_outcome()
+			elif get_tree().paused:
+				_on_resume_requested()
+			else:
+				_on_pause_requested()
+			return
+		if get_tree().paused or _outcome_layer != null:
+			return
+
+		var target: EnemyVisual = _active_enemy()
+		match k.keycode:
+			KEY_1:
+				_player.play_attack_pose()
+				_feedback.play_horizontal_slash(target.global_position)
+				_feedback.play_hit(target.get_visual_target())
+				_feedback.show_damage(target.global_position + Vector2(0.0, -34.0), 22)
+				_guide.highlight_pattern(&"horizontal")
+				_play_sfx(&"spell_cast")
+				_play_sfx(&"attack_impact")
+				_update_status("Horizontal Slash + hit flash + SFX")
+			KEY_2:
+				_player.play_attack_pose()
+				_feedback.play_vertical_slash(target.global_position)
+				_feedback.play_hit(target.get_visual_target())
+				_feedback.show_damage(target.global_position + Vector2(0.0, -34.0), 30)
+				_guide.highlight_pattern(&"vertical")
+				_play_sfx(&"attack_impact")
+				_play_sfx(&"enemy_hit")
+				_update_status("Vertical Cleave + enemy_hit SFX")
+			KEY_3:
+				_player.set_ultimate_ready(true)
+				_mascot.set_ultimate_ready(true)
+				_feedback.play_lightning_strike(target.global_position)
+				_feedback.play_ultimate(target.global_position)
+				_feedback.play_hit(target.get_visual_target())
+				_feedback.show_damage(target.global_position + Vector2(0.0, -48.0), 85)
+				_feedback.shake_camera(_camera, 9.0, 0.22)
+				_guide.highlight_pattern(&"lightning")
+				_play_sfx(&"ultimate_attack")
+				_update_status("Lightning Ultimate + shake + SFX")
+			KEY_4:
+				_feedback.play_heal_pulse(_player.global_position)
+				_feedback.show_heal(_player.global_position + Vector2(0.0, -42.0), 25)
+				_guide.highlight_pattern(&"love")
+				_play_sfx(&"heal")
+				_update_status("Love Heal Pulse + heal SFX")
+			KEY_5:
+				target.play_telegraph(0.45)
+				_feedback.play_enemy_telegraph(_player.global_position, 58.0, 0.45)
+				_feedback.play_hit(_player.get_sprite())
+				_feedback.show_damage(_player.global_position + Vector2(0.0, -42.0), 15)
+				_play_sfx(&"player_hit")
+				_update_status("Enemy Telegraph + Player Hit feedback")
+			KEY_6:
+				_mob_defeated = not _mob_defeated
+				if _mob_defeated:
+					_mob.play_defeat_effect()
+					_play_sfx(&"enemy_defeat")
+					_update_status("Mob Defeated visual + SFX (press 6 again to reset)")
+				else:
+					_mob.reset_visual()
+					_update_status("Mob reset to IDLE")
+				_update_target_highlight()
+			KEY_E:
+				_target_index = 1 - _target_index
+				_update_target_highlight()
+				_play_sfx(&"target_switch")
+				_update_status("Target switched -> %s" % ("Mob" if _target_index == 0 else "Boss"))
+			KEY_B:
+				_bgm_mode = (_bgm_mode + 1) % 3
+				if _audio != null:
+					if _bgm_mode == 1:
+						_audio.call("play_music", &"main_menu_bgm", true)
+						_update_status("BGM: Main Menu BGM (looping)")
+					elif _bgm_mode == 2:
+						_audio.call("play_music", &"gameplay_bgm", true)
+						_update_status("BGM: Gameplay Battle BGM (looping)")
+					else:
+						_audio.call("stop_music")
+						_update_status("BGM: Stopped")
+			KEY_V:
+				_show_outcome_preview(true)
+			KEY_G:
+				_show_outcome_preview(false)

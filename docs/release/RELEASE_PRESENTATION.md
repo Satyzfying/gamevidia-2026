@@ -1,0 +1,124 @@
+# Release Presentation Package — Gamevidia 2026
+
+**Game Title:** *I Was Teleported Into an AI Generated World as An Artist*  
+**Competition:** Gamevidia 2026 (Arkavidia 11.0)  
+**Target Platforms:** Windows (x86_64) & WebGL (single-threaded HTML5 on itch.io)  
+**Design Resolution:** 1280×720 (`canvas_items` / `keep`, GL Compatibility)  
+**Compliance Statement:** Zero AI-generated visual or audio assets are included in this release package. All release graphics are strictly non-generative crops/layouts of approved human-authored team artwork, and all third-party audio clips are verified pre-AI human-authored **CC0 1.0 Universal (Public Domain)** works.
+
+---
+
+## 1. Release Graphics Inventory
+
+All `.png` files are tracked via Git LFS. `docs/release/.gdignore` keeps promotional itch.io graphics out of exported Godot `.pck` game builds while `assets/sprites/ui/game_icon.png` is imported cleanly by Godot for optional `application/config/icon` assignment.
+
+| Asset | Path | Dimensions | Purpose | Source Team Artwork Used (Non-Generative Layout Only) |
+|---|---|---|---|---|
+| Game Icon | `assets/sprites/ui/game_icon.png` | 256×256 RGBA | Windows/Web app icon & favicon | Ivy (`daytime_bg.png`), Quinta (`main_menu_character.png`) |
+| itch.io Cover | `docs/release/assets/itch_cover_630x500.png` | 630×500 RGBA | itch.io catalog cover thumbnail | Ivy (`main_menu_bg.png`), Akbar (`title_logo.png`), Quinta (`main_menu_character.png`, `mascot_ult_ready.png`) |
+| itch.io Banner | `docs/release/assets/itch_banner_960x240.png` | 960×240 RGBA | itch.io page header banner | Ivy (`daytime_bg.png`, `daytime_clouds.png`), Akbar (`title_logo.png`), Quinta (`main_menu_character.png`, `mascot_ult_ready.png`) |
+| Standalone Logo | `docs/release/assets/game_logo.png` | 996×298 RGBA | Transparent title logo for press/store overlays | Akbar (`title_logo.png`, exact lossless copy) |
+| Key Art Promo | `docs/release/assets/main_menu_promo_1280x720.png` | 1280×720 RGBA | High-res key art promotional image (NOT a gameplay screenshot) | Ivy (`main_menu_bg.png`), Akbar (`title_logo.png`), Quinta (`main_menu_character.png`, `mascot_ult_ready.png`) |
+
+---
+
+## 2. Draft itch.io Page Copy
+
+### Short Tagline
+> Wield a giant paintbrush, dodge in real time, and draw freehand spells with your mouse to fight back against an AI-generated world!
+
+### Game Description
+Trapped inside a synthetic world overrun by corrupted constructs, an artist fights back with the only weapon that matters: real human brushstrokes.
+
+**I Was Teleported Into an AI Generated World as An Artist** is a fast-paced 2D real-time action game built in Godot 4 for **Gamevidia 2026 (Arkavidia 11.0)**. Move freely across a hand-painted battlefield, lock onto nearby threats, and sketch magical spell shapes directly on screen with your mouse while dodging enemy attacks in real time.
+
+### Highlights
+- **Freehand Mouse Spell-Drawing Combat:** Sketch horizontal slashes, vertical cleaves, healing heart loops, and 3-stroke lightning ultimates directly on the canvas.
+- **Real-Time Arena Movement & Lock-On:** Keep moving and drawing while enemies pursue and telegraph attacks independently.
+- **Hand-Painted Team Visuals:** Original character art, daytime painted battlefield, drifting clouds, and brushstroke UI crafted by our team artists.
+- **Playable in Browser & Desktop:** Lightweight single-threaded WebGL build plus Windows desktop export.
+
+---
+
+## 3. Controls & Spell Patterns Summary (Accurate to Implemented Mechanics)
+
+| Action | Input | Notes |
+|---|---|---|
+| Move | `W` `A` `S` `D` | Smooth 8-directional arena movement |
+| Switch Lock-On Target | `E` | Cycles locked-on enemy target within range |
+| Draw & Cast Spell | Hold **Left Mouse Button** + Drag | Release to classify stroke and cast |
+| Pause / Resume | `Esc` or Top-Right **Pause** Button | Opens Pause overlay (`Resume` / `Quit`) |
+| Toggle Controls Guide | `H` or `F1` | Expands or collapses the in-stage bottom-left spell guide |
+
+### Implemented Spell Gestures
+1. **Horizontal Stroke (`—`)** — Horizontal slash attack against your locked target.
+2. **Vertical Stroke (`|`)** — Vertical cleave attack against your locked target.
+3. **3-Segment Zigzag (`⚡`)** — Lightning ultimate spell (requires 3 straight connected segments).
+4. **Closed Heart / Loop (`♡`)** — Love healing spell to recover player HP.
+
+---
+
+## 4. Real Gameplay Screenshot Capture Checklist
+
+> **Policy:** Do **NOT** publish mocked, composited, or fake gameplay screenshots. Capture all 5 shots below at native `1280×720` directly from the final integrated playable build once gameplay integration finishes.
+
+- [ ] **Shot 1 — Main Menu (`1280×720`):** Live title screen showing artist background, character key art, title logo, and Start button hover highlight.
+- [ ] **Shot 2 — Active Spell Drawing (`1280×720`):** Mid-combat frame showing the player moving, a live mouse spell trail being drawn, HP hearts, Ultimate gauge, Target indicator, and Controls Guide cleanly readable without overlap.
+- [ ] **Shot 3 — Combat Impact & Floating Numbers (`1280×720`):** Active spell slash or lightning effect hitting an enemy/boss with hit flash and floating damage number visible.
+- [ ] **Shot 4 — Ultimate Ready State (`1280×720`):** Full Ultimate gauge with ready emblem glowing, Player & Mascot in Ultimate Ready poses, and live arena action.
+- [ ] **Shot 5 — Pause Overlay or Outcome Screen (`1280×720`):** Clean Pause menu overlay or Victory screen with readable options.
+
+---
+
+## 5. Complete Attribution & License Manifest (Ready for `CREDITS.md` & itch.io)
+
+### A. Original Team Artwork (Gamevidia 2026)
+- **Ivy (Environment & Background Art, Original Team Artwork, Figma `1wdxDVaUARFfnFLKqxwKqh`):**
+  - `assets/sprites/ui/main_menu_bg.png`
+  - `assets/sprites/backgrounds/daytime_bg.png`
+  - `assets/sprites/backgrounds/daytime_clouds.png`
+- **Akbar (UI, Logo, HUD & Pause Graphics, Original Team Artwork, Figma `1wdxDVaUARFfnFLKqxwKqh`):**
+  - `assets/sprites/ui/title_logo.png`
+  - `assets/sprites/ui/menu_button_highlight.png`
+  - `assets/sprites/ui/hud/heart_full.png`
+  - `assets/sprites/ui/hud/heart_empty.png`
+  - `assets/sprites/ui/hud/ult_gauge_bg.png`
+  - `assets/sprites/ui/hud/ult_gauge_fill.png`
+  - `assets/sprites/ui/hud/ult_ready_icon.png`
+  - `assets/sprites/ui/pause/pause_button.png`
+  - `assets/sprites/ui/pause/pause_menu_highlight.png`
+- **Quinta (Character & Mascot Art, Original Team Artwork, Figma `1wdxDVaUARFfnFLKqxwKqh`):**
+  - `assets/sprites/ui/main_menu_character.png`
+  - `assets/sprites/player/player_idle.png`
+  - `assets/sprites/player/player_attack.png`
+  - `assets/sprites/player/player_ult_ready.png`
+  - `assets/sprites/mascot/mascot_idle.png`
+  - `assets/sprites/mascot/mascot_ult_ready.png`
+- **Release Graphic Composites (Non-Generative Cropping/Layout of Approved Team Art above):**
+  - `assets/sprites/ui/game_icon.png` (Ivy + Quinta)
+  - `docs/release/assets/itch_cover_630x500.png` (Ivy + Akbar + Quinta)
+  - `docs/release/assets/itch_banner_960x240.png` (Ivy + Akbar + Quinta)
+  - `docs/release/assets/game_logo.png` (Akbar)
+  - `docs/release/assets/main_menu_promo_1280x720.png` (Ivy + Akbar + Quinta)
+
+### B. Third-Party Audio Assets (`AUD-01` — 100% CC0 1.0 Universal, Pre-AI Human-Authored, Unmodified)
+
+> All 15 audio files below are licensed under **CC0 1.0 Universal (Public Domain Dedication)** (`https://creativecommons.org/publicdomain/zero/1.0/`). Attribution is not legally required under CC0, and is voluntarily provided in full for competition transparency. Zero modifications were made to the original `.ogg` Vorbis audio files.
+
+| Audio ID | Repo Path | Original Asset Title & Source File | Creator | Source URL | License | Modifications |
+|---|---|---|---|---|---|---|
+| `main_menu_bgm` | `assets/audio/music/main_menu_bgm.ogg` | *Feel good island* (`island_0.ogg`) | Brandon75689 (submitted by HaelDB) | `https://opengameart.org/content/feel-good-island` | CC0 1.0 | None |
+| `gameplay_bgm` | `assets/audio/music/gameplay_bgm.ogg` | *Boss Battle Theme* (`CleytonRX - Battle RPG Theme Var_0.ogg`) | CleytonKauffman | `https://opengameart.org/content/boss-battle-theme` | CC0 1.0 | None |
+| `ui_click` | `assets/audio/sfx/ui_click.ogg` | *Interface Sounds* (`Audio/select_002.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
+| `target_switch` | `assets/audio/sfx/target_switch.ogg` | *Interface Sounds* (`Audio/pluck_001.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
+| `invalid_gesture` | `assets/audio/sfx/invalid_gesture.ogg` | *Interface Sounds* (`Audio/error_004.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
+| `ult_ready` | `assets/audio/sfx/ult_ready.ogg` | *Interface Sounds* (`Audio/confirmation_002.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
+| `spell_cast` | `assets/audio/sfx/spell_cast.ogg` | *80 CC0 RPG SFX* (`spell_02.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `attack_impact` | `assets/audio/sfx/attack_impact.ogg` | *80 CC0 RPG SFX* (`blade_01.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `enemy_hit` | `assets/audio/sfx/enemy_hit.ogg` | *80 CC0 RPG SFX* (`creature_hurt_01.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `player_hit` | `assets/audio/sfx/player_hit.ogg` | *80 CC0 RPG SFX* (`wood_02.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `heal` | `assets/audio/sfx/heal.ogg` | *Magic Spell SFX* (`magical_2.ogg`) | JaggedStone | `https://opengameart.org/content/magic-spell-sfx` | CC0 1.0 | None |
+| `ultimate_attack` | `assets/audio/sfx/ultimate_attack.ogg` | *80 CC0 RPG SFX* (`spell_fire_01.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `enemy_defeat` | `assets/audio/sfx/enemy_defeat.ogg` | *80 CC0 RPG SFX* (`creature_die_01.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
+| `victory` | `assets/audio/sfx/victory.ogg` | *Win Jingle* (`winfretless_0.ogg`) | Fupi | `https://opengameart.org/content/win-jingle` | CC0 1.0 | None |
+| `game_over` | `assets/audio/sfx/game_over.ogg` | *Game over short jingle* (`Game over jingle_0.ogg`) | Kosmo The Cat | `https://opengameart.org/content/game-over-short-jingle` | CC0 1.0 | None |

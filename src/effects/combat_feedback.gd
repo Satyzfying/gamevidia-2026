@@ -24,6 +24,12 @@ extends Node2D
 ##   - show_heal(world_position: Vector2, amount: int) -> void
 ##   - play_impact(world_position: Vector2) -> void
 ##   - play_ultimate(world_position: Vector2) -> void
+##   - play_horizontal_slash(world_position: Vector2, width: float = 128.0) -> void
+##   - play_vertical_slash(world_position: Vector2, height: float = 128.0) -> void
+##   - play_lightning_strike(world_position: Vector2) -> void
+##   - play_heal_pulse(world_position: Vector2) -> void
+##   - play_enemy_telegraph(world_position: Vector2, radius: float = 52.0, duration: float = 0.45) -> void
+##   - play_spell_effect(pattern: StringName, world_position: Vector2) -> void
 ##   - shake_camera(camera: Camera2D, strength: float = default_shake_strength, duration: float = default_shake_duration) -> void
 ##   - clear_all_effects() -> void
 
@@ -43,6 +49,12 @@ const COLOR_ULT_ROSE: Color = Color(0.91, 0.39, 0.64, 1.0)
 const COLOR_ULT_GOLD: Color = Color(0.93, 0.67, 0.40, 1.0)
 const COLOR_ULT_LIME: Color = Color(0.82, 0.93, 0.40, 1.0)
 const COLOR_ULT_CORE: Color = Color(1.0, 0.97, 0.88, 1.0)
+
+const COLOR_LIGHTNING_GOLD: Color = Color(1.0, 0.90, 0.34, 1.0)
+const COLOR_LIGHTNING_CYAN: Color = Color(0.55, 0.96, 1.0, 1.0)
+const COLOR_HEAL_PETAL: Color = Color(0.96, 0.56, 0.74, 1.0)
+const COLOR_TELEGRAPH_RING: Color = Color(0.96, 0.25, 0.24, 1.0)
+const COLOR_TELEGRAPH_FILL: Color = Color(1.0, 0.46, 0.22, 1.0)
 
 const FLOATING_JITTER_OFFSETS: Array[float] = [
 	0.0, -14.0, 14.0, -8.0, 18.0, -18.0, 8.0,
@@ -72,6 +84,12 @@ const SHAKE_MAX_STEPS: int = 12
 @export_range(0.1, 1.0, 0.02, "suffix:s") var impact_duration: float = 0.28
 ## Lifetime of local ultimate bursts in seconds.
 @export_range(0.2, 1.2, 0.02, "suffix:s") var ultimate_duration: float = 0.56
+## Lifetime of horizontal and vertical spell slash effects in seconds.
+@export_range(0.12, 0.8, 0.02, "suffix:s") var slash_duration: float = 0.28
+## Lifetime of localized lightning strike spell effects in seconds.
+@export_range(0.16, 1.0, 0.02, "suffix:s") var lightning_duration: float = 0.42
+## Lifetime of localized love/heal pulse effects in seconds.
+@export_range(0.24, 1.2, 0.02, "suffix:s") var heal_pulse_duration: float = 0.54
 
 @export_group("Optional Camera Shake")
 ## Default camera shake amplitude in pixels when shake_camera() is called with default strength.
@@ -216,6 +234,167 @@ class _PainterlyBurst extends Node2D:
 				draw_circle(dir * orb_dist, lerpf(5.2, 1.2, t), orb_col)
 
 
+class _SpellVisual extends Node2D:
+	enum Kind {
+		HORIZONTAL_SLASH,
+		VERTICAL_SLASH,
+		LIGHTNING_STRIKE,
+		HEAL_PULSE,
+		ENEMY_TELEGRAPH,
+	}
+
+	var kind: Kind = Kind.HORIZONTAL_SLASH
+	var progress: float = 0.0:
+		set(value):
+			progress = clampf(value, 0.0, 1.0)
+			queue_redraw()
+	var extent: float = 128.0
+	var phase_angle: float = 0.0
+
+	func _draw() -> void:
+		match kind:
+			Kind.HORIZONTAL_SLASH:
+				_draw_brush_slash(false)
+			Kind.VERTICAL_SLASH:
+				_draw_brush_slash(true)
+			Kind.LIGHTNING_STRIKE:
+				_draw_lightning_strike()
+			Kind.HEAL_PULSE:
+				_draw_heal_pulse()
+			Kind.ENEMY_TELEGRAPH:
+				_draw_enemy_telegraph()
+
+	func _draw_brush_slash(vertical: bool) -> void:
+		var t: float = progress
+		var alpha: float = clampf(1.0 - pow(t, 1.8), 0.0, 1.0)
+		if alpha <= 0.005:
+			return
+		var sweep: float = clampf(t / 0.42, 0.0, 1.0)
+		var half_len: float = maxf(extent * 0.5, 24.0)
+		var curve_bow: float = half_len * 0.28
+		var seg_count: int = 12
+		var start_i: int = int(floor(maxf(0.0, (t - 0.25) / 0.75) * float(seg_count - 1)))
+		var end_i: int = maxi(start_i + 1, int(ceil(sweep * float(seg_count))))
+		end_i = mini(end_i, seg_count)
+
+		var main_pts: PackedVector2Array = PackedVector2Array()
+		var core_pts: PackedVector2Array = PackedVector2Array()
+		for i: int in range(start_i, end_i + 1):
+			var u: float = float(i) / float(seg_count)
+			var along: float = lerpf(-half_len, half_len, u)
+			var across: float = sin(u * PI) * curve_bow
+			var pt: Vector2 = Vector2(across, along) if vertical else Vector2(along, -across)
+			main_pts.append(pt)
+			core_pts.append(pt * 0.94)
+
+		if main_pts.size() >= 2:
+			var primary: Color = COLOR_ULT_LIME if vertical else COLOR_IMPACT_ROSE
+			var accent: Color = COLOR_ULT_GOLD if vertical else COLOR_IMPACT_PRIMARY
+			var core: Color = COLOR_ULT_CORE
+			draw_polyline(main_pts, Color(accent.r, accent.g, accent.b, alpha * 0.55), lerpf(18.0, 4.0, t), true)
+			draw_polyline(main_pts, Color(primary.r, primary.g, primary.b, alpha * 0.95), lerpf(11.0, 2.5, t), true)
+			draw_polyline(core_pts, Color(core.r, core.g, core.b, alpha * 0.92), lerpf(4.5, 1.0, t), true)
+
+		# Trailing paint droplets along the slash arc
+		for idx: int in range(5):
+			var u: float = 0.16 + float(idx) * 0.17
+			var along: float = lerpf(-half_len, half_len, u)
+			var spread: float = lerpf(6.0, 26.0, t) * (1.0 if idx % 2 == 0 else -1.0)
+			var pt: Vector2 = Vector2(spread, along) if vertical else Vector2(along, spread)
+			var col: Color = COLOR_ULT_LIME if (vertical and idx % 2 == 0) else COLOR_IMPACT_ACCENT
+			col.a = alpha * 0.88
+			draw_circle(pt, lerpf(4.0, 0.9, t), col)
+
+	func _draw_lightning_strike() -> void:
+		var t: float = progress
+		var alpha: float = clampf(1.0 - pow(t, 1.5), 0.0, 1.0)
+		if alpha <= 0.005:
+			return
+		var ease_out: float = 1.0 - pow(1.0 - t, 3.0)
+		var jitter: float = sin(phase_angle + t * 24.0) * 5.0
+
+		# Iconic 3-segment zigzag bolt descending to the target point
+		var bolt: PackedVector2Array = PackedVector2Array([
+			Vector2(-24.0 + jitter * 0.4, -142.0),
+			Vector2(22.0 - jitter * 0.6, -86.0),
+			Vector2(-20.0 + jitter * 0.8, -42.0),
+			Vector2(0.0, 0.0),
+		])
+		if t < 0.72:
+			var bolt_alpha: float = clampf(1.0 - (t / 0.72), 0.0, 1.0)
+			draw_polyline(bolt, Color(COLOR_LIGHTNING_CYAN.r, COLOR_LIGHTNING_CYAN.g, COLOR_LIGHTNING_CYAN.b, bolt_alpha * 0.50), lerpf(15.0, 3.0, t), true)
+			draw_polyline(bolt, Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, bolt_alpha * 0.95), lerpf(8.0, 2.0, t), true)
+			draw_polyline(bolt, Color(1.0, 1.0, 0.95, bolt_alpha), lerpf(3.4, 0.8, t), true)
+
+		# Ground shockwave ring + crackling arcs
+		var ring_r: float = lerpf(12.0, 74.0, ease_out)
+		draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 32, Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, alpha * 0.90), lerpf(6.0, 1.2, t), true)
+		draw_arc(Vector2.ZERO, ring_r * 0.68, 0.0, TAU, 24, Color(COLOR_LIGHTNING_CYAN.r, COLOR_LIGHTNING_CYAN.g, COLOR_LIGHTNING_CYAN.b, alpha * 0.82), lerpf(3.5, 0.8, t), true)
+
+		for idx: int in range(6):
+			var a: float = phase_angle + (TAU * float(idx) / 6.0)
+			var dir: Vector2 = Vector2(cos(a), sin(a))
+			var perp: Vector2 = Vector2(-dir.y, dir.x)
+			var p0: Vector2 = dir * lerpf(8.0, 26.0, ease_out)
+			var p1: Vector2 = dir * lerpf(24.0, 52.0, ease_out) + perp * 7.0
+			var p2: Vector2 = dir * lerpf(38.0, 78.0, ease_out)
+			draw_polyline(PackedVector2Array([p0, p1, p2]), Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, alpha), lerpf(2.8, 0.8, t), true)
+
+	func _draw_heal_pulse() -> void:
+		var t: float = progress
+		var ease_out: float = 1.0 - pow(1.0 - t, 2.5)
+		var alpha: float = clampf(sin(t * PI) * 1.15, 0.0, 1.0)
+		if alpha <= 0.005:
+			return
+
+		# Soft emerald recovery rings rising gently around target
+		var rise_y: float = lerpf(8.0, -34.0, ease_out)
+		var ring_r: float = lerpf(18.0, 58.0, ease_out)
+		draw_arc(Vector2(0.0, rise_y * 0.35), ring_r, 0.0, TAU, 32, Color(COLOR_HEAL_TEXT.r, COLOR_HEAL_TEXT.g, COLOR_HEAL_TEXT.b, alpha * 0.85), lerpf(4.8, 1.2, t), true)
+		draw_circle(Vector2(0.0, rise_y * 0.2), ring_r * 0.55, Color(COLOR_HEAL_TEXT.r, COLOR_HEAL_TEXT.g, COLOR_HEAL_TEXT.b, alpha * 0.16))
+
+		# Stylized floating heart icon + emerald sparkles
+		var h_center: Vector2 = Vector2(0.0, rise_y - 16.0)
+		var h_scale: float = lerpf(0.75, 1.18, ease_out)
+		var heart_pts: PackedVector2Array = PackedVector2Array([
+			h_center + Vector2(0.0, 12.0 * h_scale),
+			h_center + Vector2(-13.0 * h_scale, -1.0 * h_scale),
+			h_center + Vector2(-10.0 * h_scale, -10.0 * h_scale),
+			h_center + Vector2(-3.0 * h_scale, -10.0 * h_scale),
+			h_center + Vector2(0.0, -5.0 * h_scale),
+			h_center + Vector2(3.0 * h_scale, -10.0 * h_scale),
+			h_center + Vector2(10.0 * h_scale, -10.0 * h_scale),
+			h_center + Vector2(13.0 * h_scale, -1.0 * h_scale),
+		])
+		draw_colored_polygon(heart_pts, Color(COLOR_HEAL_PETAL.r, COLOR_HEAL_PETAL.g, COLOR_HEAL_PETAL.b, alpha * 0.90))
+
+		for idx: int in range(6):
+			var a: float = phase_angle + (TAU * float(idx) / 6.0)
+			var pos: Vector2 = Vector2(cos(a) * lerpf(16.0, 46.0, ease_out), rise_y + sin(a) * 14.0 - float(idx % 3) * 8.0)
+			var col: Color = COLOR_HEAL_TEXT if idx % 2 == 0 else COLOR_HEAL_PETAL
+			col.a = alpha * 0.92
+			var s: float = lerpf(4.5, 1.5, t)
+			draw_line(pos + Vector2(-s, 0.0), pos + Vector2(s, 0.0), col, 2.0, true)
+			draw_line(pos + Vector2(0.0, -s), pos + Vector2(0.0, s), col, 2.0, true)
+
+	func _draw_enemy_telegraph() -> void:
+		var t: float = progress
+		var radius: float = maxf(extent, 20.0)
+		var fade_out: float = 1.0 if t < 0.85 else clampf((1.0 - t) / 0.15, 0.0, 1.0)
+		if fade_out <= 0.005:
+			return
+
+		# Expanding inner danger fill converging to the outer hazard boundary
+		var fill_r: float = lerpf(radius * 0.18, radius, t)
+		draw_circle(Vector2.ZERO, radius, Color(COLOR_TELEGRAPH_RING.r, COLOR_TELEGRAPH_RING.g, COLOR_TELEGRAPH_RING.b, 0.12 * fade_out))
+		draw_circle(Vector2.ZERO, fill_r, Color(COLOR_TELEGRAPH_FILL.r, COLOR_TELEGRAPH_FILL.g, COLOR_TELEGRAPH_FILL.b, (0.20 + 0.18 * t) * fade_out))
+
+		# High-contrast warning outer border + converging pulse ring
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 36, Color(0.14, 0.06, 0.08, 0.72 * fade_out), 5.5, true)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 36, Color(COLOR_TELEGRAPH_RING.r, COLOR_TELEGRAPH_RING.g, COLOR_TELEGRAPH_RING.b, 0.94 * fade_out), 2.8, true)
+		draw_arc(Vector2.ZERO, fill_r, 0.0, TAU, 32, Color(1.0, 0.88, 0.36, 0.90 * fade_out), 2.2, true)
+
+
 var _active_hit_flashes: Dictionary = {}
 var _active_camera_shakes: Dictionary = {}
 var _active_floating_numbers: Array[Node2D] = []
@@ -329,6 +508,61 @@ func play_ultimate(world_position: Vector2) -> void:
 	if not is_inside_tree():
 		return
 	_spawn_burst(world_position, true, ultimate_duration)
+
+
+## Spawns a sweeping horizontal painterly slash effect at the supplied 2D world position.
+func play_horizontal_slash(world_position: Vector2, width: float = 128.0) -> void:
+	if not is_inside_tree():
+		return
+	_spawn_spell_visual(world_position, _SpellVisual.Kind.HORIZONTAL_SLASH, maxf(width, 32.0), slash_duration, 1)
+
+
+## Spawns a sweeping vertical lime-gold painterly slash effect matching the player's attack pose.
+func play_vertical_slash(world_position: Vector2, height: float = 128.0) -> void:
+	if not is_inside_tree():
+		return
+	_spawn_spell_visual(world_position, _SpellVisual.Kind.VERTICAL_SLASH, maxf(height, 32.0), slash_duration, 1)
+
+
+## Spawns a localized 3-segment zigzag lightning bolt and impact spark ring at world_position.
+func play_lightning_strike(world_position: Vector2) -> void:
+	if not is_inside_tree():
+		return
+	_spawn_spell_visual(world_position, _SpellVisual.Kind.LIGHTNING_STRIKE, 140.0, lightning_duration, 2)
+
+
+## Spawns a soft emerald-and-rose heart shimmer pulse around a healed target at world_position.
+func play_heal_pulse(world_position: Vector2) -> void:
+	if not is_inside_tree():
+		return
+	_spawn_spell_visual(world_position, _SpellVisual.Kind.HEAL_PULSE, 96.0, heal_pulse_duration, 1)
+
+
+## Spawns a clear converging hazard ring telegraphing an incoming enemy or boss attack.
+func play_enemy_telegraph(
+	world_position: Vector2,
+	radius: float = 52.0,
+	duration: float = 0.45
+) -> void:
+	if not is_inside_tree():
+		return
+	_spawn_spell_visual(world_position, _SpellVisual.Kind.ENEMY_TELEGRAPH, maxf(radius, 20.0), maxf(duration, 0.12), -2)
+
+
+## Explicit convenience dispatcher mapping recognized SpellDrawer patterns to visual cues.
+## Must be called only by authoritative gameplay resolution (never auto-connected to EventBus).
+func play_spell_effect(pattern: StringName, world_position: Vector2) -> void:
+	match pattern:
+		&"horizontal":
+			play_horizontal_slash(world_position)
+		&"vertical":
+			play_vertical_slash(world_position)
+		&"lightning":
+			play_lightning_strike(world_position)
+		&"love":
+			play_heal_pulse(world_position)
+		_:
+			play_impact(world_position)
 
 
 ## Optional helper: applies a short additive shake to a caller-supplied Camera2D while
@@ -520,6 +754,41 @@ func _spawn_burst(world_position: Vector2, is_ultimate: bool, duration: float) -
 	var tween: Tween = burst.create_tween()
 	tween.tween_property(burst, "progress", 1.0, safe_duration).set_trans(Tween.TRANS_LINEAR)
 	tween.tween_callback(burst.queue_free)
+
+
+func _spawn_spell_visual(
+	world_position: Vector2,
+	kind: _SpellVisual.Kind,
+	extent: float,
+	duration: float,
+	z_offset: int
+) -> void:
+	_prune_invalid_nodes(_active_bursts)
+	var cap: int = maxi(max_active_bursts, 1)
+	while _active_bursts.size() >= cap:
+		var oldest: Node2D = _active_bursts.pop_front()
+		if is_instance_valid(oldest):
+			oldest.queue_free()
+
+	var fx: _SpellVisual = _SpellVisual.new()
+	fx.name = "SpellVisual_%d" % _burst_spawn_counter
+	fx.kind = kind
+	fx.extent = extent
+	fx.phase_angle = float(_burst_spawn_counter) * 0.73
+	fx.top_level = true
+	fx.z_as_relative = false
+	fx.z_index = effects_z_index + z_offset
+	_burst_spawn_counter += 1
+
+	add_child(fx)
+	fx.global_position = world_position
+	_active_bursts.append(fx)
+	fx.tree_exiting.connect(_on_burst_exiting.bind(fx), CONNECT_ONE_SHOT)
+
+	var safe_duration: float = maxf(duration, 0.08)
+	var tween: Tween = fx.create_tween()
+	tween.tween_property(fx, "progress", 1.0, safe_duration).set_trans(Tween.TRANS_LINEAR)
+	tween.tween_callback(fx.queue_free)
 
 
 func _finish_hit_flash(target_id: int) -> void:
