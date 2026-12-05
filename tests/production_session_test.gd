@@ -125,13 +125,25 @@ func _run() -> void:
 	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
 		await _frames(3)
-	_expect(opponents.has_node(^"Boss") and opponents.get_child_count() == 1, "Two scout defeats spawn one final boss")
 	_expect(player.get(&"ultimate_points") == 100 and binding.get(&"current_ult_points") == 100,
 		"Second scout defeat fills and clamps the gauge even after using Love")
+
+	await _pause_intermission(session, stage, 3)
+	await _check_and_clear_wave(session, stage, 3, 75)
+	await _pause_intermission(session, stage, 4)
+	await _check_and_clear_wave(session, stage, 4, 90)
+	await _pause_intermission(session, stage, 1)
+	var boss: Node2D = opponents.get_node_or_null(^"Boss") as Node2D
+	_expect(is_instance_valid(boss), "The final normal wave spawns exactly one boss")
+	if boss == null:
+		session.queue_free()
+		quit(1)
+		return
+	_expect(selector.get(&"current_target") == boss and boss.get(&"current_hp") == 180 and boss.get(&"projectile_damage") == 22
+		and boss.get(&"fan_shots") == 5 and boss.get(&"radial_shots") == 10, "The boss starts targeted with its accepted stats and patterns")
 	_expect(not audio._music_player.has_stream_playback(), "Boss entry has no automatic music")
 	_expect(_cues.get(&"attack_impact", 0) > 0, "An applied vertical attack requests its impact sound")
 
-	var boss: Node2D = opponents.get_node(^"Boss") as Node2D
 	var boss_visual: EnemyVisual = boss.get_node(^"EnemyVisual") as EnemyVisual
 	_check_enemy_art(boss, EnemyVisual.EnemyPreset.SUITED)
 	_expect(boss_visual.is_targeted() and boss_visual.display_height > scout_height,
@@ -158,7 +170,7 @@ func _run() -> void:
 	await _frames(3)
 	_expect(_wins == 1 and _losses == 0 and _screen(session).scene_file_path == "res://src/ui/menus/outcome_screen.tscn",
 		"Boss defeat publishes one Victory and swaps to the saved outcome")
-	_expect(_cues.get(&"enemy_defeat", 0) == 3 and _cues.get(&"ultimate_attack", 0) == 1,
+	_expect(_cues.get(&"enemy_defeat", 0) == 10 and _cues.get(&"ultimate_attack", 0) == 1,
 		"Defeats and the applied ultimate request their own effects")
 	_expect(_cues.get(&"ult_ready", 0) > 0, "A full gauge requests its effect")
 	_expect(_cues.get(&"victory", 0) == 1 and _has_effect(audio, &"victory")
@@ -170,13 +182,16 @@ func _run() -> void:
 	var fresh: Node = _screen(session)
 	var fresh_player: Node = fresh.get_node(^"Player")
 	_expect(not is_instance_valid(player) and fresh_player.get(&"current_hp") == 100
-		and fresh_player.get(&"ultimate_points") == 0 and not paused, "Restart disposes old actors and resets state")
+		and fresh_player.get(&"ultimate_points") == 0 and not paused
+		and fresh.get_node(^"Opponents").get_child_count() == 2, "Restart disposes old actors and starts Wave 1 at full HP and zero charge")
 	_expect(not _has_effect(audio, &"victory") and not audio._music_player.has_stream_playback(),
 		"Restart cuts the outcome stinger and stages start without BGM")
 	_expect(not _has_effect(audio, &"ultimate_attack"), "Restart clears the previous Lightning voice")
+	for child: Node in fresh.get_node(^"Opponents").get_children():
+		child.call(&"die")
 	fresh_player.call(&"take_damage", 1000)
 	await _frames(4)
-	_expect(_losses == 1 and _wins == 1, "Lethal damage publishes one Game Over")
+	_expect(_losses == 1 and _wins == 1 and not is_instance_valid(fresh), "Defeat during intermission publishes one Game Over")
 	_expect(_cues.get(&"game_over", 0) == 1 and _has_effect(audio, &"game_over")
 		and not audio._music_player.has_stream_playback(), "Game Over plays exactly one SFX stinger")
 	_screen(session).emit_signal(&"main_menu_requested")
@@ -188,12 +203,77 @@ func _run() -> void:
 	session.queue_free()
 	await _frames(3)
 	await _test_lightning_kill_reward()
+	await _test_two_wave_configuration()
 	await _test_configured_music(source, audio)
 	# Let the headless audio driver retire canceled playbacks before its shutdown.
 	await create_timer(0.25).timeout
 	if _failures == 0:
 		print("DAY2 PRODUCTION SESSION PASS")
 	quit(1 if _failures else 0)
+
+
+func _pause_intermission(session: Node, stage: Node, next_count: int) -> void:
+	var opponents: Node = stage.get_node(^"Opponents")
+	var timer: Timer = stage.get_node(^"WaveIntermission") as Timer
+	_key(KEY_ESCAPE)
+	await _frames(4)
+	var time_left: float = timer.time_left
+	_expect(paused and session.get_child_count() == 3 and time_left > 0.0
+		and opponents.get_child_count() == 0, "Pause opens while the next spawn is pending")
+	await _frames(44)
+	_expect(is_equal_approx(timer.time_left, time_left) and opponents.get_child_count() == 0,
+		"The next spawn remains frozen for the whole pause")
+	_key(KEY_ESCAPE)
+	await _frames(44)
+	_expect(not paused and opponents.get_child_count() == next_count and timer.is_stopped(),
+		"Resuming advances the encounter exactly once")
+
+
+func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int) -> void:
+	var opponents: Node = stage.get_node(^"Opponents")
+	var player: Node2D = stage.get_node(^"Player") as Node2D
+	var selector: Node = player.get_node(^"TargetSelector")
+	var spawned: Array[Node] = opponents.get_children()
+	var candidates: Array[Node2D] = selector.call(&"get_candidates")
+	_expect(spawned.size() == count and not opponents.has_node(^"Boss")
+		and candidates.size() == count, "All Wave %d enemies are targetable at spawn" % (count - 1))
+	if spawned.size() != count or opponents.has_node(^"Boss"):
+		return
+	var start_lock: Node2D = selector.get(&"current_target") as Node2D
+	var visited: Array[Node2D] = []
+	var allowed: int = 0
+	for scout: Node in spawned:
+		_expect(scout.get(&"current_hp") == hp and scout.get(&"max_hp") == hp, "Later-wave scout uses its configured HP")
+		allowed += int(scout.get(&"attacks_enabled"))
+		visited.append(selector.get(&"current_target") as Node2D)
+		selector.call(&"cycle_target")
+	_expect(allowed == 2 and not bool(spawned[2].get(&"attacks_enabled")),
+		"Only two normals can attack while the other scouts remain targetable")
+	_expect(start_lock != null and selector.get(&"current_target") == start_lock
+		and visited.all(func(enemy: Node2D) -> bool: return enemy != null and visited.count(enemy) == 1),
+		"Manual target cycling visits every live enemy once and wraps")
+
+	var shooter: Node2D = spawned[0] as Node2D
+	shooter.position = player.position + Vector2(145.0, 0.0)
+	await _frames(42)
+	var shot: Node2D = _shot_from(shooter)
+	_key(KEY_ESCAPE)
+	await _frames(4)
+	var frozen_position: Vector2 = shot.global_position if is_instance_valid(shot) else Vector2.ZERO
+	await _frames(8)
+	_expect(paused and session.get_child_count() == 3 and is_instance_valid(shot)
+		and shot.global_position == frozen_position, "Pause freezes an active projectile in the later wave")
+	_key(KEY_ESCAPE)
+	await _frames(3)
+
+	shooter.call(&"die")
+	_expect(bool(spawned[2].get(&"attacks_enabled")), "A waiting scout takes the open attack slot")
+	for index: int in range(1, spawned.size()):
+		spawned[index].call(&"die")
+	await _frames(3)
+	_expect(not is_instance_valid(shot) and player.get(&"ultimate_points") == 100
+		and opponents.get_child_count() == 0 and selector.get(&"current_target") == null,
+		"Clearing a wave cleans up projectiles and the lock, and caps charge without resetting player state")
 
 
 func _check_enemy_art(enemy: Node2D, preset: EnemyVisual.EnemyPreset) -> void:
@@ -220,6 +300,31 @@ func _test_lightning_kill_reward() -> void:
 	player.call(&"add_ultimate", 100)
 	_bus.spell_casted.emit(&"lightning")
 	_expect(player.get(&"ultimate_points") == 48, "Lethal Lightning spends first and then earns the configured scout reward")
+	stage.queue_free()
+	await _frames(3)
+
+
+func _test_two_wave_configuration() -> void:
+	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var stage: Node = scene.instantiate()
+	var waves: Array[DaytimeWave] = [DaytimeWave.new(2, 60), DaytimeWave.new(3, 75)]
+	stage.set(&"waves", waves)
+	root.add_child(stage)
+	var player: Node = stage.get_node(^"Player")
+	var opponents: Node = stage.get_node(^"Opponents")
+	opponents.get_child(0).queue_free()
+	await _frames(3)
+	_expect(opponents.get_child_count() == 1 and player.get(&"ultimate_points") == 0,
+		"An unexpectedly removed scout leaves the roster without awarding charge")
+	opponents.get_child(0).call(&"die")
+	await _frames(44)
+	_expect(opponents.get_child_count() == 3 and not opponents.has_node(^"Boss")
+		and player.get(&"ultimate_points") == 75, "The two-wave fallback advances after the remaining scout dies")
+	for child: Node in opponents.get_children():
+		child.call(&"die")
+	await _frames(44)
+	_expect(opponents.get_child_count() == 1 and opponents.has_node(^"Boss")
+		and player.get(&"ultimate_points") == 100, "The fallback spawns the boss once without a third normal wave")
 	stage.queue_free()
 	await _frames(3)
 

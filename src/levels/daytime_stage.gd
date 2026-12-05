@@ -7,8 +7,16 @@ const PLAYER_SCENE: PackedScene = preload("res://src/entities/player/player.tscn
 const ENEMY_SCENE: PackedScene = preload("res://src/entities/enemies/enemy.tscn")
 const ARENA: Rect2 = Rect2(34, 130, 1212, 488)
 const WALL_LAYER: int = 4
+const MAX_NORMAL_ATTACKERS: int = 2
+const WAVE_INTERMISSION_SECONDS: float = 0.65
+const SCOUT_SPAWNS: Array[Vector2] = [
+	Vector2(870, 255), Vector2(1030, 485), Vector2(1110, 235), Vector2(805, 510),
+]
 
-@export_range(1, 300, 1) var scout_hp: int = 60
+## Remove the last entry in the Inspector for the two-wave trial.
+@export var waves: Array[DaytimeWave] = [
+	DaytimeWave.new(2, 60), DaytimeWave.new(3, 75), DaytimeWave.new(4, 90),
+]
 @export_range(1, 1000, 1) var scout_kill_charge: int = 75
 @export_range(1, 1000, 1) var boss_hp: int = 180
 @export_range(1, 100, 1) var boss_shot_damage: int = 22
@@ -25,6 +33,8 @@ var _enemy_group: Node2D
 var _boss: Enemy
 var _boss_defeated: bool = false
 var _scouts: Array[Enemy] = []
+var _wave_index: int = -1
+var _wave_timer: Timer
 var _result_pending: bool = false
 var _stage_ended: bool = false
 var _target_visual: EnemyVisual
@@ -57,9 +67,15 @@ func _ready() -> void:
 	add_child(_combat)
 	_build_interface()
 	EventBus.spell_casted.connect(_on_spell_casted)
-	_scouts.append(_spawn_enemy(&"Scout 1", Vector2(870, 255), false, EnemyVisual.EnemyPreset.ROBOT))
-	_scouts.append(_spawn_enemy(&"Scout 2", Vector2(1030, 485), false, EnemyVisual.EnemyPreset.STRAWBERRY))
-	_selector.acquire_nearest()
+	_wave_timer = Timer.new()
+	_wave_timer.name = &"WaveIntermission"
+	_wave_timer.one_shot = true
+	_wave_timer.process_callback = Timer.TIMER_PROCESS_PHYSICS
+	_wave_timer.timeout.connect(_advance_wave)
+	add_child(_wave_timer)
+	if waves.is_empty():
+		waves = [DaytimeWave.new()]
+	_advance_wave()
 
 
 func _exit_tree() -> void:
@@ -116,15 +132,16 @@ func _spawn_player() -> void:
 func _spawn_enemy(
 	enemy_name: StringName,
 	spawn: Vector2,
+	hp: int,
 	boss: bool,
 	preset: EnemyVisual.EnemyPreset,
 ) -> Enemy:
 	var enemy: Enemy = ENEMY_SCENE.instantiate() as Enemy
 	enemy.name = enemy_name
 	enemy.position = spawn
-	enemy.max_hp = boss_hp if boss else scout_hp
+	enemy.max_hp = hp
 	enemy.collision_mask = WALL_LAYER | 1
-	enemy.attacks_enabled = true
+	enemy.attacks_enabled = boss
 	if boss:
 		enemy.move_speed = 100.0
 		enemy.attack_range = boss_attack_range
@@ -178,16 +195,12 @@ func _on_enemy_died(enemy: Enemy) -> void:
 		_boss_defeated = true
 		_queue_result()
 	else:
-		var scout_index: int = _scouts.find(enemy)
-		if scout_index == -1:
+		if not _scouts.has(enemy):
 			return
-		_scouts.remove_at(scout_index)
+		_scouts.erase(enemy)
 		if _player.is_alive():
 			_player.add_ultimate(scout_kill_charge)
-		if _scouts.is_empty():
-			_spawn_boss.call_deferred()
-		else:
-			_objective.text = "Daytime stage   •   %d scout left" % _scouts.size()
+		_update_wave()
 	EventBus.play_sfx.emit(&"enemy_defeat")
 	var visual: EnemyVisual = enemy.get_node(^"EnemyVisual") as EnemyVisual
 	visual.reparent(self)
@@ -195,11 +208,61 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	get_tree().create_timer(0.24, false).timeout.connect(visual.queue_free)
 
 
-func _spawn_boss() -> void:
-	if not is_inside_tree() or is_queued_for_deletion() or _stage_ended or not _player.is_alive():
+func _on_scout_exiting(scout: Enemy) -> void:
+	# An actor removed without dying must not stall the wave or grant charge.
+	if _scouts.has(scout):
+		_scouts.erase(scout)
+		_update_wave.call_deferred()
+
+
+func _can_advance_wave() -> bool:
+	return is_inside_tree() and not is_queued_for_deletion() and not _stage_ended \
+		and not _result_pending and _player.is_alive() and _wave_index < waves.size()
+
+
+func _update_wave() -> void:
+	if not _can_advance_wave():
 		return
+	if _scouts.is_empty():
+		if _wave_timer.is_stopped():
+			_objective.text = "Wave %d / %d cleared" % [_wave_index + 1, waves.size()]
+			_wave_timer.start(WAVE_INTERMISSION_SECONDS)
+		return
+
+	_objective.text = "Wave %d / %d   •   %d left" % [_wave_index + 1, waves.size(), _scouts.size()]
+	for index: int in range(mini(MAX_NORMAL_ATTACKERS, _scouts.size())):
+		_scouts[index].attacks_enabled = true
+
+
+func _advance_wave() -> void:
+	if not _can_advance_wave() or not _scouts.is_empty():
+		return
+	_wave_index += 1
+	if _wave_index == waves.size():
+		_spawn_boss()
+		return
+
+	var wave: DaytimeWave = waves[_wave_index]
+	if wave == null:
+		wave = DaytimeWave.new()
+	var count: int = clampi(wave.enemy_count, 1, SCOUT_SPAWNS.size())
+	var hp: int = clampi(wave.enemy_hp, 1, 300)
+	for index: int in range(count):
+		var spawn: Vector2 = SCOUT_SPAWNS[index]
+		if _player.position.x >= ARENA.get_center().x:
+			spawn.x = 2.0 * ARENA.get_center().x - spawn.x
+		var preset: EnemyVisual.EnemyPreset = EnemyVisual.EnemyPreset.ROBOT if index % 2 == 0 \
+			else EnemyVisual.EnemyPreset.STRAWBERRY
+		var scout: Enemy = _spawn_enemy(StringName("Scout %d" % (index + 1)), spawn, hp, false, preset)
+		_scouts.append(scout)
+		scout.tree_exiting.connect(_on_scout_exiting.bind(scout), CONNECT_ONE_SHOT)
+	_update_wave()
+	_selector.acquire_nearest()
+
+
+func _spawn_boss() -> void:
 	var spawn: Vector2 = Vector2(1020, 365) if _player.position.x < 640.0 else Vector2(260, 365)
-	_boss = _spawn_enemy(&"Boss", spawn, true, EnemyVisual.EnemyPreset.SUITED)
+	_boss = _spawn_enemy(&"Boss", spawn, boss_hp, true, EnemyVisual.EnemyPreset.SUITED)
 	_selector.acquire_nearest()
 	_show_notice("Final Boss • Watch for the fan and ring volleys.")
 
@@ -214,6 +277,7 @@ func _finish_stage() -> void:
 	if not is_inside_tree() or is_queued_for_deletion() or _stage_ended:
 		return
 	_stage_ended = true
+	_wave_timer.stop()
 	_drawer.input_enabled = false
 	_player.input_enabled = false
 	_enemy_group.process_mode = Node.PROCESS_MODE_DISABLED
@@ -307,7 +371,6 @@ func _build_interface() -> void:
 	add_child(guide_layer)
 	_objective = _make_label(guide_layer, Vector2(410, 34), Vector2(460, 30), 24)
 	_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_objective.text = "Daytime stage   •   Defeat the scouts"
 	_notice = _make_label(guide_layer, Vector2(370, 75), Vector2(540, 28), 18)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.hide()
