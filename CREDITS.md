@@ -54,8 +54,10 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 | Serangan petir (`player_attack_lightning.png`) | Quinta | `63:5` |
 | Pose reaksi senang (`player_pose_joy_clean.png`) | Quinta | `105:26` |
 | Pose serangan bersih (`player_pose_vertical_clean.png`, `player_pose_horizontal_clean.png`, `player_pose_lightning_clean.png`) | Quinta | `105:27`, `105:28`, `105:29` |
-| Pose maskot diam (`mascot_idle.png`) | Quinta | `82:41`, `82:248` |
+| Pose maskot diam (`mascot_idle.png`) | Quinta | `82:41`, `82:248`, `109:5` |
 | Pose maskot saat Ultimate siap (`mascot_ult_ready.png`) | Quinta | `82:309` |
+| Potret Victory pemain & maskot (`outcome_player_victory.png`, `outcome_mascot_victory.png`) | Quinta | `105:26`, `56:8` |
+| Potret fallback sementara Defeat (`outcome_player_defeat_fallback.png`, temporary dev fallback) | Quinta | `105:28` |
 | Alas maskot (`mascot_canvas_pad.png`) | Quinta | `96:2` |
 | Tombol jeda (`pause_button.png`) | Akbar | `82:258`, `82:344` |
 | Sorotan menu jeda (`pause_menu_highlight.png`) | Akbar | `82:359` |
@@ -109,6 +111,17 @@ The game includes the original Ogg files below, made available under [CC0 1.0 Un
 | `enemy_defeat` | `assets/audio/sfx/enemy_defeat.ogg` | *80 CC0 RPG SFX* (`creature_die_01.ogg`) | rubberduck | `https://opengameart.org/content/80-cc0-rpg-sfx` | CC0 1.0 | None |
 | `victory` | `assets/audio/sfx/victory.ogg` | *Win Jingle* (`winfretless_0.ogg`) | Fupi | `https://opengameart.org/content/win-jingle` | CC0 1.0 | None |
 | `game_over` | `assets/audio/sfx/game_over.ogg` | *Game over short jingle* (`Game over jingle_0.ogg`) | Kosmo The Cat | `https://opengameart.org/content/game-over-short-jingle` | CC0 1.0 | None |
+
+---
+
+## Tipografi Pihak Ketiga (Official Google Fonts)
+
+Font berikut diunduh langsung dari repositori resmi [Google Fonts](https://github.com/google/fonts) dan disertakan bersama berkas lisensi resminya di `assets/fonts/`:
+
+| Font | Berkas | Pembuat & Hak Cipta | Sumber Resmi | Lisensi |
+| --- | --- | --- | --- | --- |
+| **Permanent Marker** | `assets/fonts/PermanentMarker-Regular.ttf` | Font Diner — `Copyright (c) 2010 by Font Diner, Inc. All rights reserved.` | `https://github.com/google/fonts/tree/main/apache/permanentmarker` | [Apache License, Version 2.0](assets/fonts/PermanentMarker-LICENSE.txt) |
+| **Kavoon** | `assets/fonts/Kavoon-Regular.ttf` | Viktoriya Grabowska / Sorkin Type Co — `Copyright (c) 2011-2012, Sorkin Type Co (www.sorkintype.com) with Reserved Font Name 'Kavoon'` | `https://github.com/google/fonts/tree/main/ofl/kavoon` | [SIL Open Font License, Version 1.1](assets/fonts/Kavoon-OFL.txt) |
 
 ---
 
