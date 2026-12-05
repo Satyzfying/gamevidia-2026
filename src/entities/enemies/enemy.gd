@@ -209,12 +209,18 @@ func _draw() -> void:
 	if _phase != AttackPhase.TELEGRAPH:
 		return
 	var warning: Color = Color("#fb6bb2") if _radial else Color("#ffe293")
-	draw_arc(Vector2.ZERO, telegraph_radius, 0.0, TAU, 30, warning, 3.0, true)
+	var backing: Color = Color(0.16, 0.11, 0.24, 0.78)
 	var count: int = radial_shots if _radial else fan_shots
 	var reach: float = projectile_muzzle_distance + 48.0 if _radial else attack_range
+	# Draw minimal dark contrast backing first so telegraphs stay readable over bright clouds.
+	draw_arc(Vector2.ZERO, telegraph_radius, 0.0, TAU, 30, backing, 5.5, true)
 	for index: int in range(count):
 		var direction: Vector2 = _shot_direction(index, count)
-		draw_line(direction * projectile_muzzle_distance, direction * reach, warning, 2.0, true)
+		draw_line(direction * projectile_muzzle_distance, direction * reach, backing, 4.5, true)
+	draw_arc(Vector2.ZERO, telegraph_radius, 0.0, TAU, 30, warning, 3.0, true)
+	for index: int in range(count):
+		var direction: Vector2 = _shot_direction(index, count)
+		draw_line(direction * projectile_muzzle_distance, direction * reach, warning, 2.2, true)
 
 
 func _resolve_target() -> Node2D:
