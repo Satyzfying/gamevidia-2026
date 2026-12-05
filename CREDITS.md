@@ -16,11 +16,11 @@
 
 ## Karya Tim — Menu Utama
 
-Sumber: berkas Figma *Game Design*, frame *Main Menu* (`29:52`).
+Sumber: berkas Figma *Game Design*, frame *Main Menu* (`29:52`), dan latar final dari Ivy.
 
-| Aset | Pembuat | Node Figma |
+| Aset | Pembuat | Sumber |
 | --- | --- | --- |
-| Latar menu (`main_menu_bg.png`) | Ivy / Akbar | `30:74` |
+| Latar menu (`main_menu_bg.png`) | Ivy | Kiriman final `game menu background (1).png` |
 | Ilustrasi karakter (`main_menu_character.png`) | Quinta | `31:86` |
 | Logo judul (`title_logo.png`) | Akbar | `30:55` |
 | Sorotan tombol (`menu_button_highlight.png`) | Akbar | `31:107` |
@@ -50,8 +50,13 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 | Pose pemain diam (`player_idle.png`) | Quinta | `82:222` |
 | Pose pemain menyerang (`player_attack.png`) | Quinta | `82:263` |
 | Pose pemain saat Ultimate siap (`player_ult_ready.png`) | Quinta | `82:307` |
+| Serangan horizontal (`player_attack_horizontal.png`) | Quinta | `63:4` |
+| Serangan petir (`player_attack_lightning.png`) | Quinta | `63:5` |
+| Pose reaksi senang (`player_pose_joy_clean.png`) | Quinta | `105:26` |
+| Pose serangan bersih (`player_pose_vertical_clean.png`, `player_pose_horizontal_clean.png`, `player_pose_lightning_clean.png`) | Quinta | `105:27`, `105:28`, `105:29` |
 | Pose maskot diam (`mascot_idle.png`) | Quinta | `82:41`, `82:248` |
 | Pose maskot saat Ultimate siap (`mascot_ult_ready.png`) | Quinta | `82:309` |
+| Alas maskot (`mascot_canvas_pad.png`) | Quinta | `96:2` |
 | Tombol jeda (`pause_button.png`) | Akbar | `82:258`, `82:344` |
 | Sorotan menu jeda (`pause_menu_highlight.png`) | Akbar | `82:359` |
 

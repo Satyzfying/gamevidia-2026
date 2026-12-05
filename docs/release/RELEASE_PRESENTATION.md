@@ -60,6 +60,8 @@ Trapped inside a synthetic world overrun by corrupted constructs, an artist figh
 3. **3-Segment Zigzag (`⚡`)** — Lightning ultimate spell (requires 3 straight connected segments).
 4. **Closed Heart (`♡`)** — Love healing spell to recover player HP.
 
+Each defeated scout grants 75 charge, up to the 100-point gauge maximum. Lightning spends a full gauge and Love costs 25. Horizontal and vertical attacks can finish the boss with an empty gauge.
+
 ---
 
 ## 4. Real Gameplay Screenshot Capture Checklist
@@ -78,7 +80,7 @@ Trapped inside a synthetic world overrun by corrupted constructs, an artist figh
 
 ### A. Original Team Artwork (Gamevidia 2026)
 - **Ivy (Environment & Background Art, Original Team Artwork, Figma `1wdxDVaUARFfnFLKqxwKqh`):**
-  - `assets/sprites/ui/main_menu_bg.png`
+  - `assets/sprites/ui/main_menu_bg.png` — Ivy's final `game menu background (1).png` delivery, scaled to 1280×720. The layered source stays with the artist.
   - `assets/sprites/backgrounds/daytime_bg.png`
   - `assets/sprites/backgrounds/daytime_clouds.png`
 - **Akbar (UI, Logo, HUD & Pause Graphics, Original Team Artwork, Figma `1wdxDVaUARFfnFLKqxwKqh`):**
