@@ -3,7 +3,15 @@ extends CanvasLayer
 ## Temporary native view for a DialogueSequence. Replace the view by connecting
 ## to sequence_started, line_changed and sequence_completed on the same model.
 
-@export var blocks_input: bool = true
+signal dismiss_requested()
+
+@export var blocks_input: bool = true:
+	set(value):
+		blocks_input = value
+		if _controls != null:
+			_controls.visible = value
+			_layout_controls()
+var dismiss_key: Key = KEY_NONE
 var reveal_backdrop: Texture2D
 var reveal_line_index: int = 0
 var sequence: DialogueSequence = DialogueSequence.new()
@@ -11,6 +19,8 @@ var sequence: DialogueSequence = DialogueSequence.new()
 var _preference: LanguagePreference
 var _speaker: Label
 var _body: Label
+var _controls: Label
+var _margins: MarginContainer
 var _backdrop: TextureRect
 var _line: DialogueLine
 var _mouse_armed: bool = false
@@ -56,6 +66,9 @@ func _input(event: InputEvent) -> void:
 			sequence.advance()
 	elif event is InputEventKey and not event.echo:
 		var code: Key = event.keycode if event.keycode != KEY_NONE else event.physical_keycode
+		if code != KEY_NONE and code == dismiss_key and event.pressed:
+			dismiss_requested.emit()
+			return
 		match code:
 			KEY_SPACE:
 				if not event.pressed and _space_armed:
@@ -90,22 +103,20 @@ func _build_backdrop() -> void:
 
 
 func _build_controls() -> void:
-	var margins: MarginContainer = MarginContainer.new()
-	add_child(margins)
-	margins.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	margins.offset_left = 32.0
-	margins.offset_right = -32.0
-	margins.offset_top = -210.0
-	margins.offset_bottom = -24.0
-	margins.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_margins = MarginContainer.new()
+	add_child(_margins)
+	_margins.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var panel: PanelContainer = PanelContainer.new()
-	margins.add_child(panel)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_margins.add_child(panel)
 	var padding: MarginContainer = MarginContainer.new()
+	padding.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "top", "right", "bottom"]:
 		padding.add_theme_constant_override("margin_" + side, 16)
 	panel.add_child(padding)
 	var labels: VBoxContainer = VBoxContainer.new()
+	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	padding.add_child(labels)
 	_speaker = Label.new()
 	_speaker.name = &"Speaker"
@@ -115,9 +126,29 @@ func _build_controls() -> void:
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	labels.add_child(_body)
-	var controls: Label = Label.new()
-	controls.text = "Left Click / Space   ·   Esc to skip"
-	labels.add_child(controls)
+	_controls = Label.new()
+	_controls.text = "Left Click / Space   ·   Esc to skip"
+	if dismiss_key == KEY_T:
+		_controls.text += "   ·   T dismisses tutorial"
+	_controls.visible = blocks_input
+	labels.add_child(_controls)
+	_layout_controls()
+
+
+func _layout_controls() -> void:
+	if blocks_input:
+		_margins.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		_margins.offset_left = 32.0
+		_margins.offset_right = -32.0
+		_margins.offset_top = -210.0
+		_margins.offset_bottom = -24.0
+	else:
+		# Combat captions stay above the arena and leave the POWER gauge visible.
+		_margins.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_margins.offset_left = -355.0
+		_margins.offset_right = 355.0
+		_margins.offset_top = 8.0
+		_margins.offset_bottom = 96.0
 
 
 func _show_line(line: DialogueLine, index: int) -> void:

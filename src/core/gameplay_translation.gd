@@ -2,10 +2,15 @@ class_name GameplayTranslation
 extends Translation
 
 const TUTORIAL_CHARGE_HINT: String = "Basic hit +%d charge  •  Lightning %d  •  Love %d  •  T dismisses"
+const TUTORIAL_HEAL_HINT: String = "Basic hit +%d POWER  •  Draw a heart to heal (%d POWER)  •  T dismisses"
+const TUTORIAL_LIGHTNING_HINT: String = "Full POWER: Draw a 3-stroke zigzag  •  Basic hit +%d  •  Heart heals (%d POWER)"
 const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Move with WASD.  •  T skips the tutorial.": &"Gunakan WASD untuk bergerak.  •  T lewati tutorial.",
 	&"Press E to switch targets.  •  T skips.": &"Tekan E untuk mengganti target.  •  T lewati.",
 	&"Drag a straight line with the left mouse button to hit.  •  T skips.": &"Tahan klik kiri lalu tarik garis lurus untuk menyerang.  •  T lewati.",
+	&"Move near an enemy or wait for the next wave.  •  T skips.": &"Dekati musuh atau tunggu gelombang berikutnya.  •  T lewati.",
+	&"Hold Left Click and draw a horizontal line to hit.  •  T skips.": &"Tahan klik kiri dan gambar garis mendatar untuk menyerang.  •  T lewati.",
+	&"Hold Left Click and draw a vertical line to hit.  •  T skips.": &"Tahan klik kiri dan gambar garis tegak untuk menyerang.  •  T lewati.",
 	&"Controls ([H] Hide)": &"Kontrol ([H] Sembunyikan)",
 	&"WASD: Move | E: Target | Esc: Pause": &"WASD: Gerak | E: Target | Esc: Jeda",
 	&"LMB Drag — Horizontal: Slash | Vertical: Cleave": &"Seret klik kiri — Horizontal: Tebas | Vertical: Belah",
@@ -39,3 +44,6 @@ func add_stage_values(hit_charge: int, lightning_cost: int, heal_cost: int) -> v
 		add_message("Heal (%d charge)" % heal_cost, "Pulihkan HP (%d poin)" % heal_cost)
 	var amounts: Array[int] = [hit_charge, lightning_cost, heal_cost]
 	add_message(TUTORIAL_CHARGE_HINT % amounts, "Serangan dasar +%d poin  •  Lightning %d  •  Love %d  •  T tutup" % amounts)
+	var tutorial_costs: Array[int] = [hit_charge, heal_cost]
+	add_message(TUTORIAL_HEAL_HINT % tutorial_costs, "Serangan dasar +%d POWER  •  Gambar hati untuk pulihkan HP (%d POWER)  •  T tutup" % tutorial_costs)
+	add_message(TUTORIAL_LIGHTNING_HINT % tutorial_costs, "POWER penuh: Gambar zigzag 3 ruas  •  Serangan dasar +%d  •  Hati pulihkan HP (%d POWER)" % tutorial_costs)

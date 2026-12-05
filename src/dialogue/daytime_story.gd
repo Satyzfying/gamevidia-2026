@@ -32,6 +32,29 @@ static func ending_lines() -> Array[DialogueLine]:
 	]
 
 
+static func tutorial_intro() -> Array[DialogueLine]:
+	return [
+		_line("Kuroneko", "Kamu bisa naik ke atas ku untuk terbang!"),
+		_line("Okayo", "Uhh, WOAH!"),
+		_line("Kuroneko", "Gawat, para AI sudah mendekat! Okayo, cepat, ayunkan kuas mu!"),
+	]
+
+
+static func tutorial_power() -> Array[DialogueLine]:
+	return [_line("Kuroneko", "Itu adalah BASIC ATTACK, kamu bisa menyerang monster dengan itu. Setiap kali kamu menggunakan basic attack, POWER kamu akan terkumpul.")]
+
+
+static func tutorial_lightning() -> Array[DialogueLine]:
+	return [_line("Kuroneko", "Sekarang, coba lakukan ULTIMATE!")]
+
+
+static func tutorial_lightning_reaction() -> Array[DialogueLine]:
+	return [
+		_line("Okayo", "...!!"),
+		_line("Kuroneko", "Itu tadi adalah ULTIMATE, sangat ampuh untuk melawan musuh. POWER juga bisa digunakan untuk healing dengan menggambar bentuk HATI"),
+	]
+
+
 static func _line(speaker: String, indonesian: String, english: String = "") -> DialogueLine:
 	var line: DialogueLine = DialogueLine.new()
 	line.speaker = speaker
