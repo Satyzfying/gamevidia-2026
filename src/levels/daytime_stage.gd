@@ -1,0 +1,291 @@
+class_name DaytimeStage
+extends Node2D
+
+signal pause_requested()
+
+const PLAYER_SCENE: PackedScene = preload("res://src/entities/player/player.tscn")
+const ENEMY_SCENE: PackedScene = preload("res://src/entities/enemies/enemy.tscn")
+const ARENA: Rect2 = Rect2(34, 130, 1212, 488)
+const WALL_LAYER: int = 4
+
+@export_range(1, 300, 1) var scout_hp: int = 60
+@export_range(1, 1000, 1) var boss_hp: int = 180
+@export_range(1, 100, 1) var boss_shot_damage: int = 22
+@export_range(100.0, 700.0, 5.0) var boss_attack_range: float = 380.0
+
+var _player: Player
+var _drawer: SpellDrawer
+var _selector: TargetSelector
+var _player_visual: PlayerVisual
+var _mascot: MascotVisual
+var _feedback: CombatFeedback
+var _combat: SpellCombat
+var _enemy_group: Node2D
+var _boss: Enemy
+var _boss_defeated: bool = false
+var _scouts_remaining: int = 2
+var _result_pending: bool = false
+var _stage_ended: bool = false
+var _reticle: Line2D
+var _objective: Label
+var _notice: Label
+var _notice_timer: Timer
+var _left_facing: bool = false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	_build_arena()
+
+	_feedback = CombatFeedback.new()
+	add_child(_feedback)
+	_enemy_group = Node2D.new()
+	_enemy_group.name = &"Opponents"
+	add_child(_enemy_group)
+
+	EventBus.ult_bar_changed.connect(_on_ultimate_changed)
+	_spawn_player()
+	_combat = SpellCombat.new()
+	_combat.player = _player
+	_combat.selector = _selector
+	_combat.feedback = _feedback
+	_combat.action_resolved.connect(_on_action_resolved)
+	_combat.action_rejected.connect(_show_notice)
+	add_child(_combat)
+	_build_interface()
+	EventBus.spell_casted.connect(_on_spell_casted)
+	_spawn_enemy(&"Scout 1", Vector2(870, 255), false)
+	_spawn_enemy(&"Scout 2", Vector2(1030, 485), false)
+	_selector.acquire_nearest()
+
+
+func _exit_tree() -> void:
+	EventBus.spell_casted.disconnect(_on_spell_casted)
+	EventBus.ult_bar_changed.disconnect(_on_ultimate_changed)
+
+
+func prepare_for_pause() -> bool:
+	if _stage_ended or _result_pending or not is_instance_valid(_drawer):
+		return false
+	_drawer.cancel_current_stroke()
+	return true
+
+
+func _process(_delta: float) -> void:
+	var target: Node2D = _selector.current_target
+	_reticle.visible = is_instance_valid(target) and _selector.is_eligible(target)
+	if _reticle.visible:
+		_reticle.global_position = target.global_position
+		_reticle.scale = Vector2(1.35, 1.35) if target == _boss else Vector2.ONE
+	if absf(_player.velocity.x) > 6.0 and (_player.velocity.x < 0.0) != _left_facing:
+		_left_facing = _player.velocity.x < 0.0
+		_player_visual.set_facing_left(_left_facing)
+		_mascot.set_facing_left(_left_facing)
+	if is_instance_valid(_boss) and _boss.is_alive:
+		var message: String = "Final Boss   %d / %d" % [_boss.current_hp, _boss.max_hp]
+		if _objective.text != message:
+			_objective.text = message
+
+
+func _spawn_player() -> void:
+	_player = PLAYER_SCENE.instantiate() as Player
+	_player.name = &"Player"
+	_player.position = Vector2(305, 370)
+	_player.collision_mask = WALL_LAYER
+	_player.face_velocity = false
+	(_player.get_node(^"Body") as CanvasItem).hide()
+	(_player.get_node(^"FacingMark") as CanvasItem).hide()
+	_player_visual = PlayerVisual.new()
+	_player_visual.name = &"PlayerVisual"
+	_player_visual.display_height = 94.0
+	_player_visual.visual_offset = Vector2(0, -15)
+	_player.add_child(_player_visual)
+	_mascot = MascotVisual.new()
+	_mascot.name = &"MascotVisual"
+	_mascot.display_height = 39.0
+	_player.add_child(_mascot)
+	_drawer = _player.get_node(^"SpellDrawer") as SpellDrawer
+	_selector = _player.get_node(^"TargetSelector") as TargetSelector
+	_player.damaged.connect(_on_player_damaged)
+	_player.died.connect(_queue_result)
+	add_child(_player)
+
+
+func _spawn_enemy(enemy_name: StringName, spawn: Vector2, boss: bool) -> Enemy:
+	var enemy: Enemy = ENEMY_SCENE.instantiate() as Enemy
+	enemy.name = enemy_name
+	enemy.position = spawn
+	enemy.max_hp = boss_hp if boss else scout_hp
+	enemy.collision_mask = WALL_LAYER | 1
+	enemy.attacks_enabled = true
+	if boss:
+		enemy.move_speed = 100.0
+		enemy.attack_range = boss_attack_range
+		enemy.windup_seconds = 0.8
+		enemy.recovery_seconds = 1.25
+		enemy.projectile_damage = boss_shot_damage
+		enemy.projectile_speed = 270.0
+		enemy.fan_shots = 5
+		enemy.radial_shots = 10
+		var body: Polygon2D = enemy.get_node(^"Body") as Polygon2D
+		body.scale = Vector2(1.65, 1.65)
+		body.color = Color("#642e6e")
+		var core: Polygon2D = enemy.get_node(^"Core") as Polygon2D
+		core.scale = Vector2(1.55, 1.55)
+		core.color = Color("#f7a2df")
+		var boss_shape: CircleShape2D = CircleShape2D.new()
+		boss_shape.radius = 32.0
+		(enemy.get_node(^"CollisionShape2D") as CollisionShape2D).shape = boss_shape
+	enemy.died.connect(_on_enemy_died)
+	_enemy_group.add_child(enemy)
+	return enemy
+
+
+func _on_enemy_died(enemy: Enemy) -> void:
+	if _stage_ended:
+		return
+	if enemy == _boss:
+		_boss_defeated = true
+		_queue_result()
+	else:
+		_scouts_remaining -= 1
+		if _scouts_remaining == 0:
+			_spawn_boss.call_deferred()
+		else:
+			_objective.text = "Daytime stage   •   %d scout left" % _scouts_remaining
+
+
+func _spawn_boss() -> void:
+	if not is_inside_tree() or is_queued_for_deletion() or _stage_ended or not _player.is_alive():
+		return
+	var spawn: Vector2 = Vector2(1020, 365) if _player.position.x < 640.0 else Vector2(260, 365)
+	_boss = _spawn_enemy(&"Boss", spawn, true)
+	_selector.acquire_nearest()
+	_show_notice("Final Boss • Watch for the fan and ring volleys.")
+
+
+func _queue_result() -> void:
+	if not _stage_ended and not _result_pending:
+		_result_pending = true
+		_finish_stage.call_deferred()
+
+
+func _finish_stage() -> void:
+	if not is_inside_tree() or is_queued_for_deletion() or _stage_ended:
+		return
+	_stage_ended = true
+	_drawer.input_enabled = false
+	_player.input_enabled = false
+	_enemy_group.process_mode = Node.PROCESS_MODE_DISABLED
+	# A lethal player hit takes precedence if it lands in the same frame.
+	if not _player.is_alive():
+		EventBus.game_over.emit()
+	elif _boss_defeated:
+		EventBus.stage_cleared.emit()
+
+
+func _on_spell_casted(spell: StringName) -> void:
+	if not _stage_ended and not _result_pending:
+		_combat.resolve_spell(spell)
+
+
+func _on_action_resolved(spell: StringName) -> void:
+	_notice.hide()
+	if spell != EventBus.SPELL_LOVE:
+		_player_visual.play_attack_pose()
+
+
+func _on_ultimate_changed(points: int, maximum: int) -> void:
+	var ready: bool = maximum > 0 and points >= maximum
+	_player_visual.set_ultimate_ready(ready)
+	_mascot.set_ultimate_ready(ready)
+
+
+func _on_player_damaged(amount: int) -> void:
+	_feedback.play_hit(_player_visual.get_sprite())
+	_feedback.show_damage(_player.global_position + Vector2(0, -38), amount)
+	_feedback.play_impact(_player.global_position)
+
+
+func _build_arena() -> void:
+	const THICKNESS: float = 24.0
+	var center: Vector2 = ARENA.get_center()
+	_add_wall(Vector2(ARENA.position.x - THICKNESS * 0.5, center.y), Vector2(THICKNESS, ARENA.size.y + THICKNESS * 2.0))
+	_add_wall(Vector2(ARENA.end.x + THICKNESS * 0.5, center.y), Vector2(THICKNESS, ARENA.size.y + THICKNESS * 2.0))
+	_add_wall(Vector2(center.x, ARENA.position.y - THICKNESS * 0.5), Vector2(ARENA.size.x, THICKNESS))
+	_add_wall(Vector2(center.x, ARENA.end.y + THICKNESS * 0.5), Vector2(ARENA.size.x, THICKNESS))
+	_reticle = Line2D.new()
+	_reticle.width = 2.0
+	_reticle.default_color = Color("#dff679")
+	_reticle.antialiased = true
+	_reticle.closed = true
+	for index: int in range(32):
+		_reticle.add_point(Vector2.from_angle(TAU * float(index) / 32.0) * 27.0)
+	_reticle.hide()
+	add_child(_reticle)
+
+
+func _add_wall(center: Vector2, dimensions: Vector2) -> void:
+	var wall: StaticBody2D = StaticBody2D.new()
+	wall.collision_layer = WALL_LAYER
+	wall.collision_mask = 0
+	wall.position = center
+	var shape: RectangleShape2D = RectangleShape2D.new()
+	shape.size = dimensions
+	var collider: CollisionShape2D = CollisionShape2D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	add_child(wall)
+
+
+func _draw() -> void:
+	draw_rect(ARENA, Color(0.18, 0.12, 0.29, 0.36), false, 2.0)
+
+
+func _build_interface() -> void:
+	var pause_view: PauseMenu = PauseMenu.new()
+	pause_view.pause_requested.connect(_on_pause_requested)
+	add_child(pause_view)
+	pause_view.process_mode = Node.PROCESS_MODE_INHERIT
+
+	var guide_layer: CanvasLayer = CanvasLayer.new()
+	guide_layer.layer = 11
+	add_child(guide_layer)
+	_objective = _make_label(guide_layer, Vector2(410, 34), Vector2(460, 30), 24)
+	_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_objective.text = "Daytime stage   •   Defeat the scouts"
+	_notice = _make_label(guide_layer, Vector2(370, 75), Vector2(540, 28), 18)
+	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_notice.hide()
+	var guide: Label = _make_label(guide_layer, Vector2(28, 629), Vector2(560, 74), 15)
+	guide.text = ("WASD Move / dodge   •   E Cycle target   •   Esc Pause\n"
+		+ "Hold left mouse and draw: horizontal / vertical = attack (+%d)\n"
+		+ "3-segment zigzag = Lightning (full gauge)   •   Heart = heal (%d charge)"
+		) % [_combat.charge_per_hit, _combat.heal_cost]
+	_notice_timer = Timer.new()
+	_notice_timer.one_shot = true
+	_notice_timer.timeout.connect(_notice.hide)
+	add_child(_notice_timer)
+
+
+func _make_label(layer: CanvasLayer, top_left: Vector2, dimensions: Vector2, font_size: int) -> Label:
+	var label: Label = Label.new()
+	label.position = top_left
+	label.size = dimensions
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override(&"font_size", font_size)
+	label.add_theme_color_override(&"font_color", Color("#fff7df"))
+	label.add_theme_color_override(&"font_outline_color", Color("#28203a"))
+	label.add_theme_constant_override(&"outline_size", 5)
+	layer.add_child(label)
+	return label
+
+
+func _on_pause_requested() -> void:
+	pause_requested.emit()
+
+
+func _show_notice(message: String) -> void:
+	_notice.text = message
+	_notice.show()
+	_notice_timer.start(1.9)

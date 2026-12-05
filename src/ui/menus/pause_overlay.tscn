@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://ldhd0l8ryx2k"]
+
+[ext_resource type="Script" uid="uid://d4hmm8tntwmyc" path="res://src/ui/menus/pause_overlay_adapter.gd" id="1_j855x"]
+
+[node name="PauseOverlay" type="Node" unique_id=1844753755]
+script = ExtResource("1_j855x")
