@@ -1,9 +1,21 @@
 class_name OutcomeScreen
 extends Control
 
-## Reusable Outcome Screen presentation layer for both Victory and Game Over.
-## Supports calling set_outcome() before or after entering the scene tree.
-## Navigation and session state are owned externally by the session controller.
+## Reusable Outcome Screen presentation layer for both Victory and Defeat (ASSET-12).
+## Reproduces Akbar's Figma storyboard (`Stage UI 29:9` -> `Result 125:7`):
+##   - Victory: 125:33 -> 125:97 -> 128:173 -> 129:217 (with Quinta joyful portrait
+##     105:26, laughing mascot 56:8, and sequential "VICTORY!" bounce-in arc).
+##   - Defeat:  125:133 -> 125:153 -> 129:245 (with black inner vignette, background
+##     zoom, and Quinta 105:28 temporary development fallback expression until a
+##     dedicated artist-authored Defeat expression arrives).
+##
+## Provenance & Policy Guardrails:
+##   - Unverified easel asset `57945.png` (`download 1`/`download 2`) is strictly excluded.
+##   - `outcome_panel_texture` provides a drop-in slot for an approved human-authored easel
+##     asset; while null, the screen retains Godot's bare unstyled native `PanelContainer`.
+##   - Does NOT fabricate gameplay HUD values (no fake HP hearts or Ult gauge proxies).
+##   - Preserves `restart_requested()`, `main_menu_requested()`, `set_outcome(is_victory)`,
+##     and all existing scene node contracts without altering SessionController or Audio.
 
 signal restart_requested()
 signal main_menu_requested()
@@ -13,49 +25,84 @@ const DEFAULT_VICTORY_TITLE: String = "Victory"
 const DEFAULT_VICTORY_MESSAGE: String = "You completed the stage. Play again or return to the main menu."
 
 const DEFAULT_DEFEAT_BADGE: String = "DEFEATED"
+## Preserves INT-03 temporary placeholder contract ("Game Over") while easel is null;
+## switches to Figma 129:265 "Defeat" automatically once an approved easel texture is assigned.
 const DEFAULT_DEFEAT_TITLE: String = "Game Over"
+const EASEL_DEFEAT_TITLE: String = "Defeat"
 const DEFAULT_DEFEAT_MESSAGE: String = "You fell in battle. Try again or return to the main menu."
 
+const NEXT_STAGE_BUTTON_TEXT: String = "Next Stage"
 const RESTART_BUTTON_TEXT: String = "Restart"
 const MAIN_MENU_BUTTON_TEXT: String = "Main Menu"
 const HINT_TEXT: String = "Up / Down or Tab to Navigate • Enter / Space to Select"
 
-const COLOR_BACKGROUND: Color = Color(0.09, 0.11, 0.15, 1.0)
-## Neutral dark scrim matching PauseMenu (Figma 82:350) when unstyled placeholder controls sit over Ivy's backdrop.
-const COLOR_NEUTRAL_SCRIM: Color = Color(0.04, 0.06, 0.10, 0.54)
-const COLOR_VICTORY_SCRIM: Color = Color(0.07, 0.13, 0.17, 0.72)
-const COLOR_DEFEAT_SCRIM: Color = Color(0.14, 0.08, 0.12, 0.80)
-const COLOR_PANEL_BG: Color = Color(0.11, 0.14, 0.21, 0.94)
-const COLOR_PANEL_SHADOW: Color = Color(0.03, 0.05, 0.09, 0.56)
-const COLOR_VICTORY_ACCENT: Color = Color(0.28, 0.90, 0.64, 1.0)
-const COLOR_VICTORY_TITLE: Color = Color(1.0, 0.95, 0.76, 1.0)
-const COLOR_DEFEAT_ACCENT: Color = Color(0.94, 0.37, 0.40, 1.0)
-const COLOR_DEFEAT_TITLE: Color = Color(0.99, 0.88, 0.88, 1.0)
-const COLOR_TITLE: Color = Color(0.96, 0.97, 0.99, 1.0)
-const COLOR_MESSAGE: Color = Color(0.86, 0.89, 0.94, 1.0)
-const COLOR_HINT: Color = Color(0.74, 0.79, 0.87, 1.0)
+const FIGMA_SIZE: Vector2 = Vector2(1920.0, 1080.0)
 
+# Official open-source Google Fonts bundled with license files under assets/fonts/.
+const FONT_PERMANENT_MARKER: FontFile = preload("res://assets/fonts/PermanentMarker-Regular.ttf")
+const FONT_KAVOON: FontFile = preload("res://assets/fonts/Kavoon-Regular.ttf")
+
+# Verified human-authored artist textures (zero AI-generated media; zero unverified easel).
 const DEFAULT_BACKDROP_TEXTURE: Texture2D = preload("res://assets/sprites/backgrounds/daytime_bg.png")
+const DEFAULT_CLOUDS_TEXTURE: Texture2D = preload("res://assets/sprites/backgrounds/daytime_clouds.png")
+const DEFAULT_VICTORY_PLAYER_TEXTURE: Texture2D = preload("res://assets/sprites/ui/outcome_player_victory.png")
+const DEFAULT_VICTORY_MASCOT_TEXTURE: Texture2D = preload("res://assets/sprites/ui/outcome_mascot_victory.png")
+## Temporary development fallback (Quinta 105:28 frowning pose) — NOT final artist-approved Defeat art.
+const TEMP_DEFEAT_PLAYER_FALLBACK_TEXTURE: Texture2D = preload("res://assets/sprites/ui/outcome_player_defeat_fallback.png")
+const DEFAULT_DEFEAT_MASCOT_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_idle.png")
 const DEFAULT_VICTORY_EMBLEM_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_ult_ready.png")
 const DEFAULT_DEFEAT_EMBLEM_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_idle.png")
+const DEFAULT_HIGHLIGHT_TEXTURE: Texture2D = preload("res://assets/sprites/ui/pause/pause_menu_highlight.png")
 
-const COLOR_PRIMARY_BG: Color = Color(0.16, 0.47, 0.40, 1.0)
-const COLOR_PRIMARY_BORDER: Color = Color(0.30, 0.78, 0.64, 1.0)
-const COLOR_PRIMARY_HOVER_BG: Color = Color(0.21, 0.57, 0.48, 1.0)
-const COLOR_PRIMARY_HOVER_BORDER: Color = Color(0.45, 0.91, 0.77, 1.0)
-const COLOR_PRIMARY_PRESSED_BG: Color = Color(0.12, 0.36, 0.31, 1.0)
+# Akbar's verified Figma Result (125:7) typography & highlight colors (used on approved easel).
+const COLOR_FIGMA_VICTORY_TITLE: Color = Color(0.9333, 0.4627, 0.3333, 1.0) # #EE7655
+const COLOR_FIGMA_DEFEAT_TITLE: Color = Color(0.6588, 0.0392, 0.0392, 1.0) # #A80A0A
+const COLOR_FIGMA_BUTTON_TEXT: Color = Color(0.4549, 0.1255, 0.1255, 1.0) # #742020
+const COLOR_FIGMA_BUTTON_ACTIVE: Color = Color(0.32, 0.06, 0.06, 1.0)
 
-const COLOR_SECONDARY_BG: Color = Color(0.19, 0.23, 0.31, 1.0)
-const COLOR_SECONDARY_BORDER: Color = Color(0.42, 0.49, 0.62, 1.0)
-const COLOR_SECONDARY_HOVER_BG: Color = Color(0.25, 0.30, 0.40, 1.0)
-const COLOR_SECONDARY_HOVER_BORDER: Color = Color(0.58, 0.67, 0.82, 1.0)
-const COLOR_SECONDARY_PRESSED_BG: Color = Color(0.15, 0.18, 0.25, 1.0)
+const COLOR_BACKGROUND: Color = Color(0.09, 0.11, 0.15, 1.0)
+const COLOR_NEUTRAL_SCRIM: Color = Color(0.04, 0.06, 0.10, 0.36)
+const COLOR_TRANSPARENT: Color = Color(0.0, 0.0, 0.0, 0.0)
 
-const COLOR_DISABLED_BG: Color = Color(0.20, 0.23, 0.28, 0.85)
-const COLOR_DISABLED_BORDER: Color = Color(0.30, 0.34, 0.40, 0.85)
-const COLOR_FOCUS_RING: Color = Color(0.98, 0.82, 0.30, 1.0)
-const COLOR_BUTTON_TEXT: Color = Color(0.98, 0.99, 1.0, 1.0)
-const COLOR_BUTTON_DISABLED_TEXT: Color = Color(0.62, 0.66, 0.72, 1.0)
+# Verified Figma 125:97 Victory - 2 curved "VICTORY!" arc coordinates (1920x1080 centers & degrees).
+# Designer annotation on 125:117 ("V"): "Bounce In untuk tiap huruf satu2".
+const VICTORY_ARC_LETTERS: Array[Dictionary] = [
+	{"char": "V", "center": Vector2(943.5, 245.7), "deg": -5.64},
+	{"char": "I", "center": Vector2(1001.3, 257.7), "deg": 14.98},
+	{"char": "C", "center": Vector2(1077.4, 283.5), "deg": 20.86},
+	{"char": "T", "center": Vector2(1147.6, 323.2), "deg": 34.38},
+	{"char": "O", "center": Vector2(1211.3, 375.8), "deg": 0.81},
+	{"char": "R", "center": Vector2(1257.1, 457.7), "deg": 26.31},
+	{"char": "Y", "center": Vector2(1302.0, 542.8), "deg": 38.46},
+	{"char": "!", "center": Vector2(1337.8, 605.1), "deg": 60.82},
+]
+
+const VICTORY_GRADIENT_SHADER_CODE: String = """
+shader_type canvas_item;
+uniform vec4 top_color : source_color = vec4(0.9412, 0.3882, 0.4549, 1.0);
+uniform vec4 bottom_color : source_color = vec4(0.9137, 0.6039, 0.1020, 1.0);
+uniform float glyph_height = 100.0;
+varying float v_local_y;
+void vertex() {
+	v_local_y = VERTEX.y;
+}
+void fragment() {
+	vec4 grad = mix(top_color, bottom_color, clamp(v_local_y / max(glyph_height, 1.0), 0.0, 1.0));
+	COLOR = vec4(grad.rgb, COLOR.a);
+}
+"""
+
+const DEFEAT_VIGNETTE_SHADER_CODE: String = """
+shader_type canvas_item;
+uniform float strength : hint_range(0.0, 1.0) = 0.0;
+void fragment() {
+	vec2 edge_px = min(UV, 1.0 - UV) * vec2(1920.0, 1080.0);
+	float fx = 1.0 - smoothstep(0.0, 96.0, edge_px.x);
+	float fy = 1.0 - smoothstep(0.0, 96.0, edge_px.y);
+	float edge_dark = clamp(1.0 - (1.0 - fx * fx) * (1.0 - fy * fy), 0.0, 1.0);
+	COLOR = vec4(0.0, 0.0, 0.0, edge_dark * 0.88 * strength);
+}
+"""
 
 const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 	&"ui_up",
@@ -67,24 +114,53 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 ]
 
 ## Default state used when running the scene standalone without calling set_outcome().
-## Toggle in Inspector to visually QA both Victory (true) and Game Over (false).
 @export var default_is_victory: bool = true
 
-## Applies legacy AI-styled StyleBoxFlat placeholder visuals when no Theme resource is assigned.
-## Disabled by default under UI-CLEANUP-01 so OutcomeScreen uses pure native Godot default
-## controls over Ivy's backdrop and Quinta's mascot art until human-authored UI designs arrive.
+## Preserved from UI-CLEANUP-01: legacy AI-designed StyleBoxFlat theme remains disabled.
 @export var apply_placeholder_theme: bool = false
 
-@export_group("Presentation Polish (VIS-12)")
-## Shows Ivy's approved daytime backdrop softly dimmed beneath the outcome scrim.
+## Preserved from VIS-12 for backward compatibility with tests and callers (0.0 disables legacy fade).
+@export_range(0.0, 0.6, 0.02, "suffix:s") var entry_fade_duration: float = 0.0
+
+## Hides Next Stage in the 1-stage MVP (no dead button).
+@export var show_next_stage_button: bool = false
+
+@export_group("Outcome Animation Timing (Editable Temporary Defaults)")
+## Enables the native Victory / Defeat storyboard intro sequence.
+@export var play_intro_animation: bool = true
+## Allows pressing Enter, Space, Escape, or Left Mouse Button to skip to the final state.
+@export var allow_skip_intro: bool = true
+
+## Victory (~2.4s total): 125:33 -> 125:97 -> 128:173 -> 129:217
+@export_range(0.05, 2.0, 0.05, "suffix:s") var victory_zoom_duration: float = 0.45
+@export_range(0.0, 1.5, 0.02, "suffix:s") var victory_letter_delay: float = 0.28
+@export_range(0.01, 0.3, 0.005, "suffix:s") var victory_letter_stagger: float = 0.065
+@export_range(0.05, 1.0, 0.02, "suffix:s") var victory_letter_bounce_duration: float = 0.34
+@export_range(0.0, 2.0, 0.05, "suffix:s") var victory_hold_duration: float = 0.35
+@export_range(0.05, 1.5, 0.05, "suffix:s") var victory_exit_duration: float = 0.40
+@export_range(0.05, 1.5, 0.05, "suffix:s") var victory_panel_rise_duration: float = 0.50
+
+## Defeat (~1.9s total): 125:133 -> 125:153 -> 129:245
+@export_range(0.05, 2.0, 0.05, "suffix:s") var defeat_collapse_duration: float = 0.65
+@export_range(0.0, 2.0, 0.05, "suffix:s") var defeat_hold_duration: float = 0.25
+@export_range(0.05, 2.0, 0.05, "suffix:s") var defeat_settle_duration: float = 0.95
+
+@export_group("Artist Assets & Replaceable Easel Slot")
 @export var use_artist_backdrop: bool = true
-## Shows Quinta's approved mascot emblem inside the outcome card (Victory vs Game Over).
 @export var show_character_accent: bool = true
 @export var backdrop_texture: Texture2D = DEFAULT_BACKDROP_TEXTURE
+@export var clouds_texture: Texture2D = DEFAULT_CLOUDS_TEXTURE
+@export var victory_player_texture: Texture2D = DEFAULT_VICTORY_PLAYER_TEXTURE
+@export var victory_mascot_texture: Texture2D = DEFAULT_VICTORY_MASCOT_TEXTURE
+## Temporary development fallback (Quinta 105:28). Replace once dedicated Defeat expression arrives.
+@export var defeat_player_texture: Texture2D = TEMP_DEFEAT_PLAYER_FALLBACK_TEXTURE
+@export var defeat_mascot_texture: Texture2D = DEFAULT_DEFEAT_MASCOT_TEXTURE
 @export var victory_emblem_texture: Texture2D = DEFAULT_VICTORY_EMBLEM_TEXTURE
 @export var defeat_emblem_texture: Texture2D = DEFAULT_DEFEAT_EMBLEM_TEXTURE
-## Brief non-blocking fade-in duration when the outcome screen enters the tree (0.0 disables).
-@export_range(0.0, 0.6, 0.02, "suffix:s") var entry_fade_duration: float = 0.0
+@export var highlight_banner_texture: Texture2D = DEFAULT_HIGHLIGHT_TEXTURE
+## Drop-in slot for an approved human-authored easel/canvas PNG once provenance is verified.
+## While null, retains Godot's bare unstyled native PanelContainer (57945.png strictly excluded).
+@export var outcome_panel_texture: Texture2D = null
 
 @export_group("Outcome Copy")
 @export var victory_badge_text: String = DEFAULT_VICTORY_BADGE
@@ -106,56 +182,131 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 
 var _is_victory: bool = true
 var _outcome_set_explicitly: bool = false
+var _intro_playing: bool = false
+var _navigation_emitted: bool = false
 
 var _background_rect: ColorRect = null
+var _safe_area_margin: Control = null
 var _content_panel: PanelContainer = null
 var _status_badge_label: Label = null
 var _outcome_title_label: Label = null
 var _outcome_message_label: Label = null
+var _next_stage_button: Button = null
 var _restart_button: Button = null
 var _main_menu_button: Button = null
 var _hint_label: Label = null
+
+var _backdrop_stage: Control = null
 var _backdrop_rect: TextureRect = null
+var _clouds_rect: TextureRect = null
+var _actor_stage: Control = null
+var _hero_actor: TextureRect = null
+var _mascot_actor: TextureRect = null
+var _victory_arc_layer: Control = null
+var _arc_labels: Array[Label] = []
+var _defeat_vignette: ColorRect = null
+var _vignette_material: ShaderMaterial = null
+var _panel_stage: Control = null
+var _easel_layer: Control = null
+var _easel_rect: TextureRect = null
+var _easel_highlight_rect: TextureRect = null
 var _emblem_rect: TextureRect = null
-var _entry_tween: Tween = null
+
+var _active_tweens: Array[Tween] = []
+var _highlight_tween: Tween = null
 
 
 func set_outcome(is_victory: bool) -> void:
 	_is_victory = is_victory
 	_outcome_set_explicitly = true
+	_navigation_emitted = false
 	if is_node_ready():
 		_refresh_outcome_display()
+		_start_or_snap_intro()
+
+
+func is_intro_playing() -> bool:
+	return _intro_playing
+
+
+func skip_intro_animation() -> void:
+	if not is_node_ready():
+		return
+	_kill_animation_tweens()
+	_intro_playing = false
+	_apply_final_resting_state()
+	_set_action_buttons_interactive(true)
+	_focus_default_control()
+	_update_easel_highlight(false)
 
 
 func _ready() -> void:
 	if not _outcome_set_explicitly:
 		_is_victory = default_is_victory
+	_navigation_emitted = false
 
 	_resolve_nodes()
-	_setup_presentation_accents()
+	_build_animation_layers()
 	_configure_controls()
-	if apply_placeholder_theme and theme == null:
-		_apply_static_placeholder_styling()
-	_refresh_outcome_display()
 	_connect_signals()
-	_focus_default_control()
-	call_deferred(&"_ensure_focus_if_unowned")
-	_play_entry_fade()
+	_refresh_outcome_display()
+	_start_or_snap_intro()
 
 
 func _exit_tree() -> void:
-	if _entry_tween != null and _entry_tween.is_valid():
-		_entry_tween.kill()
-	_entry_tween = null
+	_kill_animation_tweens()
+	_kill_highlight_tween()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
-		if is_node_ready() and is_inside_tree() and is_visible_in_tree():
+		if is_node_ready() and is_inside_tree() and is_visible_in_tree() and not _intro_playing:
 			call_deferred(&"_focus_default_control")
+	elif what == NOTIFICATION_RESIZED:
+		if is_node_ready() and not _intro_playing:
+			_apply_final_resting_state()
+
+
+func _input(event: InputEvent) -> void:
+	if not _intro_playing or not allow_skip_intro:
+		return
+	if not is_inside_tree() or not is_visible_in_tree():
+		return
+	if event.is_echo():
+		return
+
+	# Left-click or Escape skips cleanly and consumes the event so pointer/cancel
+	# inputs from ending combat never leak into Restart or Main Menu.
+	var consume_skip: bool = false
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			consume_skip = true
+	elif event is InputEventKey:
+		var key_ev: InputEventKey = event as InputEventKey
+		if key_ev.pressed and key_ev.keycode == KEY_ESCAPE:
+			consume_skip = true
+	elif event.is_action_pressed(&"ui_cancel"):
+		consume_skip = true
+
+	if consume_skip:
+		skip_intro_animation()
+		var viewport: Viewport = get_viewport()
+		if viewport != null:
+			viewport.set_input_as_handled()
+		return
+
+	# Focus navigation keys reveal the final resting panel immediately while letting
+	# Godot's GUI focus navigation proceed on the same keypress.
+	for action_name: StringName in FOCUS_RECOVERY_ACTIONS:
+		if event.is_action_pressed(action_name):
+			skip_intro_animation()
+			return
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _intro_playing:
+		return
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
 	if event.is_echo():
@@ -174,6 +325,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _resolve_nodes() -> void:
 	_background_rect = _resolve_color_rect(background_rect, "Background")
+	_safe_area_margin = find_child("SafeAreaMargin", true, false) as Control
 	_content_panel = _resolve_panel_container(content_panel, "ContentPanel")
 	_status_badge_label = _resolve_label(status_badge_label, "StatusBadgeLabel")
 	_outcome_title_label = _resolve_label(outcome_title_label, "OutcomeTitleLabel")
@@ -190,19 +342,219 @@ func _resolve_nodes() -> void:
 		push_error("OutcomeScreen: Missing required Button node named 'MainMenuButton' (or assign main_menu_button).")
 
 
+func _build_animation_layers() -> void:
+	# 1. Backdrop stage (Ivy daytime sky + clouds, zoomable on Defeat)
+	if _backdrop_stage == null:
+		_backdrop_stage = Control.new()
+		_backdrop_stage.name = "BackdropStage"
+		_backdrop_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_backdrop_stage.clip_contents = true
+		_backdrop_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_backdrop_stage.focus_mode = Control.FOCUS_NONE
+		add_child(_backdrop_stage)
+		move_child(_backdrop_stage, 0)
+
+		_backdrop_rect = TextureRect.new()
+		_backdrop_rect.name = "ArtistBackdrop"
+		_backdrop_rect.texture = backdrop_texture
+		_backdrop_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_backdrop_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_backdrop_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_backdrop_rect.focus_mode = Control.FOCUS_NONE
+		_backdrop_stage.add_child(_backdrop_rect)
+
+		_clouds_rect = TextureRect.new()
+		_clouds_rect.name = "CloudsLayer"
+		_clouds_rect.texture = clouds_texture
+		_clouds_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_clouds_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_clouds_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_clouds_rect.focus_mode = Control.FOCUS_NONE
+		_backdrop_stage.add_child(_clouds_rect)
+
+	# 2. Actor celebration / collapse stage (above Background scrim, below panel)
+	var insert_idx: int = _safe_area_margin.get_index() if _safe_area_margin != null else get_child_count()
+	if _actor_stage == null:
+		_actor_stage = Control.new()
+		_actor_stage.name = "ActorStage"
+		_actor_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_actor_stage.clip_contents = true
+		_actor_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_actor_stage.focus_mode = Control.FOCUS_NONE
+		add_child(_actor_stage)
+		move_child(_actor_stage, insert_idx)
+		insert_idx += 1
+
+		_mascot_actor = TextureRect.new()
+		_mascot_actor.name = "OutcomeMascotActor"
+		_mascot_actor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_mascot_actor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_mascot_actor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_mascot_actor.focus_mode = Control.FOCUS_NONE
+		_actor_stage.add_child(_mascot_actor)
+
+		_hero_actor = TextureRect.new()
+		_hero_actor.name = "OutcomeHeroActor"
+		_hero_actor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_hero_actor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_hero_actor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hero_actor.focus_mode = Control.FOCUS_NONE
+		_actor_stage.add_child(_hero_actor)
+
+	# 3. Curved "VICTORY!" bounce-in letter layer (Figma 125:97)
+	if _victory_arc_layer == null:
+		_victory_arc_layer = Control.new()
+		_victory_arc_layer.name = "VictoryArcLayer"
+		_victory_arc_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_victory_arc_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_victory_arc_layer.focus_mode = Control.FOCUS_NONE
+		add_child(_victory_arc_layer)
+		move_child(_victory_arc_layer, insert_idx)
+		insert_idx += 1
+
+		var grad_shader: Shader = Shader.new()
+		grad_shader.code = VICTORY_GRADIENT_SHADER_CODE
+		_arc_labels.clear()
+		for spec: Dictionary in VICTORY_ARC_LETTERS:
+			var ch: String = str(spec["char"])
+			var lbl: Label = Label.new()
+			lbl.name = "VictoryLetter_%s" % ("Bang" if ch == "!" else ch)
+			lbl.text = ch
+			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lbl.focus_mode = Control.FOCUS_NONE
+			lbl.add_theme_font_override(&"font", FONT_PERMANENT_MARKER)
+			lbl.add_theme_font_size_override(&"font_size", 85)
+			var mat: ShaderMaterial = ShaderMaterial.new()
+			mat.shader = grad_shader
+			mat.set_shader_parameter(&"glyph_height", 108.0)
+			lbl.material = mat
+			_victory_arc_layer.add_child(lbl)
+			_arc_labels.append(lbl)
+
+	# 4. Defeat inner black vignette (Figma 125:153 & 129:245)
+	if _defeat_vignette == null:
+		_defeat_vignette = ColorRect.new()
+		_defeat_vignette.name = "DefeatVignette"
+		_defeat_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_defeat_vignette.color = Color.WHITE
+		_defeat_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_defeat_vignette.focus_mode = Control.FOCUS_NONE
+		var vig_shader: Shader = Shader.new()
+		vig_shader.code = DEFEAT_VIGNETTE_SHADER_CODE
+		_vignette_material = ShaderMaterial.new()
+		_vignette_material.shader = vig_shader
+		_vignette_material.set_shader_parameter(&"strength", 0.0)
+		_defeat_vignette.material = _vignette_material
+		add_child(_defeat_vignette)
+		move_child(_defeat_vignette, insert_idx)
+		insert_idx += 1
+
+	# 5. Non-anchored PanelStage wrapper (holds EaselLayer + SafeAreaMargin so scaling/sliding
+	# never fights MarginContainer anchors or stretches CenterContainer height).
+	if _panel_stage == null:
+		var vp: Vector2 = _viewport_dim()
+		_panel_stage = Control.new()
+		_panel_stage.name = "PanelStage"
+		_panel_stage.position = Vector2.ZERO
+		_panel_stage.size = vp
+		_panel_stage.pivot_offset = vp * 0.5
+		_panel_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_panel_stage.focus_mode = Control.FOCUS_NONE
+		add_child(_panel_stage)
+		move_child(_panel_stage, insert_idx)
+
+		_easel_layer = Control.new()
+		_easel_layer.name = "EaselLayer"
+		_easel_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_easel_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_easel_layer.focus_mode = Control.FOCUS_NONE
+		_easel_layer.visible = false
+		_panel_stage.add_child(_easel_layer)
+
+		_easel_rect = TextureRect.new()
+		_easel_rect.name = "OutcomeEaselTexture"
+		_easel_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_easel_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_easel_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_easel_rect.focus_mode = Control.FOCUS_NONE
+		_easel_layer.add_child(_easel_rect)
+
+		_easel_highlight_rect = TextureRect.new()
+		_easel_highlight_rect.name = "OutcomeButtonHighlight"
+		_easel_highlight_rect.texture = highlight_banner_texture
+		_easel_highlight_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_easel_highlight_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_easel_highlight_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_easel_highlight_rect.focus_mode = Control.FOCUS_NONE
+		_easel_highlight_rect.visible = false
+		_easel_layer.add_child(_easel_highlight_rect)
+
+		if _safe_area_margin != null and _safe_area_margin.get_parent() == self:
+			remove_child(_safe_area_margin)
+			_panel_stage.add_child(_safe_area_margin)
+			_safe_area_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	# Keep Mascot in front of Hero's upright paintbrush handle during Victory celebration.
+	if _actor_stage != null and _mascot_actor != null:
+		_actor_stage.move_child(_mascot_actor, _actor_stage.get_child_count() - 1)
+
+	# 6. Preserved OutcomeEmblem inside ContentVBox (shown on temporary native panel)
+	if show_character_accent and _emblem_rect == null:
+		var vbox: Node = find_child("ContentVBox", true, false)
+		if vbox is VBoxContainer:
+			_emblem_rect = TextureRect.new()
+			_emblem_rect.name = "OutcomeEmblem"
+			_emblem_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_emblem_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_emblem_rect.custom_minimum_size = Vector2(76.0, 76.0)
+			_emblem_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			_emblem_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_emblem_rect.focus_mode = Control.FOCUS_NONE
+			vbox.add_child(_emblem_rect)
+			vbox.move_child(_emblem_rect, 0)
+
+	# 7. Hidden NextStageButton slot (hidden by default in 1-stage MVP)
+	if _next_stage_button == null:
+		var button_group: Node = find_child("ButtonGroup", true, false)
+		if button_group is VBoxContainer:
+			_next_stage_button = Button.new()
+			_next_stage_button.name = "NextStageButton"
+			_next_stage_button.text = NEXT_STAGE_BUTTON_TEXT
+			_next_stage_button.disabled = true
+			_next_stage_button.focus_mode = Control.FOCUS_NONE
+			_next_stage_button.visible = false
+			button_group.add_child(_next_stage_button)
+			button_group.move_child(_next_stage_button, 0)
+
+
 func _configure_controls() -> void:
+	if _outcome_title_label != null:
+		_outcome_title_label.add_theme_font_override(&"font", FONT_PERMANENT_MARKER)
+		_outcome_title_label.add_theme_font_size_override(&"font_size", 64)
+
 	if _hint_label != null and _hint_label.text.strip_edges().is_empty():
 		_hint_label.text = HINT_TEXT
 
+	if _next_stage_button != null:
+		_next_stage_button.add_theme_font_override(&"font", FONT_KAVOON)
+		_next_stage_button.add_theme_font_size_override(&"font_size", 28)
+		_next_stage_button.visible = show_next_stage_button and _is_victory
+		_next_stage_button.disabled = true
+		_next_stage_button.focus_mode = Control.FOCUS_NONE
+
 	if _restart_button != null:
-		if _restart_button.text.strip_edges().is_empty():
-			_restart_button.text = RESTART_BUTTON_TEXT
+		_restart_button.text = RESTART_BUTTON_TEXT
+		_restart_button.add_theme_font_override(&"font", FONT_KAVOON)
+		_restart_button.add_theme_font_size_override(&"font_size", 28)
 		_restart_button.focus_mode = Control.FOCUS_ALL
 		_restart_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	if _main_menu_button != null:
-		if _main_menu_button.text.strip_edges().is_empty():
-			_main_menu_button.text = MAIN_MENU_BUTTON_TEXT
+		_main_menu_button.text = MAIN_MENU_BUTTON_TEXT
+		_main_menu_button.add_theme_font_override(&"font", FONT_KAVOON)
+		_main_menu_button.add_theme_font_size_override(&"font_size", 28)
 		_main_menu_button.focus_mode = Control.FOCUS_ALL
 		_main_menu_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -222,198 +574,503 @@ func _configure_controls() -> void:
 
 
 func _connect_signals() -> void:
-	if _restart_button != null and not _restart_button.pressed.is_connected(_on_restart_button_pressed):
-		_restart_button.pressed.connect(_on_restart_button_pressed)
-	if _main_menu_button != null and not _main_menu_button.pressed.is_connected(_on_main_menu_button_pressed):
-		_main_menu_button.pressed.connect(_on_main_menu_button_pressed)
-
-
-func _apply_static_placeholder_styling() -> void:
-	if _background_rect != null:
-		_background_rect.color = COLOR_BACKGROUND
-
-	if _outcome_title_label != null:
-		_outcome_title_label.add_theme_color_override(&"font_color", COLOR_TITLE)
-
-	if _outcome_message_label != null:
-		_outcome_message_label.add_theme_color_override(&"font_color", COLOR_MESSAGE)
-
-	if _hint_label != null:
-		_hint_label.add_theme_color_override(&"font_color", COLOR_HINT)
-
 	if _restart_button != null:
-		_apply_button_styles(
-			_restart_button,
-			COLOR_PRIMARY_BG,
-			COLOR_PRIMARY_BORDER,
-			COLOR_PRIMARY_HOVER_BG,
-			COLOR_PRIMARY_HOVER_BORDER,
-			COLOR_PRIMARY_PRESSED_BG
-		)
-
+		if not _restart_button.pressed.is_connected(_on_restart_button_pressed):
+			_restart_button.pressed.connect(_on_restart_button_pressed)
+		if not _restart_button.focus_entered.is_connected(_on_button_highlight_changed):
+			_restart_button.focus_entered.connect(_on_button_highlight_changed)
+		if not _restart_button.mouse_entered.is_connected(_on_button_mouse_entered.bind(_restart_button)):
+			_restart_button.mouse_entered.connect(_on_button_mouse_entered.bind(_restart_button))
 	if _main_menu_button != null:
-		_apply_button_styles(
-			_main_menu_button,
-			COLOR_SECONDARY_BG,
-			COLOR_SECONDARY_BORDER,
-			COLOR_SECONDARY_HOVER_BG,
-			COLOR_SECONDARY_HOVER_BORDER,
-			COLOR_SECONDARY_PRESSED_BG
-		)
+		if not _main_menu_button.pressed.is_connected(_on_main_menu_button_pressed):
+			_main_menu_button.pressed.connect(_on_main_menu_button_pressed)
+		if not _main_menu_button.focus_entered.is_connected(_on_button_highlight_changed):
+			_main_menu_button.focus_entered.connect(_on_button_highlight_changed)
+		if not _main_menu_button.mouse_entered.is_connected(_on_button_mouse_entered.bind(_main_menu_button)):
+			_main_menu_button.mouse_entered.connect(_on_button_mouse_entered.bind(_main_menu_button))
 
 
 func _refresh_outcome_display() -> void:
+	var has_approved_easel: bool = outcome_panel_texture != null
 	var badge_text: String = victory_badge_text if _is_victory else defeat_badge_text
-	var title_text: String = victory_title_text if _is_victory else defeat_title_text
+	var resolved_defeat_title: String = EASEL_DEFEAT_TITLE if has_approved_easel else defeat_title_text
+	var title_text: String = victory_title_text if _is_victory else resolved_defeat_title
 	var message_text: String = victory_message_text if _is_victory else defeat_message_text
 
 	if _status_badge_label != null:
 		_status_badge_label.text = badge_text
+		_status_badge_label.visible = not has_approved_easel
 	if _outcome_title_label != null:
 		_outcome_title_label.text = title_text
+		if has_approved_easel:
+			_outcome_title_label.add_theme_color_override(
+				&"font_color",
+				COLOR_FIGMA_VICTORY_TITLE if _is_victory else COLOR_FIGMA_DEFEAT_TITLE
+			)
+		elif _outcome_title_label.has_theme_color_override(&"font_color"):
+			_outcome_title_label.remove_theme_color_override(&"font_color")
 	if _outcome_message_label != null:
 		_outcome_message_label.text = message_text
+		_outcome_message_label.visible = not has_approved_easel
+	if _hint_label != null:
+		_hint_label.visible = not has_approved_easel
+	if _next_stage_button != null:
+		_next_stage_button.visible = show_next_stage_button and _is_victory
 
 	if _backdrop_rect != null:
 		_backdrop_rect.visible = use_artist_backdrop and backdrop_texture != null
 		_backdrop_rect.texture = backdrop_texture
+	if _clouds_rect != null:
+		_clouds_rect.visible = use_artist_backdrop and clouds_texture != null
+		_clouds_rect.texture = clouds_texture
+
+	if _hero_actor != null:
+		_hero_actor.texture = victory_player_texture if _is_victory else defeat_player_texture
+	if _mascot_actor != null:
+		_mascot_actor.texture = victory_mascot_texture if _is_victory else defeat_mascot_texture
 
 	if _emblem_rect != null:
 		var emblem_tex: Texture2D = victory_emblem_texture if _is_victory else defeat_emblem_texture
-		_emblem_rect.visible = show_character_accent and emblem_tex != null
+		_emblem_rect.visible = (not has_approved_easel) and show_character_accent and emblem_tex != null
 		_emblem_rect.texture = emblem_tex
 		_emblem_rect.modulate = Color.WHITE
 
-	if apply_placeholder_theme and theme == null:
-		var accent_color: Color = COLOR_VICTORY_ACCENT if _is_victory else COLOR_DEFEAT_ACCENT
-		if _background_rect != null:
-			if use_artist_backdrop and backdrop_texture != null:
-				_background_rect.color = COLOR_VICTORY_SCRIM if _is_victory else COLOR_DEFEAT_SCRIM
-			else:
-				_background_rect.color = COLOR_BACKGROUND
-		if _status_badge_label != null:
-			_status_badge_label.add_theme_color_override(&"font_color", accent_color)
-		if _outcome_title_label != null:
-			_outcome_title_label.add_theme_color_override(
-				&"font_color",
-				COLOR_VICTORY_TITLE if _is_victory else COLOR_DEFEAT_TITLE
-			)
-		if _content_panel != null:
-			var panel_style: StyleBoxFlat = _make_style_box(
-				COLOR_PANEL_BG,
-				accent_color,
-				2,
-				14,
-				0
-			)
-			panel_style.shadow_color = COLOR_PANEL_SHADOW
-			panel_style.shadow_size = 18
-			panel_style.shadow_offset = Vector2(0.0, 6.0)
-			_content_panel.add_theme_stylebox_override(&"panel", panel_style)
-	elif _background_rect != null and use_artist_backdrop and backdrop_texture != null:
-		_background_rect.color = COLOR_NEUTRAL_SCRIM
+	if _background_rect != null:
+		if use_artist_backdrop and backdrop_texture != null:
+			_background_rect.color = COLOR_TRANSPARENT if _is_victory else Color(0.0, 0.0, 0.0, 0.0)
+		else:
+			_background_rect.color = COLOR_BACKGROUND
+
+	_sync_panel_mode(has_approved_easel)
 
 
-func _setup_presentation_accents() -> void:
-	if use_artist_backdrop and backdrop_texture != null and _backdrop_rect == null:
-		_backdrop_rect = TextureRect.new()
-		_backdrop_rect.name = "ArtistBackdrop"
-		_backdrop_rect.texture = backdrop_texture
-		_backdrop_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_backdrop_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		_backdrop_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_backdrop_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_backdrop_rect.focus_mode = Control.FOCUS_NONE
-		add_child(_backdrop_rect)
-		move_child(_backdrop_rect, 0)
+func _sync_panel_mode(has_approved_easel: bool) -> void:
+	if _easel_layer != null:
+		_easel_layer.visible = has_approved_easel
+	if _easel_rect != null:
+		_easel_rect.texture = outcome_panel_texture
 
-	if show_character_accent and _emblem_rect == null:
-		var vbox: Node = find_child("ContentVBox", true, false)
-		if vbox is VBoxContainer:
-			_emblem_rect = TextureRect.new()
-			_emblem_rect.name = "OutcomeEmblem"
-			_emblem_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			_emblem_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			_emblem_rect.custom_minimum_size = Vector2(76.0, 76.0)
-			_emblem_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			_emblem_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_emblem_rect.focus_mode = Control.FOCUS_NONE
-			vbox.add_child(_emblem_rect)
-			vbox.move_child(_emblem_rect, 0)
+	if _content_panel != null:
+		if has_approved_easel:
+			var empty_box: StyleBoxEmpty = StyleBoxEmpty.new()
+			_content_panel.add_theme_stylebox_override(&"panel", empty_box)
+		elif _content_panel.has_theme_stylebox_override(&"panel"):
+			_content_panel.remove_theme_stylebox_override(&"panel")
+
+	var action_buttons: Array[Button] = [_restart_button, _main_menu_button]
+	for btn: Button in action_buttons:
+		if btn == null:
+			continue
+		if has_approved_easel:
+			var empty_btn: StyleBoxEmpty = StyleBoxEmpty.new()
+			btn.add_theme_stylebox_override(&"normal", empty_btn)
+			btn.add_theme_stylebox_override(&"hover", empty_btn)
+			btn.add_theme_stylebox_override(&"pressed", empty_btn)
+			btn.add_theme_stylebox_override(&"focus", empty_btn)
+			btn.add_theme_color_override(&"font_color", COLOR_FIGMA_BUTTON_TEXT)
+			btn.add_theme_color_override(&"font_hover_color", COLOR_FIGMA_BUTTON_ACTIVE)
+			btn.add_theme_color_override(&"font_focus_color", COLOR_FIGMA_BUTTON_ACTIVE)
+			btn.add_theme_color_override(&"font_pressed_color", COLOR_FIGMA_BUTTON_ACTIVE)
+		else:
+			for style_key: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+				if btn.has_theme_stylebox_override(style_key):
+					btn.remove_theme_stylebox_override(style_key)
+			for color_key: StringName in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color"]:
+				if btn.has_theme_color_override(color_key):
+					btn.remove_theme_color_override(color_key)
 
 
-func _play_entry_fade() -> void:
-	if entry_fade_duration <= 0.001 or _content_panel == null or not is_inside_tree():
+func _start_or_snap_intro() -> void:
+	_kill_animation_tweens()
+	if not play_intro_animation or not is_inside_tree():
+		_intro_playing = false
+		_apply_final_resting_state()
+		_set_action_buttons_interactive(true)
+		_focus_default_control()
+		call_deferred(&"_ensure_focus_if_unowned")
 		return
-	if _entry_tween != null and _entry_tween.is_valid():
-		_entry_tween.kill()
-	_content_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
-	_entry_tween = create_tween()
-	_entry_tween.tween_property(
-		_content_panel,
-		"modulate:a",
-		1.0,
-		entry_fade_duration
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	_intro_playing = true
+	_set_action_buttons_interactive(false)
+	_focus_default_control()
+	call_deferred(&"_ensure_focus_if_unowned")
+	if _is_victory:
+		_play_victory_storyboard()
+	else:
+		_play_defeat_storyboard()
 
 
-func _apply_button_styles(
-	button: Button,
-	normal_bg: Color,
-	normal_border: Color,
-	hover_bg: Color,
-	hover_border: Color,
-	pressed_bg: Color
-) -> void:
-	button.add_theme_stylebox_override(
-		&"normal",
-		_make_style_box(normal_bg, normal_border, 2, 8, 0)
+func _viewport_dim() -> Vector2:
+	if size.x > 16.0 and size.y > 16.0:
+		return size
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var v_size: Vector2 = vp.get_visible_rect().size
+		if v_size.x > 16.0 and v_size.y > 16.0:
+			return v_size
+	return Vector2(1280.0, 720.0)
+
+
+func _from_figma_pos(figma_pos: Vector2) -> Vector2:
+	var vp: Vector2 = _viewport_dim()
+	return Vector2(figma_pos.x * vp.x / FIGMA_SIZE.x, figma_pos.y * vp.y / FIGMA_SIZE.y)
+
+
+func _from_figma_size(figma_sz: Vector2) -> Vector2:
+	var vp: Vector2 = _viewport_dim()
+	return Vector2(figma_sz.x * vp.x / FIGMA_SIZE.x, figma_sz.y * vp.y / FIGMA_SIZE.y)
+
+
+func _layout_backdrop_default() -> void:
+	var vp: Vector2 = _viewport_dim()
+	if _backdrop_rect != null:
+		_backdrop_rect.position = _from_figma_pos(Vector2(-14.0, -7.0))
+		_backdrop_rect.size = _from_figma_size(Vector2(2145.0, 1207.0))
+	if _clouds_rect != null:
+		# daytime_clouds.png is already a full-width feathered 1280x440 sky strip; span full width seamlessly.
+		_clouds_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_clouds_rect.position = Vector2(0.0, -vp.y * 0.02)
+		_clouds_rect.size = Vector2(vp.x, vp.y * 0.62)
+
+
+func _layout_backdrop_defeat_zoomed() -> void:
+	var vp: Vector2 = _viewport_dim()
+	if _backdrop_rect != null:
+		_backdrop_rect.position = _from_figma_pos(Vector2(-198.0, 2.0))
+		_backdrop_rect.size = _from_figma_size(Vector2(2513.0, 1413.0))
+	if _clouds_rect != null:
+		_clouds_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_clouds_rect.position = Vector2(-vp.x * 0.085, -vp.y * 0.06)
+		_clouds_rect.size = Vector2(vp.x * 1.17, vp.y * 0.725)
+
+
+func _layout_victory_arc_letters() -> void:
+	var vp: Vector2 = _viewport_dim()
+	var scale_y: float = vp.y / FIGMA_SIZE.y
+	var fsize: int = maxi(int(round(128.0 * scale_y)), 16)
+	var box_size: Vector2 = _from_figma_size(Vector2(168.0, 190.0))
+	for i: int in range(mini(_arc_labels.size(), VICTORY_ARC_LETTERS.size())):
+		var lbl: Label = _arc_labels[i]
+		var spec: Dictionary = VICTORY_ARC_LETTERS[i]
+		var center_pos: Vector2 = _from_figma_pos(spec["center"] as Vector2)
+		lbl.add_theme_font_size_override(&"font_size", fsize)
+		lbl.size = box_size
+		lbl.pivot_offset = box_size * 0.5
+		lbl.position = center_pos - box_size * 0.5
+		lbl.rotation_degrees = float(spec["deg"])
+		if lbl.material is ShaderMaterial:
+			(lbl.material as ShaderMaterial).set_shader_parameter(&"glyph_height", box_size.y)
+
+
+func _layout_easel_rect(is_victory: bool) -> void:
+	if _easel_rect == null:
+		return
+	var top_y: float = -7.0 if is_victory else -55.0
+	_easel_rect.position = _from_figma_pos(Vector2(461.0, top_y))
+	_easel_rect.size = _from_figma_size(Vector2(998.0, 1398.0))
+
+
+func _get_panel_anim_nodes() -> Array[Control]:
+	var nodes: Array[Control] = []
+	if _panel_stage != null:
+		var vp: Vector2 = _viewport_dim()
+		_panel_stage.size = vp
+		_panel_stage.pivot_offset = vp * 0.5
+		if _safe_area_margin != null:
+			_safe_area_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		nodes.append(_panel_stage)
+	return nodes
+
+
+func _play_victory_storyboard() -> void:
+	var vp: Vector2 = _viewport_dim()
+	_layout_backdrop_default()
+	_layout_victory_arc_letters()
+	_layout_easel_rect(true)
+	_set_vignette_strength(0.0)
+
+	if _actor_stage != null:
+		_actor_stage.visible = true
+	if _victory_arc_layer != null:
+		_victory_arc_layer.visible = true
+		_victory_arc_layer.modulate = Color.WHITE
+
+	# Victory - 1 (125:33) starting Hero & Mascot placement
+	if _hero_actor != null:
+		_hero_actor.visible = true
+		_hero_actor.rotation_degrees = 0.0
+		_hero_actor.scale = Vector2.ONE
+		_hero_actor.position = _from_figma_pos(Vector2(802.0, 344.0))
+		_hero_actor.size = _from_figma_size(Vector2(315.0, 458.0))
+		_hero_actor.pivot_offset = _hero_actor.size * 0.5
+	if _mascot_actor != null:
+		_mascot_actor.visible = true
+		_mascot_actor.rotation_degrees = 0.0
+		_mascot_actor.scale = Vector2.ONE
+		_mascot_actor.position = _from_figma_pos(Vector2(1035.0, 303.0))
+		_mascot_actor.size = _from_figma_size(Vector2(163.0, 163.0))
+		_mascot_actor.pivot_offset = _mascot_actor.size * 0.5
+
+	for lbl: Label in _arc_labels:
+		lbl.scale = Vector2.ZERO
+		lbl.modulate = Color(1.0, 1.0, 1.0, 0.0)
+
+	# Pre-stage Outcome panel below bottom edge (matching 128:173 -> 129:217 scale 0.585 -> 1.0)
+	for panel_node: Control in _get_panel_anim_nodes():
+		panel_node.pivot_offset = vp * 0.5
+		panel_node.position = Vector2(0.0, vp.y * 0.92)
+		panel_node.scale = Vector2(0.585, 0.585)
+		panel_node.modulate = Color(1.0, 1.0, 1.0, 0.0)
+
+	# Beat 1 (125:33 -> 125:97): Hero & Mascot joyful zoom into celebration pose
+	var zoom_tween: Tween = _spawn_tween()
+	zoom_tween.set_parallel(true)
+	if _hero_actor != null:
+		zoom_tween.tween_property(_hero_actor, "position", _from_figma_pos(Vector2(591.0, 348.0)), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		zoom_tween.tween_property(_hero_actor, "size", _from_figma_size(Vector2(717.0, 1043.0)), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _mascot_actor != null:
+		zoom_tween.tween_property(_mascot_actor, "position", _from_figma_pos(Vector2(312.0, 36.0)), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		zoom_tween.tween_property(_mascot_actor, "size", _from_figma_size(Vector2(602.0, 602.0)), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	# Beat 2 (125:97): Sequential "Bounce In untuk tiap huruf satu2" across V-I-C-T-O-R-Y-!
+	for i: int in range(_arc_labels.size()):
+		var lbl: Label = _arc_labels[i]
+		var lt: Tween = _spawn_tween()
+		lt.tween_interval(victory_letter_delay + float(i) * victory_letter_stagger)
+		lt.tween_property(lbl, "modulate:a", 1.0, minf(0.10, victory_letter_bounce_duration))
+		lt.parallel().tween_property(lbl, "scale", Vector2.ONE, victory_letter_bounce_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	var letters_end: float = maxf(
+		victory_zoom_duration,
+		victory_letter_delay + float(maxi(_arc_labels.size() - 1, 0)) * victory_letter_stagger + victory_letter_bounce_duration
 	)
-	button.add_theme_stylebox_override(
-		&"hover",
-		_make_style_box(hover_bg, hover_border, 2, 8, 0)
-	)
-	button.add_theme_stylebox_override(
-		&"pressed",
-		_make_style_box(pressed_bg, normal_border, 2, 8, 0)
-	)
-	button.add_theme_stylebox_override(
-		&"disabled",
-		_make_style_box(COLOR_DISABLED_BG, COLOR_DISABLED_BORDER, 2, 8, 0)
-	)
 
-	var focus_style: StyleBoxFlat = _make_style_box(
-		Color(0.0, 0.0, 0.0, 0.0),
-		COLOR_FOCUS_RING,
-		3,
-		10,
-		4
-	)
-	focus_style.draw_center = false
-	button.add_theme_stylebox_override(&"focus", focus_style)
+	# Beat 3 & 4 (125:97 -> 128:173 -> 129:217): Actors exit right, arc fades, panel rises & scales in
+	var seq: Tween = _spawn_tween()
+	seq.tween_interval(letters_end + victory_hold_duration)
 
-	button.add_theme_color_override(&"font_color", COLOR_BUTTON_TEXT)
-	button.add_theme_color_override(&"font_hover_color", COLOR_BUTTON_TEXT)
-	button.add_theme_color_override(&"font_focus_color", COLOR_BUTTON_TEXT)
-	button.add_theme_color_override(&"font_pressed_color", COLOR_BUTTON_TEXT)
-	button.add_theme_color_override(&"font_disabled_color", COLOR_BUTTON_DISABLED_TEXT)
+	# Slide Hero & Mascot off right edge + fade out arc (128:173)
+	if _hero_actor != null:
+		seq.tween_property(_hero_actor, "position", _from_figma_pos(Vector2(2069.0, 348.0)), victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if _mascot_actor != null:
+		seq.parallel().tween_property(_mascot_actor, "position", _from_figma_pos(Vector2(1790.0, 36.0)), victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if _victory_arc_layer != null:
+		seq.parallel().tween_property(_victory_arc_layer, "modulate:a", 0.0, victory_exit_duration * 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+	# Rise & scale panel from off-bottom to resting center (129:217)
+	var first_panel: bool = true
+	for panel_node: Control in _get_panel_anim_nodes():
+		if first_panel:
+			seq.tween_property(panel_node, "position", Vector2.ZERO, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			first_panel = false
+		else:
+			seq.parallel().tween_property(panel_node, "position", Vector2.ZERO, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(panel_node, "scale", Vector2.ONE, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(panel_node, "modulate:a", 1.0, victory_panel_rise_duration * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	seq.tween_callback(_on_intro_finished)
 
 
-func _make_style_box(
-	bg_color: Color,
-	border_color: Color,
-	border_width: int,
-	corner_radius: int,
-	expand_margin: int
-) -> StyleBoxFlat:
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = bg_color
-	style.border_color = border_color
-	style.set_border_width_all(border_width)
-	style.set_corner_radius_all(corner_radius)
-	if expand_margin > 0:
-		style.set_expand_margin_all(float(expand_margin))
-	return style
+func _play_defeat_storyboard() -> void:
+	var vp: Vector2 = _viewport_dim()
+	_layout_backdrop_default()
+	_layout_easel_rect(false)
+	_set_vignette_strength(0.0)
+
+	if _victory_arc_layer != null:
+		_victory_arc_layer.visible = false
+	if _actor_stage != null:
+		_actor_stage.visible = true
+
+	# Defeat - 1 (125:133) starting Hero & Mascot positions
+	# Defeat fallback portrait is 1:1 (512x512) to preserve wide horizontal brush without clipping;
+	# size to matching 458x458 box centered on Hero's Figma 125:136 center (959.5, 573).
+	var hero_start_sz: Vector2 = _from_figma_size(Vector2(458.0, 458.0))
+	var hero_collapse_pos: Vector2 = _from_figma_pos(Vector2(865.0, 1014.6)) - hero_start_sz * 0.5
+	var hero_off_pos: Vector2 = _from_figma_pos(Vector2(863.0, 1373.2)) - hero_start_sz * 0.5
+
+	if _hero_actor != null:
+		_hero_actor.visible = true
+		_hero_actor.scale = Vector2.ONE
+		_hero_actor.size = hero_start_sz
+		_hero_actor.pivot_offset = hero_start_sz * 0.5
+		_hero_actor.position = _from_figma_pos(Vector2(959.5, 573.0)) - hero_start_sz * 0.5
+		_hero_actor.rotation_degrees = 0.0
+
+	var mascot_start_sz: Vector2 = _from_figma_size(Vector2(163.0, 163.0))
+	var mascot_collapse_pos: Vector2 = _from_figma_pos(Vector2(1058.4, 828.4)) - mascot_start_sz * 0.5
+	var mascot_off_pos: Vector2 = _from_figma_pos(Vector2(1087.3, 1157.1)) - mascot_start_sz * 0.5
+
+	if _mascot_actor != null:
+		_mascot_actor.visible = true
+		_mascot_actor.scale = Vector2.ONE
+		_mascot_actor.size = mascot_start_sz
+		_mascot_actor.pivot_offset = mascot_start_sz * 0.5
+		_mascot_actor.position = _from_figma_pos(Vector2(1035.0, 303.0))
+		_mascot_actor.rotation_degrees = 0.0
+
+	# Pre-stage Outcome panel below viewport at oversized 1.43x scale (Figma 129:272 -> 129:264)
+	for panel_node: Control in _get_panel_anim_nodes():
+		panel_node.pivot_offset = vp * 0.5
+		panel_node.position = Vector2(0.0, vp.y * 0.96)
+		panel_node.scale = Vector2(1.43, 1.43)
+		panel_node.modulate = Color(1.0, 1.0, 1.0, 0.0)
+
+	var seq: Tween = _spawn_tween()
+
+	# Beat 1 (125:133 -> 125:153): Vignette fades in; Hero collapses (-72.31 deg); Mascot drops (+13.58 deg)
+	seq.tween_method(_set_vignette_strength, 0.0, 1.0, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if _hero_actor != null:
+		seq.parallel().tween_property(_hero_actor, "position", hero_collapse_pos, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		seq.parallel().tween_property(_hero_actor, "rotation_degrees", -72.31, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if _mascot_actor != null:
+		seq.parallel().tween_property(_mascot_actor, "position", mascot_collapse_pos, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		seq.parallel().tween_property(_mascot_actor, "rotation_degrees", 13.58, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+	seq.tween_interval(defeat_hold_duration)
+
+	# Beat 2 (125:153 -> 129:245): Background/clouds zoom ~1.17x, actors drop off-bottom, panel rises & settles 1.43x -> 1.0x
+	var started_beat2: bool = false
+	if _backdrop_rect != null:
+		seq.tween_property(_backdrop_rect, "position", _from_figma_pos(Vector2(-198.0, 2.0)), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(_backdrop_rect, "size", _from_figma_size(Vector2(2513.0, 1413.0)), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		started_beat2 = true
+	if _clouds_rect != null:
+		if started_beat2:
+			seq.parallel().tween_property(_clouds_rect, "position", Vector2(-vp.x * 0.085, -vp.y * 0.06), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		else:
+			seq.tween_property(_clouds_rect, "position", Vector2(-vp.x * 0.085, -vp.y * 0.06), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			started_beat2 = true
+		seq.parallel().tween_property(_clouds_rect, "size", Vector2(vp.x * 1.17, vp.y * 0.725), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	if _hero_actor != null:
+		seq.parallel().tween_property(_hero_actor, "position", hero_off_pos, defeat_settle_duration * 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		seq.parallel().tween_property(_hero_actor, "scale", Vector2(1.16, 1.16), defeat_settle_duration * 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if _mascot_actor != null:
+		seq.parallel().tween_property(_mascot_actor, "position", mascot_off_pos, defeat_settle_duration * 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		seq.parallel().tween_property(_mascot_actor, "scale", Vector2(1.16, 1.16), defeat_settle_duration * 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+	for panel_node: Control in _get_panel_anim_nodes():
+		if started_beat2:
+			seq.parallel().tween_property(panel_node, "position", Vector2.ZERO, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		else:
+			seq.tween_property(panel_node, "position", Vector2.ZERO, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			started_beat2 = true
+		seq.parallel().tween_property(panel_node, "scale", Vector2.ONE, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(panel_node, "modulate:a", 1.0, defeat_settle_duration * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	seq.tween_callback(_on_intro_finished)
+
+
+func _on_intro_finished() -> void:
+	_intro_playing = false
+	_apply_final_resting_state()
+	_set_action_buttons_interactive(true)
+	_focus_default_control()
+	_update_easel_highlight(false)
+
+
+func _apply_final_resting_state() -> void:
+	var vp: Vector2 = _viewport_dim()
+	if _is_victory:
+		_layout_backdrop_default()
+		_set_vignette_strength(0.0)
+	else:
+		_layout_backdrop_defeat_zoomed()
+		_set_vignette_strength(1.0)
+
+	_layout_easel_rect(_is_victory)
+
+	if _actor_stage != null:
+		_actor_stage.visible = false
+	if _victory_arc_layer != null:
+		_victory_arc_layer.visible = false
+
+	for panel_node: Control in _get_panel_anim_nodes():
+		panel_node.pivot_offset = vp * 0.5
+		panel_node.position = Vector2.ZERO
+		panel_node.scale = Vector2.ONE
+		panel_node.modulate = Color.WHITE
+
+
+func _set_vignette_strength(value: float) -> void:
+	if _vignette_material != null:
+		_vignette_material.set_shader_parameter(&"strength", clampf(value, 0.0, 1.0))
+	if _defeat_vignette != null:
+		_defeat_vignette.visible = value > 0.001
+
+
+func _set_action_buttons_interactive(interactive: bool) -> void:
+	# Block pointer hits while the panel is animating in so combat clicks skip instead of
+	# accidentally activating a button; keep keyboard focus available for accessibility & INT-03.
+	var mode_mouse: Control.MouseFilter = Control.MOUSE_FILTER_STOP if interactive else Control.MOUSE_FILTER_IGNORE
+	if _restart_button != null:
+		_restart_button.focus_mode = Control.FOCUS_ALL
+		_restart_button.mouse_filter = mode_mouse
+	if _main_menu_button != null:
+		_main_menu_button.focus_mode = Control.FOCUS_ALL
+		_main_menu_button.mouse_filter = mode_mouse
+
+
+func _spawn_tween() -> Tween:
+	var tw: Tween = create_tween()
+	_active_tweens.append(tw)
+	return tw
+
+
+func _kill_animation_tweens() -> void:
+	for tw: Tween in _active_tweens:
+		if tw != null and tw.is_valid():
+			tw.kill()
+	_active_tweens.clear()
+
+
+func _kill_highlight_tween() -> void:
+	if _highlight_tween != null and _highlight_tween.is_valid():
+		_highlight_tween.kill()
+	_highlight_tween = null
+
+
+func _on_button_highlight_changed() -> void:
+	_update_easel_highlight(true)
+
+
+func _on_button_mouse_entered(button: Button) -> void:
+	if _intro_playing or button == null or button.disabled or not button.is_visible_in_tree():
+		return
+	button.grab_focus()
+	_update_easel_highlight(true)
+
+
+func _update_easel_highlight(animate: bool) -> void:
+	if _easel_highlight_rect == null:
+		return
+	if outcome_panel_texture == null or _easel_highlight_rect.texture == null:
+		_easel_highlight_rect.visible = false
+		return
+
+	var target_btn: Button = _restart_button
+	if _main_menu_button != null and _main_menu_button.has_focus():
+		target_btn = _main_menu_button
+	if target_btn == null or not target_btn.is_visible_in_tree():
+		_easel_highlight_rect.visible = false
+		return
+
+	var btn_rect: Rect2 = target_btn.get_global_rect()
+	var hl_size: Vector2 = _from_figma_size(Vector2(394.0, 44.0))
+	var target_pos: Vector2 = Vector2(
+		btn_rect.get_center().x - hl_size.x * 0.5,
+		btn_rect.get_center().y - hl_size.y * 0.5
+	)
+	_easel_highlight_rect.size = hl_size
+	_easel_highlight_rect.visible = true
+
+	_kill_highlight_tween()
+	if animate and is_inside_tree():
+		_highlight_tween = create_tween()
+		_highlight_tween.tween_property(_easel_highlight_rect, "position", target_pos, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		_easel_highlight_rect.position = target_pos
 
 
 func _focus_default_control() -> void:
@@ -437,18 +1094,30 @@ func _ensure_focus_if_unowned() -> void:
 
 
 func _on_restart_button_pressed() -> void:
+	if _navigation_emitted:
+		return
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
 	if _restart_button == null or _restart_button.disabled:
 		return
+	if _intro_playing:
+		_kill_animation_tweens()
+		_intro_playing = false
+	_navigation_emitted = true
 	restart_requested.emit()
 
 
 func _on_main_menu_button_pressed() -> void:
+	if _navigation_emitted:
+		return
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
 	if _main_menu_button == null or _main_menu_button.disabled:
 		return
+	if _intro_playing:
+		_kill_animation_tweens()
+		_intro_playing = false
+	_navigation_emitted = true
 	main_menu_requested.emit()
 
 
