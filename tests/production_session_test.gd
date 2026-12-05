@@ -209,7 +209,13 @@ func _run() -> void:
 		and not audio._music_player.has_stream_playback(), "Victory plays exactly one SFX stinger")
 	_expect(_has_effect(audio, &"ultimate_attack") and _has_effect(audio, &"enemy_defeat"),
 		"Victory lets Lightning and the defeat cue finish")
-	_screen(session).emit_signal(&"restart_requested")
+	var victory: Node = _screen(session)
+	_expect(bool(victory.call(&"is_intro_playing")) and is_equal_approx(victory.call(&"get_victory_intro_duration"), 6.30),
+		"Defeating Suited enters the animated Victory screen")
+	_key(KEY_ESCAPE)
+	_expect(_screen(session) == victory and not bool(victory.call(&"is_intro_playing")) and _has_effect(audio, &"victory"),
+		"Escape skips Victory without navigating or cutting the outcome cue")
+	_repeat_outcome_navigation(victory, true)
 	await _frames(4)
 	var fresh: Node = _screen(session)
 	var fresh_player: Node = fresh.get_node(^"Player")
@@ -228,7 +234,16 @@ func _run() -> void:
 	_expect(_losses == 1 and _wins == 1 and not is_instance_valid(fresh), "Defeat during intermission publishes one Game Over")
 	_expect(_cues.get(&"game_over", 0) == 1 and _has_effect(audio, &"game_over")
 		and not audio._music_player.has_stream_playback(), "Game Over plays exactly one SFX stinger")
-	_screen(session).emit_signal(&"main_menu_requested")
+	var defeat: Node = _screen(session)
+	_expect(defeat.scene_file_path.ends_with("/outcome_screen.tscn") and bool(defeat.call(&"is_intro_playing"))
+		and is_equal_approx(defeat.call(&"get_defeat_intro_duration"), 3.20),
+		"Lethal player damage enters the animated Defeat screen")
+	_mouse(true)
+	_mouse(false)
+	await _frames(2)
+	_expect(_screen(session) == defeat and not bool(defeat.call(&"is_intro_playing")) and _has_effect(audio, &"game_over"),
+		"The Defeat skip press and release do not navigate or interrupt the cue")
+	_repeat_outcome_navigation(defeat, false)
 	await _frames(4)
 	_expect(not paused and session.get_child_count() == 2 and _screen(session).scene_file_path == "res://src/ui/menus/main_menu.tscn",
 		"Game Over returns to the real Main Menu")
@@ -239,12 +254,77 @@ func _run() -> void:
 	await _test_lightning_kill_reward()
 	await _test_two_wave_configuration()
 	await _test_tutorial_skip()
+	await _test_natural_outcome_playback(source, audio)
 	await _test_configured_music(source, audio)
 	# Let the headless audio driver retire canceled playbacks before its shutdown.
 	await create_timer(0.25).timeout
 	if _failures == 0:
 		print("DAY2 PRODUCTION SESSION PASS")
 	quit(1 if _failures else 0)
+
+
+func _repeat_outcome_navigation(outcome: Node, restart: bool) -> void:
+	var restart_button: Button = outcome.find_child("RestartButton", true, false) as Button
+	var menu_button: Button = outcome.find_child("MainMenuButton", true, false) as Button
+	_expect(restart_button != null and menu_button != null, "Transition uses both saved outcome actions")
+	if restart_button == null or menu_button == null:
+		return
+	var navigation: Array[StringName] = []
+	outcome.connect(&"restart_requested", func() -> void: navigation.append(&"restart"))
+	outcome.connect(&"main_menu_requested", func() -> void: navigation.append(&"menu"))
+	var first_button: Button = restart_button if restart else menu_button
+	var other_button: Button = menu_button if restart else restart_button
+	first_button.pressed.emit()
+	first_button.pressed.emit()
+	other_button.pressed.emit()
+	var expected: StringName = &"restart" if restart else &"menu"
+	_expect(navigation == [expected], "Repeated outcome actions emit exactly one navigation request")
+
+
+func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) -> void:
+	var session: Node = source.instantiate()
+	root.add_child(session)
+	await _frames(3)
+	for is_victory: bool in [true, false]:
+		_screen(session).emit_signal(&"play_requested")
+		await _frames(4)
+		var cue: StringName = &"victory" if is_victory else &"game_over"
+		var emitted_before: int = _cues.get(cue, 0)
+		if is_victory:
+			_bus.stage_cleared.emit()
+		else:
+			_bus.game_over.emit()
+		await _frames(3)
+		var outcome: Node = _screen(session)
+		var voice: AudioStreamPlayer = _playing_effect(audio, cue)
+		_expect(outcome.scene_file_path.ends_with("/outcome_screen.tscn") and bool(outcome.call(&"is_intro_playing"))
+			and voice != null and _cues.get(cue, 0) == emitted_before + 1,
+			"The production session begins the %s animation and its approved cue once" % cue)
+		if voice == null or not outcome.has_method(&"is_intro_playing"):
+			session.queue_free()
+			await _frames(3)
+			return
+		var finished: Array[bool] = []
+		voice.finished.connect(func() -> void: finished.append(true), CONNECT_ONE_SHOT)
+		var intro_duration: float = outcome.call(&"get_victory_intro_duration") if is_victory \
+			else outcome.call(&"get_defeat_intro_duration")
+		var clip_duration: float = voice.stream.get_length()
+		await create_timer(maxf(intro_duration, clip_duration) + 0.25).timeout
+		var menu_button: Button = outcome.find_child("MainMenuButton", true, false) as Button
+		_expect(_screen(session) == outcome and not bool(outcome.call(&"is_intro_playing"))
+			and menu_button != null and not menu_button.disabled,
+			"The %s intro finishes naturally with navigation enabled" % cue)
+		_expect(finished == [true] and not _has_effect(audio, cue) and _cues.get(cue, 0) == emitted_before + 1,
+			"The complete %s cue finishes naturally without replaying" % cue)
+		print("OUTCOME PLAYBACK: %s intro %.2fs, cue %.2fs" % [cue, intro_duration, clip_duration])
+		if menu_button == null:
+			session.queue_free()
+			await _frames(3)
+			return
+		menu_button.pressed.emit()
+		await _frames(4)
+	session.queue_free()
+	await _frames(3)
 
 
 func _pause_intermission(session: Node, stage: Node, next_count: int) -> void:
@@ -439,10 +519,14 @@ func _test_configured_music(source: PackedScene, audio: AUDIO_SCRIPT) -> void:
 
 
 func _has_effect(audio: AUDIO_SCRIPT, id: StringName) -> bool:
+	return _playing_effect(audio, id) != null
+
+
+func _playing_effect(audio: AUDIO_SCRIPT, id: StringName) -> AudioStreamPlayer:
 	for voice: AudioStreamPlayer in audio._sfx_players:
 		if voice.bus == &"SFX" and voice.has_stream_playback() and voice.stream == audio.get_stream(id):
-			return true
-	return false
+			return voice
+	return null
 
 
 func _screen(session: Node) -> Node:
