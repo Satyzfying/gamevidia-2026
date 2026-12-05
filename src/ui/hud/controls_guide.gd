@@ -11,7 +11,7 @@ extends CanvasLayer
 ##     SpellDrawer strokes and keyboard movement/targeting pass cleanly through.
 ##   - Reflects ONLY implemented gameplay controls:
 ##       WASD (Move), E (Switch Target), LMB Drag (Draw Spell: horizontal,
-##       vertical, 3-segment lightning, closed-loop love), Esc (Pause).
+##       vertical, 3-segment lightning, heart-shaped love), Esc (Pause).
 ##   - Does NOT modify HudBinding, EventBus, or gameplay logic.
 ##
 ## Public API:
@@ -39,6 +39,8 @@ const GLYPH_LOVE: Color = Color(0.40, 0.92, 0.56, 1.0)
 @export var start_expanded: bool = true
 @export var allow_keyboard_toggle: bool = true
 @export var bottom_left_margin: Vector2 = Vector2(20.0, 18.0)
+@export_range(0, 100, 1) var basic_attack_charge: int = 0
+@export_range(0, 100, 1) var heal_charge_cost: int = 0
 
 var _root_control: Control = null
 var _expanded_panel: PanelContainer = null
@@ -218,10 +220,12 @@ func _build_expanded_panel() -> PanelContainer:
 	grid.add_theme_constant_override(&"v_separation", 6)
 	vbox.add_child(grid)
 
-	grid.add_child(_make_spell_badge(&"horizontal", "Horizontal", "Slash Attack", GLYPH_HORIZONTAL))
-	grid.add_child(_make_spell_badge(&"vertical", "Vertical", "Cleave Attack", GLYPH_VERTICAL))
-	grid.add_child(_make_spell_badge(&"lightning", "Lightning", "3-Stroke Ult", GLYPH_LIGHTNING))
-	grid.add_child(_make_spell_badge(&"love", "Heart Loop", "Heal Self", GLYPH_LOVE))
+	var basic_role: String = "Attack +%d charge" % basic_attack_charge if basic_attack_charge > 0 else "Attack"
+	var heal_role: String = "Heal (%d charge)" % heal_charge_cost if heal_charge_cost > 0 else "Heal Self"
+	grid.add_child(_make_spell_badge(&"horizontal", "Horizontal", basic_role, GLYPH_HORIZONTAL))
+	grid.add_child(_make_spell_badge(&"vertical", "Vertical", basic_role, GLYPH_VERTICAL))
+	grid.add_child(_make_spell_badge(&"lightning", "Lightning", "Ult (full gauge)", GLYPH_LIGHTNING))
+	grid.add_child(_make_spell_badge(&"love", "Heart Loop", heal_role, GLYPH_LOVE))
 
 	return panel
 

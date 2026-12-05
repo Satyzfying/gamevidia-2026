@@ -36,6 +36,9 @@ func _run() -> void:
 		"Production audio catalog is registered and the stage music has an active voice")
 	var player: Node2D = stage.get_node(^"Player") as Node2D
 	var opponents: Node = stage.get_node(^"Opponents")
+	var guide: Node = stage.get_node(^"ControlsGuide")
+	_expect(guide.get(&"basic_attack_charge") == 20 and guide.get(&"heal_charge_cost") == 25,
+		"Production controls guide reflects actual combat charge rules")
 	_expect(int(player.get(&"current_hp")) == 100 and opponents.get_child_count() == 2, "Fresh stage has player and both scouts")
 	var binding: Node = stage.get_node(^"GameplayHud/HudBinding")
 	_expect(binding.get(&"current_hp") == 100 and binding.get(&"max_ult_points") == 100
@@ -48,6 +51,8 @@ func _run() -> void:
 	Input.action_release(&"move_right")
 	_expect(player.position.x > starting_position.x + 10.0, "Actual WASD action moves the assembled player")
 	var scout: Node2D = opponents.get_child(0) as Node2D
+	var scout_visual: Node = scout.get_node(^"EnemyVisual")
+	_expect(bool(scout_visual.call(&"is_targeted")), "The selected scout shows a real lock-on reticle")
 	scout.position = player.position + Vector2(150.0, 0.0)
 	await _frames(42)
 	var shot: Node2D = _shot_from(scout)

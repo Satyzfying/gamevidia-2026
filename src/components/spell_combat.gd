@@ -51,12 +51,10 @@ func _strike(spell: StringName, damage: int) -> bool:
 		player.add_ultimate(charge_per_hit)
 	if is_instance_valid(feedback):
 		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
-			feedback.play_hit(enemy)
+			var presentation: EnemyVisual = enemy.get_node_or_null(^"EnemyVisual") as EnemyVisual
+			feedback.play_hit(presentation.get_visual_target() if presentation != null else enemy)
 		feedback.show_damage(hit_position, applied)
-		if ultimate:
-			feedback.play_ultimate(hit_position)
-		else:
-			feedback.play_impact(hit_position)
+		feedback.play_spell_effect(spell, hit_position)
 	action_resolved.emit(spell)
 	return true
 
@@ -69,6 +67,7 @@ func _heal() -> bool:
 	var restored: int = player.heal(heal_amount)
 	if is_instance_valid(feedback):
 		feedback.show_heal(player.global_position, restored)
+		feedback.play_heal_pulse(player.global_position)
 	action_resolved.emit(EventBus.SPELL_LOVE)
 	return true
 

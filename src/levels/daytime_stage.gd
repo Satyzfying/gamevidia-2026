@@ -26,7 +26,8 @@ var _boss_defeated: bool = false
 var _scouts_remaining: int = 2
 var _result_pending: bool = false
 var _stage_ended: bool = false
-var _reticle: Line2D
+var _target_visual: EnemyVisual
+var _controls_guide: ControlsGuide
 var _objective: Label
 var _notice: Label
 var _notice_timer: Timer
@@ -73,11 +74,6 @@ func prepare_for_pause() -> bool:
 
 
 func _process(_delta: float) -> void:
-	var target: Node2D = _selector.current_target
-	_reticle.visible = is_instance_valid(target) and _selector.is_eligible(target)
-	if _reticle.visible:
-		_reticle.global_position = target.global_position
-		_reticle.scale = Vector2(1.35, 1.35) if target == _boss else Vector2.ONE
 	if absf(_player.velocity.x) > 6.0 and (_player.velocity.x < 0.0) != _left_facing:
 		_left_facing = _player.velocity.x < 0.0
 		_player_visual.set_facing_left(_left_facing)
@@ -106,8 +102,11 @@ func _spawn_player() -> void:
 	_mascot.display_height = 39.0
 	_player.add_child(_mascot)
 	_drawer = _player.get_node(^"SpellDrawer") as SpellDrawer
+	_drawer.trail_color = Color("#75265c")
+	_drawer.trail_width = 6.0
 	_drawer.stroke_resolved.connect(_on_stroke_resolved)
 	_selector = _player.get_node(^"TargetSelector") as TargetSelector
+	_selector.target_changed.connect(_on_target_changed)
 	_player.damaged.connect(_on_player_damaged)
 	_player.died.connect(_queue_result)
 	add_child(_player)
@@ -129,24 +128,47 @@ func _spawn_enemy(enemy_name: StringName, spawn: Vector2, boss: bool) -> Enemy:
 		enemy.projectile_speed = 270.0
 		enemy.fan_shots = 5
 		enemy.radial_shots = 10
-		var body: Polygon2D = enemy.get_node(^"Body") as Polygon2D
-		body.scale = Vector2(1.65, 1.65)
-		body.color = Color("#642e6e")
-		var core: Polygon2D = enemy.get_node(^"Core") as Polygon2D
-		core.scale = Vector2(1.55, 1.55)
-		core.color = Color("#f7a2df")
 		var boss_shape: CircleShape2D = CircleShape2D.new()
 		boss_shape.radius = 32.0
 		(enemy.get_node(^"CollisionShape2D") as CollisionShape2D).shape = boss_shape
+	(enemy.get_node(^"Body") as CanvasItem).hide()
+	(enemy.get_node(^"Core") as CanvasItem).hide()
+	var visual: EnemyVisual = EnemyVisual.new()
+	visual.name = &"EnemyVisual"
+	visual.set_archetype(EnemyVisual.Archetype.BOSS if boss else EnemyVisual.Archetype.MOB)
+	enemy.add_child(visual)
+	enemy.attack_telegraphed.connect(visual.play_telegraph)
+	enemy.attack_fired.connect(_on_enemy_fired.bind(visual))
 	enemy.died.connect(_on_enemy_died)
 	_enemy_group.add_child(enemy)
 	return enemy
+
+
+func _on_enemy_fired(_count: int, visual: EnemyVisual) -> void:
+	visual.play_attack_lunge()
+
+
+func _on_target_changed(target: Node2D) -> void:
+	var had_target: bool = is_instance_valid(_target_visual)
+	if had_target:
+		_target_visual.set_targeted(false)
+	_target_visual = null
+	if target != null:
+		_target_visual = target.get_node_or_null(^"EnemyVisual") as EnemyVisual
+		if _target_visual != null:
+			_target_visual.set_targeted(true)
+			if had_target:
+				EventBus.play_sfx.emit(&"target_switch")
 
 
 func _on_enemy_died(enemy: Enemy) -> void:
 	if _stage_ended:
 		return
 	EventBus.play_sfx.emit(&"enemy_defeat")
+	var visual: EnemyVisual = enemy.get_node(^"EnemyVisual") as EnemyVisual
+	visual.reparent(self)
+	visual.play_defeat_effect()
+	get_tree().create_timer(0.24, false).timeout.connect(visual.queue_free)
 	if enemy == _boss:
 		_boss_defeated = true
 		_queue_result()
@@ -204,6 +226,7 @@ func _on_action_rejected(message: String) -> void:
 
 func _on_action_resolved(spell: StringName) -> void:
 	_notice.hide()
+	_controls_guide.highlight_pattern(spell)
 	if spell == EventBus.SPELL_LOVE:
 		EventBus.play_sfx.emit(&"heal")
 		return
@@ -238,15 +261,6 @@ func _build_arena() -> void:
 	_add_wall(Vector2(ARENA.end.x + THICKNESS * 0.5, center.y), Vector2(THICKNESS, ARENA.size.y + THICKNESS * 2.0))
 	_add_wall(Vector2(center.x, ARENA.position.y - THICKNESS * 0.5), Vector2(ARENA.size.x, THICKNESS))
 	_add_wall(Vector2(center.x, ARENA.end.y + THICKNESS * 0.5), Vector2(ARENA.size.x, THICKNESS))
-	_reticle = Line2D.new()
-	_reticle.width = 2.0
-	_reticle.default_color = Color("#dff679")
-	_reticle.antialiased = true
-	_reticle.closed = true
-	for index: int in range(32):
-		_reticle.add_point(Vector2.from_angle(TAU * float(index) / 32.0) * 27.0)
-	_reticle.hide()
-	add_child(_reticle)
 
 
 func _add_wall(center: Vector2, dimensions: Vector2) -> void:
@@ -281,11 +295,11 @@ func _build_interface() -> void:
 	_notice = _make_label(guide_layer, Vector2(370, 75), Vector2(540, 28), 18)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.hide()
-	var guide: Label = _make_label(guide_layer, Vector2(28, 629), Vector2(560, 74), 15)
-	guide.text = ("WASD Move / dodge   •   E Cycle target   •   Esc Pause\n"
-		+ "Hold left mouse and draw: horizontal / vertical = attack (+%d)\n"
-		+ "3-segment zigzag = Lightning (full gauge)   •   Heart = heal (%d charge)"
-		) % [_combat.charge_per_hit, _combat.heal_cost]
+	_controls_guide = ControlsGuide.new()
+	_controls_guide.name = &"ControlsGuide"
+	_controls_guide.basic_attack_charge = _combat.charge_per_hit
+	_controls_guide.heal_charge_cost = _combat.heal_cost
+	add_child(_controls_guide)
 	_notice_timer = Timer.new()
 	_notice_timer.one_shot = true
 	_notice_timer.timeout.connect(_notice.hide)

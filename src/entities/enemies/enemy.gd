@@ -19,6 +19,7 @@ extends CharacterBody2D
 ## while the node is still valid.
 signal died(enemy: Enemy)
 signal attack_fired(projectile_count: int)
+signal attack_telegraphed(duration: float)
 
 enum AttackPhase { APPROACH, TELEGRAPH, RECOVERY }
 const MAX_ACTIVE_SHOTS: int = 24
@@ -157,6 +158,7 @@ func _advance_attack(delta: float, to_target: Vector2, distance: float) -> bool:
 				_aim = to_target / distance
 			_phase = AttackPhase.TELEGRAPH
 			_phase_remaining = windup_seconds
+			attack_telegraphed.emit(windup_seconds)
 			queue_redraw()
 		AttackPhase.TELEGRAPH:
 			_phase_remaining -= delta
