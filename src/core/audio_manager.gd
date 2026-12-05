@@ -89,10 +89,12 @@ func play_sfx(sfx_name: StringName) -> bool:
 	return false
 
 
-## Stops all active effects and releases their voices.
-func stop_effects() -> void:
+## Releases active effect voices. Pass an ID to let that effect finish.
+func stop_effects(keep_sfx: StringName = &"") -> void:
+	var kept_stream: AudioStream = get_stream(keep_sfx)
 	for player: AudioStreamPlayer in _sfx_players:
-		player.stop()
+		if kept_stream == null or player.stream != kept_stream:
+			player.stop()
 
 
 ## Set linear volume on Master, Music, or SFX. Finite inputs are clamped to 0–1.

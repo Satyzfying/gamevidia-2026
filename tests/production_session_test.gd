@@ -20,20 +20,23 @@ func _run() -> void:
 	_bus.stage_cleared.connect(_on_win)
 	_bus.game_over.connect(_on_loss)
 	_bus.play_sfx.connect(_on_cue)
+	var audio: AUDIO_SCRIPT = root.get_node(^"AudioManager") as AUDIO_SCRIPT
 	var source: PackedScene = load("res://src/levels/daytime_session.tscn") as PackedScene
 	var session: Node = source.instantiate()
 	root.add_child(session)
 	await _frames(3)
 	_expect(_screen(session).scene_file_path == "res://src/ui/menus/main_menu.tscn", "Production boot opens the saved Menu")
+	_expect(not audio._music_player.has_stream_playback(), "Main Menu waits for approved music")
+	_expect(audio.get_stream(&"main_menu_bgm") is AudioStreamOggVorbis
+		and audio.get_stream(&"gameplay_bgm") is AudioStreamOggVorbis,
+		"Both fallback music resources stay registered")
+	_expect(is_equal_approx(audio.get_volume(&"SFX"), 0.66)
+		and is_equal_approx(audio.get_volume(&"Music"), 0.42), "Production audio bus mix is applied")
 	_screen(session).emit_signal(&"play_requested")
+	_expect(_has_effect(audio, &"ui_click"), "START plays its effect on the SFX bus")
 	await _frames(4)
 	var stage: Node = _screen(session)
-	var audio: AUDIO_SCRIPT = root.get_node(^"AudioManager") as AUDIO_SCRIPT
-	_expect(audio.get_stream(&"main_menu_bgm") is AudioStreamOggVorbis
-		and audio.get_stream(&"ult_ready") is AudioStreamOggVorbis
-		and audio._music_player.has_stream_playback()
-		and audio._music_player.stream is AudioStreamOggVorbis,
-		"Production audio catalog is registered and the stage music has an active voice")
+	_expect(not audio._music_player.has_stream_playback(), "Gameplay waits for approved music")
 	var player: Node2D = stage.get_node(^"Player") as Node2D
 	var opponents: Node = stage.get_node(^"Opponents")
 	var guide: Node = stage.get_node(^"ControlsGuide")
@@ -71,11 +74,22 @@ func _run() -> void:
 	var paused_position: Vector2 = shot.global_position if is_instance_valid(shot) else Vector2.ZERO
 	await _frames(17)
 	_expect(is_instance_valid(shot) and shot.global_position == paused_position, "Active projectile freezes")
+	var clicks_before_resume: int = _cues.get(&"ui_click", 0)
 	_key(KEY_ESCAPE)
+	_expect(_cues.get(&"ui_click", 0) == clicks_before_resume + 1 and _has_effect(audio, &"ui_click"),
+		"Pause controls play their effect while the gameplay tree is paused")
 	await _frames(3)
 	_expect(not paused and session.get_child_count() == 2 and _cast_count == 0,
 		"Release during pause is discarded without casting on resume")
-	_expect(_cues.get(&"enemy_hit", 0) == 0, "Canceled spell never plays hit audio")
+	_expect(_cues.get(&"enemy_hit", 0) == 0 and _cues.get(&"attack_impact", 0) == 0,
+		"Canceled spell never plays hit audio")
+	_mouse(true)
+	_mouse(false)
+	_expect(_has_effect(audio, &"invalid_gesture"), "A rejected stroke plays its feedback")
+	var selector: Node = player.get_node(^"TargetSelector")
+	selector.call(&"cycle_target")
+	_expect(_has_effect(audio, &"target_switch"), "Changing lock-on targets plays its feedback")
+	selector.call(&"cycle_target")
 	_mouse(true)
 	_extend()
 	_mouse(false)
@@ -90,6 +104,8 @@ func _run() -> void:
 		_bus.spell_casted.emit(&"vertical")
 		await _frames(3)
 	_expect(opponents.has_node(^"Boss") and opponents.get_child_count() == 1, "Two scout defeats spawn one final boss")
+	_expect(not audio._music_player.has_stream_playback(), "Boss entry has no automatic music")
+	_expect(_cues.get(&"attack_impact", 0) > 0, "An applied vertical attack requests its impact sound")
 
 	for index: int in range(8):
 		if _wins > 0 or _losses > 0:
@@ -101,26 +117,72 @@ func _run() -> void:
 		"Boss defeat publishes one Victory and swaps to the saved outcome")
 	_expect(_cues.get(&"enemy_defeat", 0) == 3 and _cues.get(&"ultimate_attack", 0) == 1,
 		"Defeats and the applied ultimate request their own effects")
+	_expect(_cues.get(&"ult_ready", 0) > 0, "A full gauge requests its effect")
+	_expect(_cues.get(&"victory", 0) == 1 and _has_effect(audio, &"victory")
+		and not audio._music_player.has_stream_playback(), "Victory plays exactly one SFX stinger")
 	_screen(session).emit_signal(&"restart_requested")
 	await _frames(4)
 	var fresh: Node = _screen(session)
 	var fresh_player: Node = fresh.get_node(^"Player")
 	_expect(not is_instance_valid(player) and fresh_player.get(&"current_hp") == 100
 		and fresh_player.get(&"ultimate_points") == 0 and not paused, "Restart disposes old actors and resets state")
+	_expect(not _has_effect(audio, &"victory") and not audio._music_player.has_stream_playback(),
+		"Restart cuts the outcome stinger and stages start without BGM")
+	fresh_player.call(&"take_damage", 20)
+	_expect(_has_effect(audio, &"player_hit"), "Applied player damage plays its effect")
+	fresh_player.call(&"add_ultimate", 25)
+	_bus.spell_casted.emit(&"love")
+	_expect(fresh_player.get(&"current_hp") == 100 and _has_effect(audio, &"heal"),
+		"An applied healing spell plays its effect")
 	fresh_player.call(&"take_damage", 1000)
 	await _frames(4)
 	_expect(_losses == 1 and _wins == 1, "Lethal damage publishes one Game Over")
+	_expect(_cues.get(&"game_over", 0) == 1 and _has_effect(audio, &"game_over")
+		and not audio._music_player.has_stream_playback(), "Game Over plays exactly one SFX stinger")
 	_screen(session).emit_signal(&"main_menu_requested")
 	await _frames(4)
 	_expect(not paused and session.get_child_count() == 2 and _screen(session).scene_file_path == "res://src/ui/menus/main_menu.tscn",
 		"Game Over returns to the real Main Menu")
+	_expect(not _has_effect(audio, &"game_over") and not audio._music_player.has_stream_playback(),
+		"Returning to the Main Menu cuts the outcome stinger without starting BGM")
 	session.queue_free()
 	await _frames(3)
+	await _test_configured_music(source, audio)
 	# Let the headless audio driver retire canceled playbacks before its shutdown.
 	await create_timer(0.25).timeout
 	if _failures == 0:
 		print("DAY2 PRODUCTION SESSION PASS")
 	quit(1 if _failures else 0)
+
+
+func _test_configured_music(source: PackedScene, audio: AUDIO_SCRIPT) -> void:
+	var session: Node = source.instantiate()
+	var music: Node = session.get_node(^"DaytimeAudio")
+	var menu_track: AudioStream = audio.get_stream(&"main_menu_bgm")
+	var stage_track: AudioStream = audio.get_stream(&"gameplay_bgm")
+	music.set(&"main_menu_music", menu_track)
+	music.set(&"gameplay_music", stage_track)
+	root.add_child(session)
+	await _frames(3)
+	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == menu_track,
+		"An explicitly configured test session starts its menu track")
+	_screen(session).emit_signal(&"play_requested")
+	await _frames(4)
+	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == stage_track,
+		"The optional gameplay track replaces menu music on the same player")
+	_bus.stage_cleared.emit()
+	await _frames(4)
+	_expect(not audio._music_player.has_stream_playback() and _has_effect(audio, &"victory"),
+		"An outcome stops configured music and plays a stinger through SFX")
+	session.queue_free()
+	await _frames(3)
+
+
+func _has_effect(audio: AUDIO_SCRIPT, id: StringName) -> bool:
+	for voice: AudioStreamPlayer in audio._sfx_players:
+		if voice.bus == &"SFX" and voice.has_stream_playback() and voice.stream == audio.get_stream(id):
+			return true
+	return false
 
 
 func _screen(session: Node) -> Node:

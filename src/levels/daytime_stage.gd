@@ -240,7 +240,8 @@ func _on_action_resolved(spell: StringName) -> void:
 	if spell == EventBus.SPELL_LIGHTNING:
 		EventBus.play_sfx.emit(&"ultimate_attack")
 	else:
-		EventBus.play_sfx.emit(&"spell_cast")
+		var cast_cue: StringName = &"spell_cast" if spell == EventBus.SPELL_HORIZONTAL else &"attack_impact"
+		EventBus.play_sfx.emit(cast_cue)
 		EventBus.play_sfx.emit(&"enemy_hit")
 
 

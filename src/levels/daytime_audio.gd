@@ -2,14 +2,22 @@ extends Node
 ## Registers the approved audio catalog and follows the production session.
 
 const MUSIC_IDS: Array[StringName] = [&"main_menu_bgm", &"gameplay_bgm"]
+const MENU_MUSIC_ID: StringName = &"configured_menu_music"
+const GAMEPLAY_MUSIC_ID: StringName = &"configured_gameplay_music"
 const EFFECT_IDS: Array[StringName] = [
 	&"ui_click", &"spell_cast", &"enemy_hit", &"player_hit", &"heal",
 	&"ultimate_attack", &"enemy_defeat", &"victory", &"game_over",
 	&"invalid_gesture", &"target_switch", &"ult_ready", &"attack_impact",
 ]
 
+## Leave these slots empty until the team approves the release music.
+@export var main_menu_music: AudioStream
+@export var gameplay_music: AudioStream
+
 var _state: SessionController.State = SessionController.State.MAIN_MENU
 var _activated: bool = false
+var _has_menu_music: bool = false
+var _has_gameplay_music: bool = false
 
 
 func _ready() -> void:
@@ -20,6 +28,8 @@ func _ready() -> void:
 		_register(id, "music")
 	for id: StringName in EFFECT_IDS:
 		_register(id, "sfx")
+	_has_menu_music = AudioManager.register_stream(MENU_MUSIC_ID, main_menu_music)
+	_has_gameplay_music = AudioManager.register_stream(GAMEPLAY_MUSIC_ID, gameplay_music)
 
 	AudioManager.process_mode = Node.PROCESS_MODE_ALWAYS
 	AudioManager.set_volume(&"Music", 0.42)
@@ -57,19 +67,23 @@ func _on_state_changed(state: SessionController.State) -> void:
 	_state = state
 	if _activated:
 		_update_music()
+	match state:
+		SessionController.State.VICTORY:
+			AudioManager.stop_effects(&"enemy_defeat")
+			EventBus.play_sfx.emit(&"victory")
+		SessionController.State.GAME_OVER:
+			AudioManager.stop_effects(&"player_hit")
+			EventBus.play_sfx.emit(&"game_over")
+		_:
+			AudioManager.stop_effects(&"ui_click")
 
 
 func _update_music() -> void:
 	AudioManager.stop_music()
-	match _state:
-		SessionController.State.MAIN_MENU:
-			AudioManager.play_music(&"main_menu_bgm", true)
-		SessionController.State.PLAYING:
-			AudioManager.play_music(&"gameplay_bgm", true)
-		SessionController.State.VICTORY:
-			AudioManager.play_music(&"victory")
-		SessionController.State.GAME_OVER:
-			AudioManager.play_music(&"game_over")
+	if _state == SessionController.State.MAIN_MENU and _has_menu_music:
+		AudioManager.play_music(MENU_MUSIC_ID, true)
+	elif _state == SessionController.State.PLAYING and _has_gameplay_music:
+		AudioManager.play_music(GAMEPLAY_MUSIC_ID, true)
 
 
 func _on_menu_action() -> void:
