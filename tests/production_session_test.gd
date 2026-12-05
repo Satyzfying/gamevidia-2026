@@ -49,7 +49,7 @@ func _run() -> void:
 		session.queue_free()
 		quit(1)
 		return
-	_expect(guide.get(&"scout_kill_charge") == 75 and guide.get(&"heal_charge_cost") == 25,
+	_expect(guide.get(&"basic_hit_charge") == 15 and guide.get(&"heal_charge_cost") == 25,
 		"Production controls guide reflects actual combat charge rules")
 	_expect(int(player.get(&"current_hp")) == 100 and opponents.get_child_count() == 2, "Fresh stage has player and both scouts")
 	var binding: Node = stage.get_node(^"GameplayHud/HudBinding")
@@ -117,9 +117,11 @@ func _run() -> void:
 	_mouse(true)
 	_extend()
 	_mouse(false)
-	_expect(_cast_count == 1 and scout.get(&"current_hp") == 36 and binding.get(&"current_ult_points") == 0,
-		"Fresh drag after resume applies damage without charging the gauge")
-	_expect("+75 charge" in tutorial.text and "Lightning 100" in tutorial.text and "Love 25" in tutorial.text,
+	_expect(_cast_count == 1 and scout.get(&"current_hp") == 36 and binding.get(&"current_ult_points") == 15,
+		"A fresh basic hit applies damage and grants its on-hit charge")
+	_expect(binding.get(&"target_current_hp") == 36 and binding.get(&"target_max_hp") == 60,
+		"The saved HUD binding caches the active scout's HP")
+	_expect("+15 charge" in tutorial.text and "Lightning 100" in tutorial.text and "Love 25" in tutorial.text,
 		"An applied basic cast completes the exercise and shows the resource rules")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_HORIZONTAL
 		and scout_visual.get_pose_slot() == EnemyVisual.PoseSlot.POSE_2,
@@ -133,22 +135,22 @@ func _run() -> void:
 		"Damage text starts above the enlarged scout")
 
 	_bus.spell_casted.emit(&"vertical")
-	_expect(scout.get(&"current_hp") == 6 and player.get(&"ultimate_points") == 0,
-		"Recognizing and landing another non-lethal spell earns no charge")
+	_expect(scout.get(&"current_hp") == 6 and player.get(&"ultimate_points") == 30,
+		"Another landed basic hit earns its on-hit charge")
 	_bus.spell_casted.emit(&"vertical")
-	_expect(player.get(&"ultimate_points") == 75 and binding.get(&"current_ult_points") == 75,
-		"First scout defeat awards the configured charge and updates the HUD")
+	_expect(player.get(&"ultimate_points") == 45 and binding.get(&"current_ult_points") == 45,
+		"The lethal basic hit grants exactly one on-hit reward and no kill bonus")
 	_bus.enemy_defeated.emit(scout)
 	_bus.enemy_defeated.emit(scout)
 	scout.emit_signal(&"died", scout)
-	_expect(player.get(&"ultimate_points") == 75 and _cues.get(&"enemy_defeat", 0) == 1
+	_expect(player.get(&"ultimate_points") == 45 and _cues.get(&"enemy_defeat", 0) == 1
 		and not opponents.has_node(^"Boss"), "Duplicate defeats cannot award charge or advance the encounter")
 	# Let short voices retire after the deliberately back-to-back test inputs.
 	await create_timer(0.7).timeout
 	player.call(&"take_damage", 20)
 	_expect(_has_effect(audio, &"player_hit"), "Applied player damage plays its effect")
 	_bus.spell_casted.emit(&"love")
-	_expect(player.get(&"current_hp") == 100 and player.get(&"ultimate_points") == 50,
+	_expect(player.get(&"current_hp") == 100 and player.get(&"ultimate_points") == 20,
 		"Love heals and uses earned charge")
 	_expect(_has_effect(audio, &"heal"), "Applied Love plays its effect")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.HEAL_JOY, "Healing plays Quinta's joy pose")
@@ -156,15 +158,15 @@ func _run() -> void:
 	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
 		await _frames(3)
-	_expect(player.get(&"ultimate_points") == 100 and binding.get(&"current_ult_points") == 100,
-		"Second scout defeat fills and clamps the gauge even after using Love")
+	_expect(player.get(&"ultimate_points") == 50 and binding.get(&"current_ult_points") == 50,
+		"Both on-hit rewards from the second scout reach the HUD")
 
-	await _pause_intermission(session, stage, 3)
+	await _pause_intermission(session, stage, 3, 50)
 	_expect(not tutorial.visible, "Wave 2 starts with the regular guide and no intro hint")
-	await _check_and_clear_wave(session, stage, 3, 75)
-	await _pause_intermission(session, stage, 4)
-	await _check_and_clear_wave(session, stage, 4, 90)
-	await _pause_intermission(session, stage, 1)
+	await _check_and_clear_wave(session, stage, 3, 75, 80)
+	await _pause_intermission(session, stage, 4, 80)
+	await _check_and_clear_wave(session, stage, 4, 90, 100)
+	await _pause_intermission(session, stage, 1, 100)
 	var boss: Node2D = opponents.get_node_or_null(^"Boss") as Node2D
 	_expect(is_instance_valid(boss), "The final normal wave spawns exactly one boss")
 	if boss == null:
@@ -197,8 +199,8 @@ func _run() -> void:
 	_expect(_has_effect(audio, &"ultimate_attack"), "Applied Lightning has a playing voice")
 	for index: int in range(3):
 		_bus.spell_casted.emit(&"vertical")
-	_expect(player.get(&"ultimate_points") == 0 and binding.get(&"current_ult_points") == 0,
-		"Boss defeat awards nothing and basic spells remain available at zero charge")
+	_expect(player.get(&"ultimate_points") == 45 and binding.get(&"current_ult_points") == 45,
+		"Boss hits still earn on-hit charge while the defeat itself adds no kill bonus")
 	await _frames(3)
 	_expect(_wins == 1 and _losses == 0 and _screen(session).scene_file_path == "res://src/ui/menus/outcome_screen.tscn",
 		"Boss defeat publishes one Victory and swaps to the saved outcome")
@@ -251,7 +253,7 @@ func _run() -> void:
 		"Returning to the Main Menu cuts the outcome stinger without starting BGM")
 	session.queue_free()
 	await _frames(3)
-	await _test_lightning_kill_reward()
+	await _test_on_hit_power_rules()
 	await _test_two_wave_configuration()
 	await _test_tutorial_skip()
 	await _test_natural_outcome_playback(source, audio)
@@ -336,7 +338,7 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 	await _frames(3)
 
 
-func _pause_intermission(session: Node, stage: Node, next_count: int) -> void:
+func _pause_intermission(session: Node, stage: Node, next_count: int, expected_charge: int) -> void:
 	var opponents: Node = stage.get_node(^"Opponents")
 	var timer: Timer = stage.get_node(^"WaveIntermission") as Timer
 	var player: Node = stage.get_node(^"Player")
@@ -353,11 +355,11 @@ func _pause_intermission(session: Node, stage: Node, next_count: int) -> void:
 	await _frames(44)
 	_expect(not paused and opponents.get_child_count() == next_count and timer.is_stopped(),
 		"Resuming advances the encounter exactly once")
-	_expect(player.get(&"current_hp") == starting_hp and player.get(&"ultimate_points") == 100,
+	_expect(player.get(&"current_hp") == starting_hp and player.get(&"ultimate_points") == expected_charge,
 		"Intermission and next-wave entry preserve the player's HP and charge")
 
 
-func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int) -> void:
+func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int, expected_charge: int) -> void:
 	var opponents: Node = stage.get_node(^"Opponents")
 	var player: Node2D = stage.get_node(^"Player") as Node2D
 	var selector: Node = player.get_node(^"TargetSelector")
@@ -394,14 +396,18 @@ func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int) -> v
 	_key(KEY_ESCAPE)
 	await _frames(3)
 
+	# COMBAT-POWER-01: earn POWER from real hits; defeats themselves award nothing.
+	for index: int in range(2):
+		_bus.spell_casted.emit(&"vertical")
+		await _frames(2)
 	shooter.call(&"die")
 	_expect(bool(spawned[2].get(&"attacks_enabled")), "A waiting scout takes the open attack slot")
 	for index: int in range(1, spawned.size()):
 		spawned[index].call(&"die")
 	await _frames(3)
-	_expect(not is_instance_valid(shot) and player.get(&"ultimate_points") == 100
+	_expect(not is_instance_valid(shot) and player.get(&"ultimate_points") == expected_charge
 		and opponents.get_child_count() == 0 and selector.get(&"current_target") == null,
-		"Clearing a wave cleans up projectiles and the lock, and caps charge without resetting player state")
+		"Clearing a wave cleans up projectiles and the lock while preserving accumulated charge")
 
 
 func _check_enemy_art(enemy: Node2D, preset: EnemyVisual.EnemyPreset) -> void:
@@ -432,15 +438,59 @@ func _check_enemy_art(enemy: Node2D, preset: EnemyVisual.EnemyPreset) -> void:
 		"Enemy art bounds include the collision origin")
 
 
-func _test_lightning_kill_reward() -> void:
+func _test_on_hit_power_rules() -> void:
 	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var tuned: Node = scene.instantiate()
+	tuned.set(&"basic_hit_charge", 20)
+	root.add_child(tuned)
+	_bus.spell_casted.emit(&"vertical")
+	_expect(tuned.get_node(^"Player").get(&"ultimate_points") == 20,
+		"The Inspector knob configures the on-hit POWER reward")
+	tuned.queue_free()
+	await _frames(3)
+
 	var stage: Node = scene.instantiate()
-	stage.set(&"scout_kill_charge", 48)
+	var waves: Array[DaytimeWave] = [DaytimeWave.new(1, 300)]
+	stage.set(&"waves", waves)
 	root.add_child(stage)
 	var player: Node = stage.get_node(^"Player")
-	player.call(&"add_ultimate", 100)
+	var opponents: Node = stage.get_node(^"Opponents")
+	var scout: Node = opponents.get_child(0)
+	_expect(opponents.get_child_count() == 1 and scout.get(&"current_hp") == 300,
+		"The isolated POWER fixture spawns one durable scout")
+	for index: int in range(7):
+		_bus.spell_casted.emit(&"vertical")
+	_expect(player.get(&"ultimate_points") == 100 and scout.get(&"current_hp") == 90,
+		"Seven on-hit rewards from zero fill the meter and clamp it at 100")
+	var ready_cues: int = _cues.get(&"ult_ready", 0)
+	_bus.spell_casted.emit(&"vertical")
+	_expect(player.get(&"ultimate_points") == 100 and scout.get(&"current_hp") == 60,
+		"A further hit cannot exceed the 100 cap")
+	_expect(_cues.get(&"ult_ready", 0) == ready_cues,
+		"A hit while the meter stays full does not replay the ultimate-ready cue")
 	_bus.spell_casted.emit(&"lightning")
-	_expect(player.get(&"ultimate_points") == 48, "Lethal Lightning spends first and then earns the configured scout reward")
+	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 0,
+		"Lethal Lightning spends the gauge and awards no on-hit or kill POWER")
+	await _frames(3)
+	_bus.spell_casted.emit(&"horizontal")
+	_expect(player.get(&"ultimate_points") == 0,
+		"An attack without a living target grants no POWER")
+	await _frames(44)
+	var boss: Node = opponents.get_node_or_null(^"Boss")
+	_expect(is_instance_valid(boss), "The POWER fixture advances to the boss")
+	if not is_instance_valid(boss):
+		stage.queue_free()
+		await _frames(3)
+		return
+	player.call(&"add_ultimate", 30)
+	player.call(&"take_damage", 20)
+	_bus.spell_casted.emit(&"love")
+	_expect(player.get(&"current_hp") == 100 and player.get(&"ultimate_points") == 5,
+		"Love heals, spends its cost, and grants no POWER")
+	_bus.enemy_defeated.emit(boss)
+	_bus.enemy_defeated.emit(boss)
+	_expect(player.get(&"ultimate_points") == 5,
+		"Duplicate defeat notifications cannot grant POWER")
 	stage.queue_free()
 	await _frames(3)
 
@@ -460,12 +510,12 @@ func _test_two_wave_configuration() -> void:
 	opponents.get_child(0).call(&"die")
 	await _frames(44)
 	_expect(opponents.get_child_count() == 3 and not opponents.has_node(^"Boss")
-		and player.get(&"ultimate_points") == 75, "The two-wave fallback advances after the remaining scout dies")
+		and player.get(&"ultimate_points") == 0, "The two-wave fallback advances after the remaining scout dies without awarding POWER")
 	for child: Node in opponents.get_children():
 		child.call(&"die")
 	await _frames(44)
 	_expect(opponents.get_child_count() == 1 and opponents.has_node(^"Boss")
-		and player.get(&"ultimate_points") == 100, "The fallback spawns the boss once without a third normal wave")
+		and player.get(&"ultimate_points") == 0, "The fallback spawns the boss once without a third normal wave or kill reward")
 	stage.queue_free()
 	await _frames(3)
 

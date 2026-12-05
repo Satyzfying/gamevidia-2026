@@ -18,6 +18,9 @@ extends CharacterBody2D
 ## Emitted just before the node is freed, for listeners that want to react
 ## while the node is still valid.
 signal died(enemy: Enemy)
+## Emitted after positive applied damage updates HP, and before any lethal
+## death callback, so listeners can cache the final value safely.
+signal hp_changed(current_hp: int, max_hp: int)
 signal attack_fired(projectile_count: int)
 signal attack_telegraphed(duration: float)
 
@@ -118,6 +121,7 @@ func take_damage(amount: int) -> int:
 		return 0
 	var applied: int = mini(amount, current_hp)
 	current_hp -= applied
+	hp_changed.emit(current_hp, max_hp)
 	if current_hp == 0:
 		die()
 	return applied
@@ -209,12 +213,18 @@ func _draw() -> void:
 	if _phase != AttackPhase.TELEGRAPH:
 		return
 	var warning: Color = Color("#fb6bb2") if _radial else Color("#ffe293")
-	draw_arc(Vector2.ZERO, telegraph_radius, 0.0, TAU, 30, warning, 3.0, true)
+	var backing: Color = Color(0.16, 0.11, 0.24, 0.78)
 	var count: int = radial_shots if _radial else fan_shots
 	var reach: float = projectile_muzzle_distance + 48.0 if _radial else attack_range
+	# Draw minimal dark contrast backing first so telegraphs stay readable over bright clouds.
+	draw_arc(Vector2.ZERO, telegraph_radius, 0.0, TAU, 30, backing, 5.5, true)
 	for index: int in range(count):
 		var direction: Vector2 = _shot_direction(index, count)
-		draw_line(direction * projectile_muzzle_distance, direction * reach, warning, 2.0, true)
+		draw_line(direction * projectile_muzzle_distance, direction * reach, backing, 4.5, true)
+	draw_arc(Vector2.ZERO, telegraph_radius, 0.0, TAU, 30, warning, 3.0, true)
+	for index: int in range(count):
+		var direction: Vector2 = _shot_direction(index, count)
+		draw_line(direction * projectile_muzzle_distance, direction * reach, warning, 2.2, true)
 
 
 func _resolve_target() -> Node2D:

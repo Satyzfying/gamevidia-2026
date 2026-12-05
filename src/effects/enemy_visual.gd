@@ -667,10 +667,10 @@ class _TargetReticle extends Node2D:
 
 	func _draw() -> void:
 		if minimal_mode:
-			# Bare static functional debug ring (temporary dev placeholder awaiting artist marker).
-			var y_foot: float = radius * 0.68
-			draw_arc(Vector2(0.0, y_foot), radius * 0.58, 0.0, TAU, 24, Color(0.0, 0.0, 0.0, 0.65), 3.0, true)
-			draw_arc(Vector2(0.0, y_foot), radius * 0.58, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.90), 1.5, true)
+			# Bare static functional target ring centered on sprite torso (temporary dev placeholder awaiting artist marker).
+			var ring_radius: float = radius * 0.76
+			draw_arc(Vector2.ZERO, ring_radius, 0.0, TAU, 32, Color(0.0, 0.0, 0.0, 0.65), 3.0, true)
+			draw_arc(Vector2.ZERO, ring_radius, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.90), 1.5, true)
 			return
 
 		var pulse: float = 1.0 + sin(pulse_phase * 6.0) * 0.07

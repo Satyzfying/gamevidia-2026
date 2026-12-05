@@ -54,8 +54,8 @@ func pick_text(english: String, indonesian: String) -> String:
 
 
 ## Registers the actual values displayed by a stage's tutorial and Controls Guide.
-func prepare_stage_text(scout_charge: int, lightning_cost: int, heal_cost: int) -> void:
-	_gameplay_translation.add_stage_values(scout_charge, lightning_cost, heal_cost)
+func prepare_stage_text(hit_charge: int, lightning_cost: int, heal_cost: int) -> void:
+	_gameplay_translation.add_stage_values(hit_charge, lightning_cost, heal_cost)
 
 
 func _load_language() -> StringName:

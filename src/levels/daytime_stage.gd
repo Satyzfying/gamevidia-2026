@@ -23,7 +23,8 @@ const SCOUT_SPAWNS: Array[Vector2] = [
 @export var waves: Array[DaytimeWave] = [
 	DaytimeWave.new(2, 60), DaytimeWave.new(3, 75), DaytimeWave.new(4, 90),
 ]
-@export_range(1, 1000, 1) var scout_kill_charge: int = 75
+## COMBAT-POWER-01: the single balancing knob for POWER earned per successful basic hit.
+@export_range(0, 100, 1) var basic_hit_charge: int = 15
 @export_range(1, 1000, 1) var boss_hp: int = 180
 @export_range(1, 100, 1) var boss_shot_damage: int = 22
 @export_range(100.0, 700.0, 5.0) var boss_attack_range: float = 380.0
@@ -76,10 +77,11 @@ func _ready() -> void:
 	_combat.player = _player
 	_combat.selector = _selector
 	_combat.feedback = _feedback
+	_combat.basic_hit_charge = basic_hit_charge
 	_combat.action_resolved.connect(_on_action_resolved)
 	_combat.action_rejected.connect(_on_action_rejected)
 	add_child(_combat)
-	Localization.prepare_stage_text(scout_kill_charge, _player.max_ultimate, _combat.heal_cost)
+	Localization.prepare_stage_text(basic_hit_charge, _player.max_ultimate, _combat.heal_cost)
 	_build_interface()
 	EventBus.spell_casted.connect(_on_spell_casted)
 	_wave_timer = Timer.new()
@@ -251,7 +253,7 @@ func _refresh_tutorial_hint() -> void:
 		hint = "Drag a straight line with the left mouse button to hit.  •  T skips."
 	else:
 		hint = GameplayTranslation.TUTORIAL_CHARGE_HINT % [
-			scout_kill_charge, _player.max_ultimate, _combat.heal_cost,
+			basic_hit_charge, _player.max_ultimate, _combat.heal_cost,
 		]
 	_tutorial_hint.text = hint
 	_tutorial_hint.show()
@@ -275,8 +277,6 @@ func _on_enemy_died(enemy: Enemy) -> void:
 		if not _scouts.has(enemy):
 			return
 		_scouts.erase(enemy)
-		if _player.is_alive():
-			_player.add_ultimate(scout_kill_charge)
 		_update_wave()
 	EventBus.play_sfx.emit(&"enemy_defeat")
 	var visual: EnemyVisual = enemy.get_node(^"EnemyVisual") as EnemyVisual
@@ -286,7 +286,7 @@ func _on_enemy_died(enemy: Enemy) -> void:
 
 
 func _on_scout_exiting(scout: Enemy) -> void:
-	# An actor removed without dying must not stall the wave or grant charge.
+	# An actor removed without dying must not stall the wave or grant POWER.
 	if _scouts.has(scout):
 		_scouts.erase(scout)
 		_update_wave.call_deferred()
@@ -465,7 +465,7 @@ func _build_interface() -> void:
 		_tutorial_hint.hide()
 	_controls_guide = ControlsGuide.new()
 	_controls_guide.name = &"ControlsGuide"
-	_controls_guide.scout_kill_charge = scout_kill_charge
+	_controls_guide.basic_hit_charge = basic_hit_charge
 	_controls_guide.heal_charge_cost = _combat.heal_cost
 	add_child(_controls_guide)
 	_notice_timer = Timer.new()

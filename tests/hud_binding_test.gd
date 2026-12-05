@@ -41,6 +41,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_event_bus = root.get_node(^"EventBus") as EVENT_BUS_SCRIPT
+	await _test_target_hp_contract()
 	await _test_updates_and_reentry()
 	var controller: SessionController = SessionController.new()
 	controller.main_menu_scene = MENU_SCENE
@@ -54,6 +55,95 @@ func _run() -> void:
 	if _failures == 0:
 		print("SYS-03 PASS")
 	quit(0 if _failures == 0 else 1)
+
+
+func _test_target_hp_contract() -> void:
+	var binding: HudBinding = HudBinding.new()
+	var seen: Array[Vector2i] = []
+	binding.state_changed.connect(func() -> void:
+		seen.append(Vector2i(binding.target_current_hp, binding.target_max_hp)))
+	root.add_child(binding)
+	var first: Node2D = _spawn_enemy(60)
+	var second: Node2D = _spawn_enemy(90)
+	_expect(binding.target_current_hp == 0 and binding.target_max_hp == 0,
+		"No target HP is cached before selection")
+
+	_event_bus.target_switched.emit(first)
+	_expect(binding.target == first and binding.target_current_hp == 60 and binding.target_max_hp == 60,
+		"Selecting an Enemy initializes the cached HP immediately")
+	_expect(first.get_signal_connection_list(&"hp_changed").size() == 1, "The active target has one HP subscription")
+
+	var count_before: int = seen.size()
+	first.call(&"take_damage", 15)
+	_expect(binding.target_current_hp == 45 and binding.target_max_hp == 60,
+		"Non-lethal damage updates the cached HP")
+	_expect(seen.size() == count_before + 1 and seen.back() == Vector2i(45, 60),
+		"One HP change emits one state notification")
+
+	_event_bus.target_switched.emit(second)
+	_expect(binding.target == second and binding.target_current_hp == 90 and binding.target_max_hp == 90,
+		"Switching targets loads the new Enemy's HP immediately")
+	_expect(first.get_signal_connection_list(&"hp_changed").is_empty(), "The previous target is disconnected")
+	count_before = seen.size()
+	first.call(&"take_damage", 10)
+	_expect(binding.target == second and binding.target_current_hp == 90 and seen.size() == count_before,
+		"Damage to the old target cannot reach the cache")
+
+	second.call(&"take_damage", 30)
+	_expect(binding.target_current_hp == 60 and binding.target_max_hp == 90,
+		"The switched target keeps reporting its own HP")
+
+	first.queue_free()
+	await process_frame
+	_expect(binding.target == second and binding.target_current_hp == 60,
+		"Deleting an inactive target leaves the active cache intact")
+
+	second.call(&"take_damage", 999)
+	_expect(binding.target == null and binding.target_current_hp == 0 and binding.target_max_hp == 0,
+		"A lethal hit clears the target and both cached values")
+	_expect(seen.has(Vector2i(0, 90)) and seen.back() == Vector2i(0, 0),
+		"The lethal HP update arrives before the target is cleared")
+	_expect(second.get_signal_connection_list(&"hp_changed").is_empty(), "Defeat removes the HP subscription")
+
+	var third: Node2D = _spawn_enemy(40)
+	_event_bus.target_switched.emit(third)
+	_event_bus.target_switched.emit(third)
+	_expect(third.get_signal_connection_list(&"hp_changed").size() == 1,
+		"Reselecting the same target does not duplicate its subscription")
+	count_before = seen.size()
+	third.call(&"take_damage", 10)
+	_expect(binding.target_current_hp == 30 and seen.size() == count_before + 1,
+		"A single HP change produces a single notification")
+
+	third.queue_free()
+	await process_frame
+	_expect(binding.target == null and binding.target_current_hp == 0 and binding.target_max_hp == 0,
+		"Freeing the active target clears the cached HP")
+
+	_event_bus.target_switched.emit(null)
+	_expect(binding.target == null and binding.target_current_hp == 0 and binding.target_max_hp == 0,
+		"A null target keeps the cache empty")
+
+	var mock: Node2D = Node2D.new()
+	root.add_child(mock)
+	_event_bus.target_switched.emit(mock)
+	_expect(binding.target == mock and binding.target_current_hp == 0 and binding.target_max_hp == 0,
+		"A non-Enemy target is accepted without HP data or a subscription")
+
+	root.remove_child(binding)
+	_expect(binding.target == null and binding.target_current_hp == 0 and binding.target_max_hp == 0,
+		"HUD exit clears the cached target HP")
+	binding.queue_free()
+	mock.queue_free()
+	await process_frame
+
+
+func _spawn_enemy(hp: int) -> Node2D:
+	var enemy: Node2D = (load("res://src/entities/enemies/enemy.tscn") as PackedScene).instantiate() as Node2D
+	enemy.set(&"max_hp", hp)
+	enemy.set(&"tracking_enabled", false)
+	root.add_child(enemy)
+	return enemy
 
 
 func _test_updates_and_reentry() -> void:

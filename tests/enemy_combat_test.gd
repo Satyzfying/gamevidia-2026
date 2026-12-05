@@ -24,6 +24,13 @@ func _run() -> void:
 	enemy.set(&"radial_shots", 8)
 	enemy.connect(&"attack_fired", _on_attack)
 	stage.add_child(enemy)
+	var hp_events: Array[Vector2i] = []
+	enemy.connect(&"hp_changed", func(hp: int, hp_limit: int) -> void:
+		hp_events.append(Vector2i(hp, hp_limit)))
+	_expect(enemy.call(&"take_damage", 0) == 0 and hp_events.is_empty(),
+		"Zero damage emits no HP change")
+	_expect(enemy.call(&"take_damage", 10) == 10 and hp_events == [Vector2i(90, 100)],
+		"Positive damage publishes the new HP once")
 	await _frames(8)
 	_expect(_volleys.is_empty(), "Enemy telegraphs before firing")
 	await _frames(12)
@@ -52,6 +59,7 @@ func _run() -> void:
 	for shot: Node2D in shots:
 		_expect(not is_instance_valid(shot), "Dying enemy cleans up owned shots")
 	_expect(not is_instance_valid(enemy), "Defeated enemy cannot continue attacking")
+	_expect(hp_events == [Vector2i(90, 100)], "Direct death does not fabricate an HP change")
 	stage.queue_free()
 	await _frames(3)
 	if _failures == 0:

@@ -1,7 +1,7 @@
 class_name GameplayTranslation
 extends Translation
 
-const TUTORIAL_CHARGE_HINT: String = "Scout defeat +%d charge  •  Lightning %d  •  Love %d  •  T dismisses"
+const TUTORIAL_CHARGE_HINT: String = "Basic hit +%d charge  •  Lightning %d  •  Love %d  •  T dismisses"
 const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Move with WASD.  •  T skips the tutorial.": &"Gunakan WASD untuk bergerak.  •  T lewati tutorial.",
 	&"Press E to switch targets.  •  T skips.": &"Tekan E untuk mengganti target.  •  T lewati.",
@@ -31,11 +31,11 @@ func _init() -> void:
 
 
 ## The existing guide formats its counts into the English text before the label translates it.
-func add_stage_values(scout_charge: int, lightning_cost: int, heal_cost: int) -> void:
-	if scout_charge > 0:
-		add_message("Defeat scouts: +%d charge each" % scout_charge, "Kalahkan scout: +%d poin per musuh" % scout_charge)
+func add_stage_values(hit_charge: int, lightning_cost: int, heal_cost: int) -> void:
+	if hit_charge > 0:
+		add_message("Basic hits: +%d charge each" % hit_charge, "Serangan dasar: +%d poin per serangan" % hit_charge)
 	if heal_cost > 0:
 		add_message("Heart Loop: Heal (%d charge)" % heal_cost, "Heart Loop: Pulihkan HP (%d poin)" % heal_cost)
 		add_message("Heal (%d charge)" % heal_cost, "Pulihkan HP (%d poin)" % heal_cost)
-	var amounts: Array[int] = [scout_charge, lightning_cost, heal_cost]
-	add_message(TUTORIAL_CHARGE_HINT % amounts, "Kalahkan scout: +%d poin  •  Lightning %d  •  Love %d  •  T tutup" % amounts)
+	var amounts: Array[int] = [hit_charge, lightning_cost, heal_cost]
+	add_message(TUTORIAL_CHARGE_HINT % amounts, "Serangan dasar +%d poin  •  Lightning %d  •  Love %d  •  T tutup" % amounts)

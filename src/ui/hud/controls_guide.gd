@@ -39,7 +39,7 @@ const GLYPH_LOVE: Color = Color(0.40, 0.92, 0.56, 1.0)
 @export var start_expanded: bool = true
 @export var allow_keyboard_toggle: bool = true
 @export var bottom_left_margin: Vector2 = Vector2(20.0, 18.0)
-@export_range(0, 1000, 1) var scout_kill_charge: int = 0
+@export_range(0, 1000, 1) var basic_hit_charge: int = 0
 @export_range(0, 100, 1) var heal_charge_cost: int = 0
 ## UI-CLEANUP-01: Uses unstyled native Godot PanelContainer/Label controls without
 ## AI-designed colors, borders, or drawn glyph diagrams until human-authored UI arrives.
@@ -185,7 +185,7 @@ func _build_expanded_panel() -> PanelContainer:
 	panel.offset_left = bottom_left_margin.x
 	panel.offset_bottom = -bottom_left_margin.y
 	panel.offset_right = bottom_left_margin.x + 296.0
-	panel.offset_top = -bottom_left_margin.y - (196.0 if scout_kill_charge > 0 else 178.0)
+	panel.offset_top = -bottom_left_margin.y - (196.0 if basic_hit_charge > 0 else 178.0)
 	panel.add_theme_stylebox_override(&"panel", _make_panel_style())
 
 	var margin: MarginContainer = MarginContainer.new()
@@ -219,8 +219,8 @@ func _build_expanded_panel() -> PanelContainer:
 
 	var draw_hint: Label = _make_label("Hold Left Click + Drag to draw spells:", 11, TEXT_MUTED)
 	vbox.add_child(draw_hint)
-	if scout_kill_charge > 0:
-		var charge_hint: Label = _make_label("Defeat scouts: +%d charge each" % scout_kill_charge, 11, KEY_ACCENT)
+	if basic_hit_charge > 0:
+		var charge_hint: Label = _make_label("Basic hits: +%d charge each" % basic_hit_charge, 11, KEY_ACCENT)
 		vbox.add_child(charge_hint)
 
 	# 2x2 spell pattern visual grid
@@ -283,7 +283,7 @@ func _build_minimal_expanded_panel() -> PanelContainer:
 	panel.offset_left = bottom_left_margin.x
 	panel.offset_bottom = -bottom_left_margin.y
 	panel.offset_right = bottom_left_margin.x + 312.0
-	panel.offset_top = -bottom_left_margin.y - (168.0 if scout_kill_charge > 0 else 148.0)
+	panel.offset_top = -bottom_left_margin.y - (168.0 if basic_hit_charge > 0 else 148.0)
 
 	var margin: MarginContainer = MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -306,8 +306,8 @@ func _build_minimal_expanded_panel() -> PanelContainer:
 		"3-Stroke Zigzag: Lightning Ult (full gauge)",
 		heal_text,
 	]
-	if scout_kill_charge > 0:
-		lines.append("Defeat scouts: +%d charge each" % scout_kill_charge)
+	if basic_hit_charge > 0:
+		lines.append("Basic hits: +%d charge each" % basic_hit_charge)
 
 	for line_text: String in lines:
 		var lbl: Label = Label.new()

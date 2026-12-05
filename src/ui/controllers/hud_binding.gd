@@ -14,6 +14,9 @@ var current_hp: int = 0
 var max_hp: int = 0
 var current_ult_points: int = 0
 var max_ult_points: int = 0
+## Cached HP of the active target. Zero when no living Enemy is selected.
+var target_current_hp: int = 0
+var target_max_hp: int = 0
 var phase: Phase = Phase.UNKNOWN
 var target: Node2D:
 	get:
@@ -21,6 +24,7 @@ var target: Node2D:
 
 var _event_bus: EVENT_BUS_SCRIPT
 var _target: Node2D
+var _target_hp_callable: Callable = Callable()
 
 
 func _enter_tree() -> void:
@@ -48,6 +52,8 @@ func _exit_tree() -> void:
 	max_hp = 0
 	current_ult_points = 0
 	max_ult_points = 0
+	target_current_hp = 0
+	target_max_hp = 0
 	phase = Phase.UNKNOWN
 
 
@@ -88,6 +94,42 @@ func _set_target(next_target: Node2D) -> void:
 	_target = next_target
 	if _target != null:
 		_target.tree_exiting.connect(_on_target_exiting)
+		_cache_target_hp()
+		if _target.has_signal(&"hp_changed"):
+			_target_hp_callable = _on_target_hp_changed.bind(_target)
+			var hp_signal: Signal = Signal(_target, &"hp_changed")
+			if not hp_signal.is_connected(_target_hp_callable):
+				hp_signal.connect(_target_hp_callable)
+	state_changed.emit()
+
+
+## Copies a reactive target's current values so a view can read them immediately.
+## Targets without the HP signal or fields (e.g. test doubles) cache 0 / 0.
+func _cache_target_hp() -> void:
+	if _target == null or not _target.has_signal(&"hp_changed"):
+		target_current_hp = 0
+		target_max_hp = 0
+		return
+	var max_value: Variant = _target.get(&"max_hp")
+	var current_value: Variant = _target.get(&"current_hp")
+	if max_value == null or current_value == null:
+		target_current_hp = 0
+		target_max_hp = 0
+		return
+	target_max_hp = maxi(0, int(max_value))
+	target_current_hp = clampi(int(current_value), 0, target_max_hp)
+
+
+func _on_target_hp_changed(hp: int, hp_limit: int, target: Node2D) -> void:
+	# Ignore stale callbacks from a target that is no longer selected.
+	if target != _target or not is_instance_valid(target):
+		return
+	var display_max: int = maxi(0, hp_limit)
+	var display_hp: int = clampi(hp, 0, display_max)
+	if target_current_hp == display_hp and target_max_hp == display_max:
+		return
+	target_current_hp = display_hp
+	target_max_hp = display_max
 	state_changed.emit()
 
 
@@ -102,5 +144,13 @@ func _on_target_exiting() -> void:
 
 func _disconnect_target() -> void:
 	if is_instance_valid(_target):
-		_target.tree_exiting.disconnect(_on_target_exiting)
+		if _target.tree_exiting.is_connected(_on_target_exiting):
+			_target.tree_exiting.disconnect(_on_target_exiting)
+		if _target_hp_callable.is_valid() and _target.has_signal(&"hp_changed"):
+			var hp_signal: Signal = Signal(_target, &"hp_changed")
+			if hp_signal.is_connected(_target_hp_callable):
+				hp_signal.disconnect(_target_hp_callable)
 	_target = null
+	_target_hp_callable = Callable()
+	target_current_hp = 0
+	target_max_hp = 0
