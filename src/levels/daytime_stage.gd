@@ -117,7 +117,7 @@ func _spawn_enemy(
 	enemy_name: StringName,
 	spawn: Vector2,
 	boss: bool,
-	preset: EnemyVisual.EnemyPreset = EnemyVisual.EnemyPreset.NONE,
+	preset: EnemyVisual.EnemyPreset,
 ) -> Enemy:
 	var enemy: Enemy = ENEMY_SCENE.instantiate() as Enemy
 	enemy.name = enemy_name
@@ -141,8 +141,9 @@ func _spawn_enemy(
 	(enemy.get_node(^"Core") as CanvasItem).hide()
 	var visual: EnemyVisual = EnemyVisual.new()
 	visual.name = &"EnemyVisual"
-	visual.set_archetype(EnemyVisual.Archetype.BOSS if boss else EnemyVisual.Archetype.MOB)
 	visual.set_enemy_preset(preset)
+	if not boss:
+		visual.display_height = 94.0
 	enemy.add_child(visual)
 	enemy.attack_telegraphed.connect(visual.play_telegraph)
 	enemy.attack_fired.connect(_on_enemy_fired.bind(visual))
@@ -198,7 +199,7 @@ func _spawn_boss() -> void:
 	if not is_inside_tree() or is_queued_for_deletion() or _stage_ended or not _player.is_alive():
 		return
 	var spawn: Vector2 = Vector2(1020, 365) if _player.position.x < 640.0 else Vector2(260, 365)
-	_boss = _spawn_enemy(&"Boss", spawn, true)
+	_boss = _spawn_enemy(&"Boss", spawn, true, EnemyVisual.EnemyPreset.SUITED)
 	_selector.acquire_nearest()
 	_show_notice("Final Boss • Watch for the fan and ring volleys.")
 
@@ -241,10 +242,10 @@ func _on_action_rejected(message: String) -> void:
 func _on_action_resolved(spell: StringName) -> void:
 	_notice.hide()
 	_controls_guide.highlight_pattern(spell)
+	_player_visual.play_spell_pose(spell)
 	if spell == EventBus.SPELL_LOVE:
 		EventBus.play_sfx.emit(&"heal")
 		return
-	_player_visual.play_attack_pose()
 	if spell == EventBus.SPELL_LIGHTNING:
 		EventBus.play_sfx.emit(&"ultimate_attack")
 	else:

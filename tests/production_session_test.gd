@@ -38,6 +38,8 @@ func _run() -> void:
 	var stage: Node = _screen(session)
 	_expect(not audio._music_player.has_stream_playback(), "Gameplay waits for approved music")
 	var player: Node2D = stage.get_node(^"Player") as Node2D
+	var player_visual: PlayerVisual = player.get_node(^"PlayerVisual") as PlayerVisual
+	var mascot: MascotVisual = player.get_node(^"MascotVisual") as MascotVisual
 	var opponents: Node = stage.get_node(^"Opponents")
 	var guide: Node = stage.get_node(^"ControlsGuide")
 	_expect(guide.get(&"scout_kill_charge") == 75 and guide.get(&"heal_charge_cost") == 25,
@@ -54,13 +56,11 @@ func _run() -> void:
 	Input.action_release(&"move_right")
 	_expect(player.position.x > starting_position.x + 10.0, "Actual WASD action moves the assembled player")
 	var scout: Node2D = opponents.get_child(0) as Node2D
-	var scout_visual: Node = scout.get_node(^"EnemyVisual")
-	_expect(bool(scout_visual.call(&"is_targeted")), "The selected scout shows a real lock-on reticle")
-	var second_visual: Node = opponents.get_child(1).get_node(^"EnemyVisual")
-	_expect(bool(scout_visual.call(&"uses_artist_textures"))
-		and bool(second_visual.call(&"uses_artist_textures"))
-		and scout_visual.call(&"get_enemy_preset") != second_visual.call(&"get_enemy_preset"),
-		"Both production scouts load distinct approved artist sprites")
+	var scout_visual: EnemyVisual = scout.get_node(^"EnemyVisual") as EnemyVisual
+	var scout_height: float = scout_visual.display_height
+	_expect(scout_visual.is_targeted(), "The selected scout shows a real lock-on reticle")
+	_check_enemy_art(scout, EnemyVisual.EnemyPreset.ROBOT)
+	_check_enemy_art(opponents.get_child(1) as Node2D, EnemyVisual.EnemyPreset.STRAWBERRY)
 	scout.position = player.position + Vector2(150.0, 0.0)
 	await _frames(42)
 	var shot: Node2D = _shot_from(scout)
@@ -95,6 +95,9 @@ func _run() -> void:
 	_mouse(false)
 	_expect(_cast_count == 1 and scout.get(&"current_hp") == 36 and binding.get(&"current_ult_points") == 0,
 		"Fresh drag after resume applies damage without charging the gauge")
+	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_HORIZONTAL
+		and scout_visual.get_pose_slot() == EnemyVisual.PoseSlot.POSE_2,
+		"Applied horizontal damage shows its artist pose and the scout hit pose")
 	_expect(_cues.get(&"spell_cast", 0) == 1 and _cues.get(&"enemy_hit", 0) == 1,
 		"Applied basic attack requests cast and hit audio once")
 
@@ -117,6 +120,7 @@ func _run() -> void:
 	_expect(player.get(&"current_hp") == 100 and player.get(&"ultimate_points") == 50,
 		"Love heals and uses earned charge")
 	_expect(_has_effect(audio, &"heal"), "Applied Love plays its effect")
+	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.HEAL_JOY, "Healing plays Quinta's joy pose")
 
 	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
@@ -127,10 +131,19 @@ func _run() -> void:
 	_expect(not audio._music_player.has_stream_playback(), "Boss entry has no automatic music")
 	_expect(_cues.get(&"attack_impact", 0) > 0, "An applied vertical attack requests its impact sound")
 
-	var boss: Node = opponents.get_node(^"Boss")
+	var boss: Node2D = opponents.get_node(^"Boss") as Node2D
+	var boss_visual: EnemyVisual = boss.get_node(^"EnemyVisual") as EnemyVisual
+	_check_enemy_art(boss, EnemyVisual.EnemyPreset.SUITED)
+	_expect(boss_visual.is_targeted() and boss_visual.display_height > scout_height,
+		"The lock-on reticle follows the larger Suited boss art")
+	await create_timer(0.45).timeout
+	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ULTIMATE_READY and mascot.is_ultimate_ready(),
+		"Full gauge appears on both character visuals")
 	_bus.spell_casted.emit(&"lightning")
 	_expect(boss.get(&"current_hp") == 90 and player.get(&"ultimate_points") == 0,
 		"Lightning spends the full gauge and damages the boss")
+	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_LIGHTNING
+		and not mascot.is_ultimate_ready(), "Lightning plays its dedicated pose and clears readiness")
 	for index: int in range(3):
 		_bus.spell_casted.emit(&"vertical")
 	_expect(player.get(&"ultimate_points") == 0 and binding.get(&"current_ult_points") == 0,
@@ -171,6 +184,21 @@ func _run() -> void:
 	if _failures == 0:
 		print("DAY2 PRODUCTION SESSION PASS")
 	quit(1 if _failures else 0)
+
+
+func _check_enemy_art(enemy: Node2D, preset: EnemyVisual.EnemyPreset) -> void:
+	var visual: EnemyVisual = enemy.get_node(^"EnemyVisual") as EnemyVisual
+	var collider: CollisionShape2D = enemy.get_node(^"CollisionShape2D") as CollisionShape2D
+	var sprite: Sprite2D = visual.get_sprite()
+	_expect(visual.get_enemy_preset() == preset and visual.uses_artist_textures()
+		and sprite != null and sprite.texture != null and not visual.is_silhouette_enabled(),
+		"Enemy uses its assigned normal artist preset")
+	if sprite == null or sprite.texture == null:
+		return
+	var art_bounds: Rect2i = sprite.texture.get_image().get_used_rect()
+	var sprite_bounds: Rect2 = Rect2(sprite.get_rect().position + Vector2(art_bounds.position), Vector2(art_bounds.size))
+	_expect(sprite_bounds.has_point(sprite.to_local(collider.global_position)),
+		"Enemy art bounds include the collision origin")
 
 
 func _test_lightning_kill_reward() -> void:

@@ -55,7 +55,11 @@ func _strike(spell: StringName, damage: int) -> bool:
 	if is_instance_valid(feedback):
 		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
 			var presentation: EnemyVisual = enemy.get_node_or_null(^"EnemyVisual") as EnemyVisual
-			feedback.play_hit(presentation.get_visual_target() if presentation != null else enemy)
+			if presentation != null:
+				presentation.play_pose_2()
+				feedback.play_hit(presentation.get_visual_target())
+			else:
+				feedback.play_hit(enemy)
 		feedback.show_damage(hit_position, applied)
 		feedback.play_spell_effect(spell, hit_position)
 	action_resolved.emit(spell)
