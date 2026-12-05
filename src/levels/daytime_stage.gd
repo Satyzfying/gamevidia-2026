@@ -31,6 +31,7 @@ var _objective: Label
 var _notice: Label
 var _notice_timer: Timer
 var _left_facing: bool = false
+var _ultimate_ready: bool = false
 
 
 func _ready() -> void:
@@ -50,7 +51,7 @@ func _ready() -> void:
 	_combat.selector = _selector
 	_combat.feedback = _feedback
 	_combat.action_resolved.connect(_on_action_resolved)
-	_combat.action_rejected.connect(_show_notice)
+	_combat.action_rejected.connect(_on_action_rejected)
 	add_child(_combat)
 	_build_interface()
 	EventBus.spell_casted.connect(_on_spell_casted)
@@ -105,6 +106,7 @@ func _spawn_player() -> void:
 	_mascot.display_height = 39.0
 	_player.add_child(_mascot)
 	_drawer = _player.get_node(^"SpellDrawer") as SpellDrawer
+	_drawer.stroke_resolved.connect(_on_stroke_resolved)
 	_selector = _player.get_node(^"TargetSelector") as TargetSelector
 	_player.damaged.connect(_on_player_damaged)
 	_player.died.connect(_queue_result)
@@ -144,6 +146,7 @@ func _spawn_enemy(enemy_name: StringName, spawn: Vector2, boss: bool) -> Enemy:
 func _on_enemy_died(enemy: Enemy) -> void:
 	if _stage_ended:
 		return
+	EventBus.play_sfx.emit(&"enemy_defeat")
 	if enemy == _boss:
 		_boss_defeated = true
 		_queue_result()
@@ -189,19 +192,40 @@ func _on_spell_casted(spell: StringName) -> void:
 		_combat.resolve_spell(spell)
 
 
+func _on_stroke_resolved(spell: StringName) -> void:
+	if spell.is_empty():
+		EventBus.play_sfx.emit(&"invalid_gesture")
+
+
+func _on_action_rejected(message: String) -> void:
+	_show_notice(message)
+	EventBus.play_sfx.emit(&"invalid_gesture")
+
+
 func _on_action_resolved(spell: StringName) -> void:
 	_notice.hide()
-	if spell != EventBus.SPELL_LOVE:
-		_player_visual.play_attack_pose()
+	if spell == EventBus.SPELL_LOVE:
+		EventBus.play_sfx.emit(&"heal")
+		return
+	_player_visual.play_attack_pose()
+	if spell == EventBus.SPELL_LIGHTNING:
+		EventBus.play_sfx.emit(&"ultimate_attack")
+	else:
+		EventBus.play_sfx.emit(&"spell_cast")
+		EventBus.play_sfx.emit(&"enemy_hit")
 
 
 func _on_ultimate_changed(points: int, maximum: int) -> void:
 	var ready: bool = maximum > 0 and points >= maximum
 	_player_visual.set_ultimate_ready(ready)
 	_mascot.set_ultimate_ready(ready)
+	if ready and not _ultimate_ready:
+		EventBus.play_sfx.emit(&"ult_ready")
+	_ultimate_ready = ready
 
 
 func _on_player_damaged(amount: int) -> void:
+	EventBus.play_sfx.emit(&"player_hit")
 	_feedback.play_hit(_player_visual.get_sprite())
 	_feedback.show_damage(_player.global_position + Vector2(0, -38), amount)
 	_feedback.play_impact(_player.global_position)

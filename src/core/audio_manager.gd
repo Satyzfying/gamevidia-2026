@@ -32,8 +32,7 @@ func _exit_tree() -> void:
 		_event_bus.play_sfx.disconnect(_on_play_sfx)
 	_event_bus = null
 	stop_music()
-	for player: AudioStreamPlayer in _sfx_players:
-		player.stop()
+	stop_effects()
 
 
 ## Register an approved, imported WAV, Ogg Vorbis, or MP3 under a nonempty ID.
@@ -88,6 +87,12 @@ func play_sfx(sfx_name: StringName) -> bool:
 			player.play()
 			return player.has_stream_playback()
 	return false
+
+
+## Stops all active effects and releases their voices.
+func stop_effects() -> void:
+	for player: AudioStreamPlayer in _sfx_players:
+		player.stop()
 
 
 ## Set linear volume on Master, Music, or SFX. Finite inputs are clamped to 0–1.

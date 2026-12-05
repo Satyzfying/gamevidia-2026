@@ -44,6 +44,7 @@ func _input(event: InputEvent) -> void:
 
 func _exit_tree() -> void:
 	AudioManager.stop_music()
+	AudioManager.stop_effects()
 
 
 func _register(id: StringName, category: String) -> void:

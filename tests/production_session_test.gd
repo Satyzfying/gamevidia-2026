@@ -7,6 +7,7 @@ var _cast_count: int = 0
 var _wins: int = 0
 var _losses: int = 0
 var _failures: int = 0
+var _cues: Dictionary[StringName, int] = {}
 
 
 func _initialize() -> void:
@@ -18,6 +19,7 @@ func _run() -> void:
 	_bus.spell_casted.connect(_on_cast)
 	_bus.stage_cleared.connect(_on_win)
 	_bus.game_over.connect(_on_loss)
+	_bus.play_sfx.connect(_on_cue)
 	var source: PackedScene = load("res://src/levels/daytime_session.tscn") as PackedScene
 	var session: Node = source.instantiate()
 	root.add_child(session)
@@ -63,11 +65,14 @@ func _run() -> void:
 	await _frames(3)
 	_expect(not paused and session.get_child_count() == 2 and _cast_count == 0,
 		"Release during pause is discarded without casting on resume")
+	_expect(_cues.get(&"enemy_hit", 0) == 0, "Canceled spell never plays hit audio")
 	_mouse(true)
 	_extend()
 	_mouse(false)
 	_expect(_cast_count == 1 and binding.get(&"current_ult_points") == 20,
 		"Fresh drag after resume applies a real attack and updates HUD charge")
+	_expect(_cues.get(&"spell_cast", 0) == 1 and _cues.get(&"enemy_hit", 0) == 1,
+		"Applied basic attack requests cast and hit audio once")
 
 	for index: int in range(6):
 		if opponents.has_node(^"Boss"):
@@ -84,6 +89,8 @@ func _run() -> void:
 		await _frames(3)
 	_expect(_wins == 1 and _losses == 0 and _screen(session).scene_file_path == "res://src/ui/menus/outcome_screen.tscn",
 		"Boss defeat publishes one Victory and swaps to the saved outcome")
+	_expect(_cues.get(&"enemy_defeat", 0) == 3 and _cues.get(&"ultimate_attack", 0) == 1,
+		"Defeats and the applied ultimate request their own effects")
 	_screen(session).emit_signal(&"restart_requested")
 	await _frames(4)
 	var fresh: Node = _screen(session)
@@ -146,6 +153,10 @@ func _extend() -> void:
 		event.button_mask = MOUSE_BUTTON_MASK_LEFT
 		Input.parse_input_event(event)
 		Input.flush_buffered_events()
+
+
+func _on_cue(id: StringName) -> void:
+	_cues[id] = int(_cues.get(id, 0)) + 1
 
 
 func _on_cast(_spell: StringName) -> void:
