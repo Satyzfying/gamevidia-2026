@@ -1,16 +1,15 @@
 class_name EnemyVisual
 extends Node2D
 
-## Reusable enemy visual presentation component (VIS-09 / ASSET-08).
+## Reusable enemy and boss visual presentation component (VIS-09 / ASSET-08 / ASSET-09).
 ##
 ## Ownership & boundaries:
-##   - Pure visual presentation layer supporting both Quinta's normalized 256x256
-##     artist enemy sprites (provisional presets: ROBOT, STRAWBERRY, SUITED — each
-##     with normal pose_1/pose_2 and optional silhouette_1/silhouette_2) and a
-##     stylized Godot-native fallback silhouette when no artist preset/texture is set.
-##   - Does NOT assume the suited character is a boss, does NOT assign gameplay
-##     mechanics to poses or silhouettes, does NOT modify enemy HP, damage, attacks,
-##     targeting, or collision shapes, and never subscribes to EventBus.
+##   - Pure visual presentation layer supporting Quinta's normalized 256x256 artist
+##     sprites (confirmed roles: ROBOT = normal enemy, STRAWBERRY = normal enemy,
+##     SUITED = final boss; each with normal pose_1/pose_2 and optional silhouette_1/2)
+##     plus a stylized Godot-native fallback silhouette when no preset/texture is set.
+##   - Does NOT invent silhouette gameplay semantics, does NOT modify enemy HP, damage,
+##     attacks, targeting, or collision shapes, and never subscribes to EventBus.
 ##   - Preserves upright orientation (`keep_upright = true`) and stable centered
 ##     pivots across all pose and silhouette transitions.
 ##
@@ -44,8 +43,8 @@ enum Archetype {
 	BOSS,
 }
 
-## Provisional artist sprite presets imported from Figma Mobs Sprite (56:11).
-## Assigning a preset never implies boss status or gameplay role.
+## Artist sprite presets imported from Figma Mobs Sprite (56:11).
+## Confirmed roles (ASSET-09): ROBOT = normal enemy, STRAWBERRY = normal enemy, SUITED = final boss.
 enum EnemyPreset {
 	NONE,
 	ROBOT,
@@ -95,10 +94,14 @@ const PRESET_PATHS: Dictionary = {
 	},
 }
 
-@export_group("Artist Sprite Preset (Provisional)")
+@export_group("Artist Sprite Preset")
 @export var enemy_preset: EnemyPreset = EnemyPreset.NONE:
 	set(value):
 		enemy_preset = value
+		if enemy_preset == EnemyPreset.SUITED:
+			archetype = Archetype.BOSS
+		elif enemy_preset == EnemyPreset.ROBOT or enemy_preset == EnemyPreset.STRAWBERRY:
+			archetype = Archetype.MOB
 		_apply_preset_textures()
 		_refresh_visuals()
 
@@ -241,7 +244,8 @@ func _exit_tree() -> void:
 	_kill_all_tweens()
 
 
-## Applies one of Quinta's imported provisional enemy presets (ROBOT, STRAWBERRY, SUITED, or NONE).
+## Applies one of Quinta's imported artist presets (ROBOT/STRAWBERRY normal enemy, SUITED final boss, or NONE).
+## Automatically selects BOSS archetype & DEFAULT_BOSS_HEIGHT for SUITED unless display_height was explicitly overridden.
 func set_enemy_preset(preset: EnemyPreset) -> void:
 	enemy_preset = preset
 
