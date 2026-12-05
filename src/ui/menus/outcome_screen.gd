@@ -21,12 +21,21 @@ const MAIN_MENU_BUTTON_TEXT: String = "Main Menu"
 const HINT_TEXT: String = "Up / Down or Tab to Navigate • Enter / Space to Select"
 
 const COLOR_BACKGROUND: Color = Color(0.09, 0.11, 0.15, 1.0)
-const COLOR_PANEL_BG: Color = Color(0.13, 0.16, 0.22, 0.96)
-const COLOR_VICTORY_ACCENT: Color = Color(0.25, 0.88, 0.62, 1.0)
-const COLOR_DEFEAT_ACCENT: Color = Color(0.92, 0.36, 0.38, 1.0)
+const COLOR_VICTORY_SCRIM: Color = Color(0.07, 0.13, 0.17, 0.72)
+const COLOR_DEFEAT_SCRIM: Color = Color(0.14, 0.08, 0.12, 0.80)
+const COLOR_PANEL_BG: Color = Color(0.11, 0.14, 0.21, 0.94)
+const COLOR_PANEL_SHADOW: Color = Color(0.03, 0.05, 0.09, 0.56)
+const COLOR_VICTORY_ACCENT: Color = Color(0.28, 0.90, 0.64, 1.0)
+const COLOR_VICTORY_TITLE: Color = Color(1.0, 0.95, 0.76, 1.0)
+const COLOR_DEFEAT_ACCENT: Color = Color(0.94, 0.37, 0.40, 1.0)
+const COLOR_DEFEAT_TITLE: Color = Color(0.99, 0.88, 0.88, 1.0)
 const COLOR_TITLE: Color = Color(0.96, 0.97, 0.99, 1.0)
-const COLOR_MESSAGE: Color = Color(0.84, 0.87, 0.92, 1.0)
-const COLOR_HINT: Color = Color(0.72, 0.76, 0.84, 1.0)
+const COLOR_MESSAGE: Color = Color(0.86, 0.89, 0.94, 1.0)
+const COLOR_HINT: Color = Color(0.74, 0.79, 0.87, 1.0)
+
+const DEFAULT_BACKDROP_TEXTURE: Texture2D = preload("res://assets/sprites/backgrounds/daytime_bg.png")
+const DEFAULT_VICTORY_EMBLEM_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_ult_ready.png")
+const DEFAULT_DEFEAT_EMBLEM_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_idle.png")
 
 const COLOR_PRIMARY_BG: Color = Color(0.16, 0.47, 0.40, 1.0)
 const COLOR_PRIMARY_BORDER: Color = Color(0.30, 0.78, 0.64, 1.0)
@@ -63,6 +72,17 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 ## Set to false once final UI theme / art assets are applied.
 @export var apply_placeholder_theme: bool = true
 
+@export_group("Presentation Polish (VIS-12)")
+## Shows Ivy's approved daytime backdrop softly dimmed beneath the outcome scrim.
+@export var use_artist_backdrop: bool = true
+## Shows Quinta's approved mascot emblem inside the outcome card (Victory vs Game Over).
+@export var show_character_accent: bool = true
+@export var backdrop_texture: Texture2D = DEFAULT_BACKDROP_TEXTURE
+@export var victory_emblem_texture: Texture2D = DEFAULT_VICTORY_EMBLEM_TEXTURE
+@export var defeat_emblem_texture: Texture2D = DEFAULT_DEFEAT_EMBLEM_TEXTURE
+## Brief non-blocking fade-in duration when the outcome screen enters the tree.
+@export_range(0.0, 0.6, 0.02, "suffix:s") var entry_fade_duration: float = 0.20
+
 @export_group("Outcome Copy")
 @export var victory_badge_text: String = DEFAULT_VICTORY_BADGE
 @export var victory_title_text: String = DEFAULT_VICTORY_TITLE
@@ -92,6 +112,9 @@ var _outcome_message_label: Label = null
 var _restart_button: Button = null
 var _main_menu_button: Button = null
 var _hint_label: Label = null
+var _backdrop_rect: TextureRect = null
+var _emblem_rect: TextureRect = null
+var _entry_tween: Tween = null
 
 
 func set_outcome(is_victory: bool) -> void:
@@ -106,6 +129,7 @@ func _ready() -> void:
 		_is_victory = default_is_victory
 
 	_resolve_nodes()
+	_setup_presentation_accents()
 	_configure_controls()
 	if apply_placeholder_theme and theme == null:
 		_apply_static_placeholder_styling()
@@ -113,6 +137,13 @@ func _ready() -> void:
 	_connect_signals()
 	_focus_default_control()
 	call_deferred(&"_ensure_focus_if_unowned")
+	_play_entry_fade()
+
+
+func _exit_tree() -> void:
+	if _entry_tween != null and _entry_tween.is_valid():
+		_entry_tween.kill()
+	_entry_tween = null
 
 
 func _notification(what: int) -> void:
@@ -240,19 +271,85 @@ func _refresh_outcome_display() -> void:
 	if _outcome_message_label != null:
 		_outcome_message_label.text = message_text
 
+	if _backdrop_rect != null:
+		_backdrop_rect.visible = use_artist_backdrop and backdrop_texture != null
+		_backdrop_rect.texture = backdrop_texture
+
+	if _emblem_rect != null:
+		var emblem_tex: Texture2D = victory_emblem_texture if _is_victory else defeat_emblem_texture
+		_emblem_rect.visible = show_character_accent and emblem_tex != null
+		_emblem_rect.texture = emblem_tex
+		_emblem_rect.modulate = Color.WHITE if _is_victory else Color(0.84, 0.80, 0.88, 0.88)
+
 	if apply_placeholder_theme and theme == null:
 		var accent_color: Color = COLOR_VICTORY_ACCENT if _is_victory else COLOR_DEFEAT_ACCENT
+		if _background_rect != null:
+			if use_artist_backdrop and backdrop_texture != null:
+				_background_rect.color = COLOR_VICTORY_SCRIM if _is_victory else COLOR_DEFEAT_SCRIM
+			else:
+				_background_rect.color = COLOR_BACKGROUND
 		if _status_badge_label != null:
 			_status_badge_label.add_theme_color_override(&"font_color", accent_color)
+		if _outcome_title_label != null:
+			_outcome_title_label.add_theme_color_override(
+				&"font_color",
+				COLOR_VICTORY_TITLE if _is_victory else COLOR_DEFEAT_TITLE
+			)
 		if _content_panel != null:
 			var panel_style: StyleBoxFlat = _make_style_box(
 				COLOR_PANEL_BG,
 				accent_color,
 				2,
-				12,
+				14,
 				0
 			)
+			panel_style.shadow_color = COLOR_PANEL_SHADOW
+			panel_style.shadow_size = 18
+			panel_style.shadow_offset = Vector2(0.0, 6.0)
 			_content_panel.add_theme_stylebox_override(&"panel", panel_style)
+
+
+func _setup_presentation_accents() -> void:
+	if use_artist_backdrop and backdrop_texture != null and _backdrop_rect == null:
+		_backdrop_rect = TextureRect.new()
+		_backdrop_rect.name = "ArtistBackdrop"
+		_backdrop_rect.texture = backdrop_texture
+		_backdrop_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_backdrop_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_backdrop_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_backdrop_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_backdrop_rect.focus_mode = Control.FOCUS_NONE
+		add_child(_backdrop_rect)
+		move_child(_backdrop_rect, 0)
+
+	if show_character_accent and _emblem_rect == null:
+		var vbox: Node = find_child("ContentVBox", true, false)
+		if vbox is VBoxContainer:
+			_emblem_rect = TextureRect.new()
+			_emblem_rect.name = "OutcomeEmblem"
+			_emblem_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_emblem_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_emblem_rect.custom_minimum_size = Vector2(76.0, 76.0)
+			_emblem_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			_emblem_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_emblem_rect.focus_mode = Control.FOCUS_NONE
+			vbox.add_child(_emblem_rect)
+			vbox.move_child(_emblem_rect, 0)
+
+
+func _play_entry_fade() -> void:
+	if entry_fade_duration <= 0.001 or _content_panel == null or not is_inside_tree():
+		return
+	if _entry_tween != null and _entry_tween.is_valid():
+		_entry_tween.kill()
+	_content_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	_entry_tween = create_tween()
+	_entry_tween.tween_property(
+		_content_panel,
+		"modulate:a",
+		1.0,
+		entry_fade_duration
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _apply_button_styles(
