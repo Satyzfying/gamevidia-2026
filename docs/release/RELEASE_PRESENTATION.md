@@ -91,14 +91,25 @@ Trapped inside a synthetic world overrun by corrupted constructs, an artist figh
   - `assets/sprites/ui/hud/ult_ready_icon.png`
   - `assets/sprites/ui/pause/pause_button.png`
   - `assets/sprites/ui/pause/pause_menu_highlight.png`
-- **Quinta (Character & Mascot Art, Original Team Artwork, Figma `1wdxDVaUARFfnFLKqxwKqh`):**
+- **Quinta (Character, Mascot & Enemy Art, Original Team Artwork, Figma `1wdxDVaUARFfnFLKqxwKqh`):**
   - `assets/sprites/ui/main_menu_character.png`
   - `assets/sprites/player/player_idle.png`
   - `assets/sprites/player/player_attack.png`
+  - `assets/sprites/player/player_attack_horizontal.png`
+  - `assets/sprites/player/player_attack_lightning.png`
   - `assets/sprites/player/player_ult_ready.png`
+  - `assets/sprites/player/player_pose_vertical_clean.png`
+  - `assets/sprites/player/player_pose_horizontal_clean.png`
+  - `assets/sprites/player/player_pose_lightning_clean.png`
+  - `assets/sprites/player/player_pose_joy_clean.png`
   - `assets/sprites/mascot/mascot_idle.png`
   - `assets/sprites/mascot/mascot_ult_ready.png`
-- **Quinta (Enemy Sprite Art, Figma `1wdxDVaUARFfnFLKqxwKqh`, *Mobs Sprite* `56:11`):** The Robot, Strawberry, and Suited sets in `assets/sprites/enemies/` each contain two normal and two silhouette poses. See the node IDs in [CREDITS.md](../../CREDITS.md).
+  - `assets/sprites/mascot/mascot_canvas_pad.png`
+  - `assets/sprites/enemies/robot_pose_1.png`, `robot_pose_2.png`, `robot_silhouette_1.png`, `robot_silhouette_2.png`
+  - `assets/sprites/enemies/strawberry_pose_1.png`, `strawberry_pose_2.png`, `strawberry_silhouette_1.png`, `strawberry_silhouette_2.png`
+  - `assets/sprites/enemies/suited_pose_1.png`, `suited_pose_2.png`, `suited_silhouette_1.png`, `suited_silhouette_2.png`
+
+  The enemy poses come from *Mobs Sprite* (`56:11`). [CREDITS.md](../../CREDITS.md) records the node IDs.
 - **Release Graphic Composites (Non-Generative Cropping/Layout of Approved Team Art above):**
   - `assets/sprites/ui/game_icon.png` (Ivy + Quinta)
   - `docs/release/assets/itch_cover_630x500.png` (Ivy + Akbar + Quinta)

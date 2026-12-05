@@ -16,6 +16,7 @@ extends Node2D
 ##   - set_pose(pose: Pose) -> void
 ##   - set_ultimate_ready(ready: bool) -> void
 ##   - play_attack_pose(duration: float = default_attack_pose_duration) -> void
+##   - play_spell_pose(pattern: StringName, duration: float = default_attack_pose_duration) -> void
 ##   - cancel_attack_pose() -> void
 ##   - set_facing_left(facing_left: bool) -> void
 ##   - get_current_pose() -> Pose
@@ -26,19 +27,28 @@ enum Pose {
 	IDLE,
 	ATTACK,
 	ULTIMATE_READY,
+	ATTACK_HORIZONTAL,
+	ATTACK_LIGHTNING,
+	HEAL_JOY,
 }
 
 const DEFAULT_IDLE_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_idle.png")
 const DEFAULT_ATTACK_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_attack.png")
 const DEFAULT_ULT_READY_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_ult_ready.png")
+const DEFAULT_ATTACK_HORIZONTAL_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_attack_horizontal.png")
+const DEFAULT_ATTACK_LIGHTNING_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_attack_lightning.png")
+const DEFAULT_HEAL_JOY_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_pose_joy_clean.png")
 
-## Vertical character body span inside the shared 256x256 aligned canvas (hair top to boot soles).
+## Vertical character body span inside the shared aligned canvas (hair top to boot soles).
 const CHARACTER_CANVAS_BODY_HEIGHT: float = 228.0
 
 @export_group("Artist Assets (Quinta)")
 @export var idle_texture: Texture2D = DEFAULT_IDLE_TEXTURE
 @export var attack_texture: Texture2D = DEFAULT_ATTACK_TEXTURE
 @export var ultimate_ready_texture: Texture2D = DEFAULT_ULT_READY_TEXTURE
+@export var horizontal_attack_texture: Texture2D = DEFAULT_ATTACK_HORIZONTAL_TEXTURE
+@export var lightning_attack_texture: Texture2D = DEFAULT_ATTACK_LIGHTNING_TEXTURE
+@export var heal_joy_texture: Texture2D = DEFAULT_HEAL_JOY_TEXTURE
 
 @export_group("Scale & Alignment")
 ## Desired visible character height in world pixels (ASSET-05 starting point; fully tunable).
@@ -123,9 +133,31 @@ func set_ultimate_ready(ready: bool) -> void:
 ## Briefly switches to the Attack pose for `duration` seconds, then returns cleanly
 ## to ULTIMATE_READY (if active) or IDLE. Overlapping calls reset the return timer.
 func play_attack_pose(duration: float = default_attack_pose_duration) -> void:
+	_play_temporary_pose(Pose.ATTACK, duration)
+
+
+## Briefly displays the artist pose matching a confirmed SpellDrawer pattern
+## (&"horizontal", &"vertical", &"lightning", &"love"), returning cleanly to resting pose.
+func play_spell_pose(pattern: StringName, duration: float = default_attack_pose_duration) -> void:
+	var target_pose: Pose = Pose.ATTACK
+	match pattern:
+		&"horizontal":
+			target_pose = Pose.ATTACK_HORIZONTAL
+		&"vertical":
+			target_pose = Pose.ATTACK
+		&"lightning":
+			target_pose = Pose.ATTACK_LIGHTNING
+		&"love":
+			target_pose = Pose.HEAL_JOY
+		_:
+			target_pose = Pose.ATTACK
+	_play_temporary_pose(target_pose, duration)
+
+
+func _play_temporary_pose(pose: Pose, duration: float) -> void:
 	_kill_attack_tween()
-	_current_pose = Pose.ATTACK
-	_apply_pose_texture(Pose.ATTACK)
+	_current_pose = pose
+	_apply_pose_texture(pose)
 
 	var safe_duration: float = maxf(duration, 0.04)
 	if is_inside_tree():
@@ -209,6 +241,12 @@ func _apply_pose_texture(pose: Pose) -> void:
 	match pose:
 		Pose.ATTACK:
 			_sprite.texture = attack_texture if attack_texture != null else idle_texture
+		Pose.ATTACK_HORIZONTAL:
+			_sprite.texture = horizontal_attack_texture if horizontal_attack_texture != null else attack_texture
+		Pose.ATTACK_LIGHTNING:
+			_sprite.texture = lightning_attack_texture if lightning_attack_texture != null else attack_texture
+		Pose.HEAL_JOY:
+			_sprite.texture = heal_joy_texture if heal_joy_texture != null else ultimate_ready_texture
 		Pose.ULTIMATE_READY:
 			_sprite.texture = ultimate_ready_texture if ultimate_ready_texture != null else idle_texture
 		_:
