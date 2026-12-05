@@ -161,7 +161,27 @@ func _test_vis09_enemy_visual() -> void:
 	_assert(boss.get_archetype() == EnemyVisual.Archetype.BOSS, "VIS-09: BOSS archetype set")
 	_assert(is_equal_approx(boss.display_height, EnemyVisual.DEFAULT_BOSS_HEIGHT), "VIS-09: default BOSS height")
 
-	# Verify all 3 imported provisional enemy presets (12 normalized 256x256 sprites)
+	# Verify confirmed ASSET-09 preset role/scale defaults (ROBOT & STRAWBERRY = normal enemy, SUITED = final boss)
+	var robot_default: EnemyVisual = EnemyVisual.new()
+	robot_default.set_enemy_preset(EnemyVisual.EnemyPreset.ROBOT)
+	var berry_default: EnemyVisual = EnemyVisual.new()
+	berry_default.set_enemy_preset(EnemyVisual.EnemyPreset.STRAWBERRY)
+	var suited_default: EnemyVisual = EnemyVisual.new()
+	suited_default.set_enemy_preset(EnemyVisual.EnemyPreset.SUITED)
+	root.add_child(robot_default)
+	root.add_child(berry_default)
+	root.add_child(suited_default)
+	await process_frame
+	_assert(robot_default.get_archetype() == EnemyVisual.Archetype.MOB and is_equal_approx(robot_default.display_height, EnemyVisual.DEFAULT_MOB_HEIGHT), "ASSET-09: ROBOT defaults to normal enemy scale")
+	_assert(berry_default.get_archetype() == EnemyVisual.Archetype.MOB and is_equal_approx(berry_default.display_height, EnemyVisual.DEFAULT_MOB_HEIGHT), "ASSET-09: STRAWBERRY defaults to normal enemy scale")
+	_assert(suited_default.get_archetype() == EnemyVisual.Archetype.BOSS and is_equal_approx(suited_default.display_height, EnemyVisual.DEFAULT_BOSS_HEIGHT), "ASSET-09: SUITED defaults to final boss scale")
+	_assert(suited_default.display_height > robot_default.display_height, "ASSET-09: SUITED boss scale exceeds normal enemy scale")
+	robot_default.queue_free()
+	berry_default.queue_free()
+	suited_default.queue_free()
+	await process_frame
+
+	# Verify all 3 imported artist enemy presets (12 normalized 256x256 sprites) with custom height override
 	var preset_checks: Array[int] = [
 		EnemyVisual.EnemyPreset.ROBOT,
 		EnemyVisual.EnemyPreset.STRAWBERRY,
@@ -370,6 +390,12 @@ func _test_vis12_outcome_screen() -> void:
 
 
 func _test_rel_asset_01() -> void:
+	var menu_bg_path: String = "res://assets/sprites/ui/main_menu_bg.png"
+	var menu_bg_tex: Texture2D = ResourceLoader.load(menu_bg_path) as Texture2D
+	var menu_bg_uid: int = ResourceLoader.get_resource_uid(menu_bg_path)
+	_assert(menu_bg_tex != null and menu_bg_tex.get_size() == Vector2(1280.0, 720.0), "ASSET-09: main_menu_bg.png is 1280x720")
+	_assert(menu_bg_uid != ResourceUID.INVALID_ID and ResourceUID.get_id_path(menu_bg_uid) == menu_bg_path, "ASSET-09: main_menu_bg.png UID preserved")
+
 	var icon_path: String = "res://assets/sprites/ui/game_icon.png"
 	var icon_tex: Texture2D = ResourceLoader.load(icon_path) as Texture2D
 	var uid_id: int = ResourceLoader.get_resource_uid(icon_path)
@@ -447,9 +473,9 @@ class _Day2PreviewHarness extends Node2D:
 		add_child(_mascot)
 
 		var enemy_specs: Array[Dictionary] = [
-			{"preset": EnemyVisual.EnemyPreset.ROBOT, "pos": Vector2(680.0, 445.0), "h": 106.0},
-			{"preset": EnemyVisual.EnemyPreset.STRAWBERRY, "pos": Vector2(845.0, 395.0), "h": 106.0},
-			{"preset": EnemyVisual.EnemyPreset.SUITED, "pos": Vector2(1015.0, 435.0), "h": 108.0},
+			{"preset": EnemyVisual.EnemyPreset.ROBOT, "pos": Vector2(675.0, 455.0), "h": 100.0},
+			{"preset": EnemyVisual.EnemyPreset.STRAWBERRY, "pos": Vector2(835.0, 405.0), "h": 100.0},
+			{"preset": EnemyVisual.EnemyPreset.SUITED, "pos": Vector2(1015.0, 415.0), "h": 144.0},
 		]
 		for spec: Dictionary in enemy_specs:
 			var ev: EnemyVisual = EnemyVisual.new()
@@ -633,7 +659,7 @@ class _Day2PreviewHarness extends Node2D:
 				_target_index = (_target_index + 1) % _enemies.size()
 				_update_target_highlight()
 				_play_sfx(&"target_switch")
-				var names: Array[String] = ["Robot (provisional)", "Strawberry (provisional)", "Suited (provisional)"]
+				var names: Array[String] = ["Robot (Normal Enemy)", "Strawberry (Normal Enemy)", "Suited (Final Boss)"]
 				_update_status("Target switched -> %s" % names[_target_index])
 			KEY_B:
 				_bgm_mode = (_bgm_mode + 1) % 3
