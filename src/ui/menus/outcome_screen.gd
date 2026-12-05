@@ -125,25 +125,32 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 ## Hides Next Stage in the 1-stage MVP (no dead button).
 @export var show_next_stage_button: bool = false
 
-@export_group("Outcome Animation Timing (Editable Temporary Defaults)")
+@export_group("Outcome Animation Timing (Akbar Preview Reference)")
 ## Enables the native Victory / Defeat storyboard intro sequence.
 @export var play_intro_animation: bool = true
-## Allows pressing Enter, Space, Escape, or Left Mouse Button to skip to the final state.
+## Allows pressing Escape, Left Mouse Button, or focus navigation keys to skip to the final state.
 @export var allow_skip_intro: bool = true
 
-## Victory (~2.4s total): 125:33 -> 125:97 -> 128:173 -> 129:217
-@export_range(0.05, 2.0, 0.05, "suffix:s") var victory_zoom_duration: float = 0.45
-@export_range(0.0, 1.5, 0.02, "suffix:s") var victory_letter_delay: float = 0.28
-@export_range(0.01, 0.3, 0.005, "suffix:s") var victory_letter_stagger: float = 0.065
-@export_range(0.05, 1.0, 0.02, "suffix:s") var victory_letter_bounce_duration: float = 0.34
-@export_range(0.0, 2.0, 0.05, "suffix:s") var victory_hold_duration: float = 0.35
-@export_range(0.05, 1.5, 0.05, "suffix:s") var victory_exit_duration: float = 0.40
-@export_range(0.05, 1.5, 0.05, "suffix:s") var victory_panel_rise_duration: float = 0.50
+## Victory (6.30s active; matches Akbar preview 2.30-8.60s excluding initial static delay):
+##   Beat 1 (1.00s): Hero & Mascot enlarge + sequential "VICTORY!" bounce-in (finishes ~1.00s)
+##   Beat 2 (3.00s): Celebration hold (3.30-6.30s)
+##   Beat 3 (1.00s): Hero & Mascot exit right + lettering fades (6.30-7.30s)
+##   Beat 4 (1.30s): Easel / result panel rises & settles (7.30-8.60s)
+@export_range(0.05, 3.0, 0.05, "suffix:s") var victory_zoom_duration: float = 1.00
+@export_range(0.0, 1.5, 0.02, "suffix:s") var victory_letter_delay: float = 0.12
+@export_range(0.01, 0.3, 0.005, "suffix:s") var victory_letter_stagger: float = 0.075
+@export_range(0.05, 1.0, 0.02, "suffix:s") var victory_letter_bounce_duration: float = 0.35
+@export_range(0.0, 6.0, 0.05, "suffix:s") var victory_hold_duration: float = 3.00
+@export_range(0.05, 3.0, 0.05, "suffix:s") var victory_exit_duration: float = 1.00
+@export_range(0.05, 3.0, 0.05, "suffix:s") var victory_panel_rise_duration: float = 1.30
 
-## Defeat (~1.9s total): 125:133 -> 125:153 -> 129:245
-@export_range(0.05, 2.0, 0.05, "suffix:s") var defeat_collapse_duration: float = 0.65
-@export_range(0.0, 2.0, 0.05, "suffix:s") var defeat_hold_duration: float = 0.25
-@export_range(0.05, 2.0, 0.05, "suffix:s") var defeat_settle_duration: float = 0.95
+## Defeat (3.20s active; matches Akbar preview 14.50-17.70s excluding initial static delay):
+##   Beat 1 (1.90s = 1.75s collapse + 0.15s beat settle): Hero collapse (-72.31 deg) & Mascot descent
+##   Beat 2 (1.30s): Vignette onset (~0.25s), 1.17x backdrop zoom, actor exit & result panel settle
+@export_range(0.05, 3.5, 0.05, "suffix:s") var defeat_collapse_duration: float = 1.75
+@export_range(0.0, 4.0, 0.05, "suffix:s") var defeat_hold_duration: float = 0.15
+@export_range(0.05, 3.0, 0.05, "suffix:s") var defeat_settle_duration: float = 1.30
+@export_range(0.05, 1.5, 0.05, "suffix:s") var defeat_vignette_duration: float = 0.25
 
 @export_group("Artist Assets & Replaceable Easel Slot")
 @export var use_artist_backdrop: bool = true
@@ -227,6 +234,19 @@ func set_outcome(is_victory: bool) -> void:
 
 func is_intro_playing() -> bool:
 	return _intro_playing
+
+
+func get_victory_intro_duration() -> float:
+	var letter_count: int = VICTORY_ARC_LETTERS.size()
+	var entrance_end: float = maxf(
+		victory_zoom_duration,
+		victory_letter_delay + float(maxi(letter_count - 1, 0)) * victory_letter_stagger + victory_letter_bounce_duration
+	)
+	return entrance_end + victory_hold_duration + victory_exit_duration + victory_panel_rise_duration
+
+
+func get_defeat_intro_duration() -> float:
+	return defeat_collapse_duration + defeat_hold_duration + defeat_settle_duration
 
 
 func skip_intro_animation() -> void:
@@ -849,11 +869,11 @@ func _play_victory_storyboard() -> void:
 	var seq: Tween = _spawn_tween()
 	seq.tween_interval(letters_end + victory_hold_duration)
 
-	# Slide Hero & Mascot off right edge + fade out arc (128:173)
+	# Slide Hero & Mascot off right edge + fade out arc (128:173; matches preview 6.30-7.30s)
 	if _hero_actor != null:
-		seq.tween_property(_hero_actor, "position", _from_figma_pos(Vector2(2069.0, 348.0)), victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		seq.tween_property(_hero_actor, "position", _from_figma_pos(Vector2(2069.0, 348.0)), victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	if _mascot_actor != null:
-		seq.parallel().tween_property(_mascot_actor, "position", _from_figma_pos(Vector2(1790.0, 36.0)), victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		seq.parallel().tween_property(_mascot_actor, "position", _from_figma_pos(Vector2(1790.0, 36.0)), victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	if _victory_arc_layer != null:
 		seq.parallel().tween_property(_victory_arc_layer, "modulate:a", 0.0, victory_exit_duration * 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
@@ -918,29 +938,36 @@ func _play_defeat_storyboard() -> void:
 
 	var seq: Tween = _spawn_tween()
 
-	# Beat 1 (125:133 -> 125:153): Vignette fades in; Hero collapses (-72.31 deg); Mascot drops (+13.58 deg)
-	seq.tween_method(_set_vignette_strength, 0.0, 1.0, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# Beat 1 (125:133 -> 125:153; matches preview 14.50-16.40s):
+	# Smooth ease-out Hero collapse (-72.31 deg) & Mascot descent (+13.58 deg); vignette enters on Beat 2.
+	var started_beat1: bool = false
 	if _hero_actor != null:
-		seq.parallel().tween_property(_hero_actor, "position", hero_collapse_pos, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		seq.parallel().tween_property(_hero_actor, "rotation_degrees", -72.31, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		seq.tween_property(_hero_actor, "position", hero_collapse_pos, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(_hero_actor, "rotation_degrees", -72.31, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		started_beat1 = true
 	if _mascot_actor != null:
-		seq.parallel().tween_property(_mascot_actor, "position", mascot_collapse_pos, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		seq.parallel().tween_property(_mascot_actor, "rotation_degrees", 13.58, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-
-	seq.tween_interval(defeat_hold_duration)
-
-	# Beat 2 (125:153 -> 129:245): Background/clouds zoom ~1.17x, actors drop off-bottom, panel rises & settles 1.43x -> 1.0x
-	var started_beat2: bool = false
-	if _backdrop_rect != null:
-		seq.tween_property(_backdrop_rect, "position", _from_figma_pos(Vector2(-198.0, 2.0)), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		seq.parallel().tween_property(_backdrop_rect, "size", _from_figma_size(Vector2(2513.0, 1413.0)), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		started_beat2 = true
-	if _clouds_rect != null:
-		if started_beat2:
-			seq.parallel().tween_property(_clouds_rect, "position", Vector2(-vp.x * 0.085, -vp.y * 0.06), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		if started_beat1:
+			seq.parallel().tween_property(_mascot_actor, "position", mascot_collapse_pos, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		else:
-			seq.tween_property(_clouds_rect, "position", Vector2(-vp.x * 0.085, -vp.y * 0.06), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			started_beat2 = true
+			seq.tween_property(_mascot_actor, "position", mascot_collapse_pos, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			started_beat1 = true
+		seq.parallel().tween_property(_mascot_actor, "rotation_degrees", 13.58, defeat_collapse_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if not started_beat1:
+		seq.tween_interval(defeat_collapse_duration)
+
+	if defeat_hold_duration > 0.0:
+		seq.tween_interval(defeat_hold_duration)
+
+	# Beat 2 (125:153 -> 129:245; matches preview 16.40-17.70s):
+	# Black inner vignette fades in briskly at Beat 2 onset while backdrop zooms ~1.17x,
+	# actors drop off-bottom, and result panel rises & settles 1.43x -> 1.0x.
+	var vig_dur: float = minf(maxf(defeat_vignette_duration, 0.01), maxf(defeat_settle_duration, 0.01))
+	seq.tween_method(_set_vignette_strength, 0.0, 1.0, vig_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if _backdrop_rect != null:
+		seq.parallel().tween_property(_backdrop_rect, "position", _from_figma_pos(Vector2(-198.0, 2.0)), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(_backdrop_rect, "size", _from_figma_size(Vector2(2513.0, 1413.0)), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if _clouds_rect != null:
+		seq.parallel().tween_property(_clouds_rect, "position", Vector2(-vp.x * 0.085, -vp.y * 0.06), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		seq.parallel().tween_property(_clouds_rect, "size", Vector2(vp.x * 1.17, vp.y * 0.725), defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	if _hero_actor != null:
@@ -951,11 +978,7 @@ func _play_defeat_storyboard() -> void:
 		seq.parallel().tween_property(_mascot_actor, "scale", Vector2(1.16, 1.16), defeat_settle_duration * 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 	for panel_node: Control in _get_panel_anim_nodes():
-		if started_beat2:
-			seq.parallel().tween_property(panel_node, "position", Vector2.ZERO, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		else:
-			seq.tween_property(panel_node, "position", Vector2.ZERO, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			started_beat2 = true
+		seq.parallel().tween_property(panel_node, "position", Vector2.ZERO, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		seq.parallel().tween_property(panel_node, "scale", Vector2.ONE, defeat_settle_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		seq.parallel().tween_property(panel_node, "modulate:a", 1.0, defeat_settle_duration * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 

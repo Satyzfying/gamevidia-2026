@@ -420,6 +420,10 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(emblem != null and emblem.visible and emblem.texture == screen.victory_emblem_texture, "VIS-12: victory mascot emblem shown")
 	_assert(title_lbl != null and title_lbl.text == "Victory", "VIS-12: victory title preserved")
 	_assert(screen.is_intro_playing(), "ASSET-12: Victory storyboard intro plays on enter")
+	_assert(is_equal_approx(screen.get_victory_intro_duration(), 6.30), "ASSET-12 Amendment: Victory default timing matches Akbar preview (6.30s active)")
+	_assert(is_equal_approx(screen.victory_hold_duration, 3.00) and is_equal_approx(screen.victory_panel_rise_duration, 1.30), "ASSET-12 Amendment: Victory celebration hold (3.00s) and rise (1.30s) match reference")
+	_assert(is_equal_approx(screen.get_defeat_intro_duration(), 3.20), "ASSET-12 Amendment: Defeat default timing matches Akbar preview (3.20s active)")
+	_assert(is_equal_approx(screen.defeat_collapse_duration + screen.defeat_hold_duration, 1.90) and is_equal_approx(screen.defeat_settle_duration, 1.30), "ASSET-12 Amendment: Defeat collapse (1.90s) and settle (1.30s) match reference")
 	_assert(arc_layer != null and arc_layer.get_child_count() == 8, "ASSET-12: VictoryArcLayer spawns all 8 V-I-C-T-O-R-Y-! bounce letters")
 	_assert(hero_actor != null and hero_actor.texture == screen.victory_player_texture, "ASSET-12: Victory uses Quinta joyful expression (105:26)")
 	_assert(mascot_actor != null and mascot_actor.texture == screen.victory_mascot_texture, "ASSET-12: Victory uses Quinta laughing mascot (56:8)")
@@ -463,6 +467,37 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(int(counts["menu"]) == 1, "ASSET-12: Main Menu emits exactly once after repeated outcome init")
 
 	screen.queue_free()
+	await process_frame
+
+	# ASSET-12 Amendment: Verify editable animation timing exports drive natural completion for Victory & Defeat.
+	var timed_screen: OutcomeScreen = scene.instantiate() as OutcomeScreen
+	timed_screen.victory_zoom_duration = 0.06
+	timed_screen.victory_letter_delay = 0.0
+	timed_screen.victory_letter_stagger = 0.005
+	timed_screen.victory_letter_bounce_duration = 0.03
+	timed_screen.victory_hold_duration = 0.04
+	timed_screen.victory_exit_duration = 0.05
+	timed_screen.victory_panel_rise_duration = 0.05
+	timed_screen.defeat_collapse_duration = 0.06
+	timed_screen.defeat_hold_duration = 0.02
+	timed_screen.defeat_settle_duration = 0.06
+	timed_screen.defeat_vignette_duration = 0.03
+	_assert(is_equal_approx(timed_screen.get_victory_intro_duration(), 0.205), "ASSET-12 Amendment: Victory timing exports remain editable")
+	_assert(is_equal_approx(timed_screen.get_defeat_intro_duration(), 0.14), "ASSET-12 Amendment: Defeat timing exports remain editable")
+	timed_screen.set_outcome(true)
+	root.add_child(timed_screen)
+	await process_frame
+	_assert(timed_screen.is_intro_playing(), "ASSET-12 Amendment: Timed Victory intro active on start")
+	await create_timer(0.32).timeout
+	_assert(not timed_screen.is_intro_playing(), "ASSET-12 Amendment: Timed Victory intro finishes naturally to resting state")
+	timed_screen.set_outcome(false)
+	await process_frame
+	_assert(timed_screen.is_intro_playing(), "ASSET-12 Amendment: Timed Defeat intro active on start")
+	await create_timer(0.24).timeout
+	_assert(not timed_screen.is_intro_playing(), "ASSET-12 Amendment: Timed Defeat intro finishes naturally to resting state")
+	var defeat_vig: ColorRect = timed_screen.find_child("DefeatVignette", true, false) as ColorRect
+	_assert(defeat_vig != null and defeat_vig.visible, "ASSET-12 Amendment: Defeat vignette active at resting state")
+	timed_screen.queue_free()
 	await process_frame
 
 
