@@ -277,11 +277,11 @@ func _run() -> void:
 	_key(KEY_ESCAPE, false, false)
 	_mouse(false)
 	var ending_text: Label = ending.find_child("DialogueText", true, false) as Label
-	_expect(ending.sequence.is_active() and ending_text.text == "KITA BERHASILL!!",
+	_expect(ending.sequence.is_active() and ending_text.text == "WE DID IT!!",
 		"Inherited Escape and mouse releases do not skip or advance the ending")
 	_mouse(true)
 	_mouse(false)
-	_expect(ending_text.text == "YAY KITA BERHASILL!!", "A fresh click still advances Ending dialogue")
+	_expect(ending_text.text == "YEAH WE DID IT!!", "A fresh click still advances Ending dialogue")
 	var restart: Button = victory.find_child("RestartButton", true, false) as Button
 	_expect(restart != null and not restart.is_visible_in_tree(), "The easel remains hidden during ending dialogue")
 	if restart != null:
@@ -457,7 +457,7 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 				"Natural Victory opens the ending dialogue")
 			if ending != null:
 				var line_label: Label = ending.find_child("DialogueText", true, false) as Label
-				_expect(line_label != null and line_label.text == "KITA BERHASILL!!",
+				_expect(line_label != null and line_label.text == "WE DID IT!!",
 					"Ending begins with Quinta's first line")
 				for index: int in range(8):
 					_key(KEY_SPACE)
@@ -766,21 +766,21 @@ func _test_optional_advanced() -> void:
 		and not overlay.blocks_input, "Both basics release aggression and show optional healing independently")
 	var caption: Label = overlay.find_child("DialogueText", true, false) as Label
 	_bus.spell_casted.emit(&"lightning")
-	_expect(player.get(&"ultimate_points") == 30 and caption.text.begins_with("Itu adalah BASIC ATTACK"),
+	_expect(player.get(&"ultimate_points") == 30 and caption.text.begins_with("That's BASIC ATTACK"),
 		"Rejected Lightning cannot trigger the narrative reaction")
 	for index: int in range(5):
 		_bus.spell_casted.emit(&"vertical")
 	_expect(player.get(&"ultimate_points") == 100 and scout.get(&"current_hp") == 96 and "Full POWER" in hint.text,
 		"Only earned full POWER unlocks actionable Lightning guidance")
 	overlay.sequence.advance()
-	_expect(caption.text == "Sekarang, coba lakukan ULTIMATE!", "The full gauge unlocks Quinta's Lightning instruction")
+	_expect(caption.text == "Now, let's do ULTIMATE!", "The full gauge unlocks Quinta's Lightning instruction")
 	_draw_stroke(PackedVector2Array([
 		Vector2(550, 565), Vector2(605, 465), Vector2(545, 465), Vector2(600, 365),
 	]))
 	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 6 and caption.text == "...!!",
 		"A real Lightning gesture during the non-blocking caption resolves and shows Okayo's reaction")
 	overlay.sequence.advance()
-	_expect(caption.text.begins_with("Itu tadi adalah ULTIMATE"), "Kuroneko follows the successful cast with the healing explanation")
+	_expect(caption.text.begins_with("That's ULTIMATE"), "Kuroneko follows the successful cast with the healing explanation")
 	stage.queue_free()
 	await _frames(3)
 
@@ -854,11 +854,11 @@ func _finish_opening(session: Node, skip: bool) -> void:
 	_extend()
 	_expect(body.text == "Okayo...", "A held click does not advance until released")
 	_mouse(false)
-	_expect(not world.visible and body.text == "Okayo, bangun!", "Left click advances one dark-screen line")
+	_expect(not world.visible and body.text == "Okayo, wake up!", "Left click advances one dark-screen line")
 	_key(KEY_SPACE)
 	_key(KEY_SPACE, true)
 	_key(KEY_SPACE, false, false)
-	_expect(world.visible and body.text == "Okayo, akhirnya kamu bangun!" and speaker.text == "???",
+	_expect(world.visible and body.text == "Okayo, finally, you woke up!" and speaker.text == "???",
 		"Space advances exactly once and reveals the painted world")
 	for index: int in range(6):
 		_key(KEY_SPACE)

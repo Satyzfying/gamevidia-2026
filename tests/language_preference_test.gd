@@ -123,8 +123,13 @@ func _test_live_session(preference: LanguagePreference) -> void:
 		await process_frame
 		return
 	var dialogue_text: Label = opening.find_child("DialogueText", true, false) as Label
-	_expect(dialogue_text != null and dialogue_text.text == "Okayo..."
-		and preference.get_language() == &"en", "The story fallback leaves the English preference selected")
+	opening.sequence.advance()
+	_expect(dialogue_text != null and dialogue_text.text == "Okayo, wake up!"
+		and preference.get_language() == &"en", "The authored English opening uses the saved preference")
+	preference.set_language(&"id")
+	_expect(dialogue_text != null and dialogue_text.text == "Okayo, bangun!",
+		"Changing locale refreshes the current line with the original Indonesian")
+	preference.set_language(&"en")
 	opening.sequence.skip()
 	await process_frame
 	await process_frame
@@ -133,8 +138,8 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	_expect(tutorial_dialogue != null and tutorial_dialogue.sequence.is_active(), "Opening skip still enters eligible onboarding")
 	if tutorial_dialogue != null:
 		var tutorial_text: Label = tutorial_dialogue.find_child("DialogueText", true, false) as Label
-		_expect(tutorial_text != null and tutorial_text.text == "Kamu bisa naik ke atas ku untuk terbang!",
-			"The original tutorial draft is the English dialogue fallback")
+		_expect(tutorial_text != null and tutorial_text.text == "You can ride this platform to fly!",
+			"The authored English tutorial uses the saved preference")
 		tutorial_dialogue.sequence.skip()
 	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
 	var guide: ControlsGuide = stage.get_node(^"ControlsGuide") as ControlsGuide
