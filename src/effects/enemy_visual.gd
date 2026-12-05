@@ -177,6 +177,14 @@ const PRESET_PATHS: Dictionary = {
 				_bob_offset_y = 0.0
 				_apply_visual_transform()
 
+## UI-CLEANUP-01: Replaces the AI-designed pulsing 4-corner chevron target reticle with a
+## bare, static functional circle outline until a human-authored target marker is supplied.
+@export var use_minimal_target_marker: bool = true:
+	set(value):
+		use_minimal_target_marker = value
+		_refresh_visuals()
+		_sync_process_state()
+
 var _custom_height_overridden: bool = false
 var _visual_root: Node2D = null
 var _sprite: Sprite2D = null
@@ -232,7 +240,7 @@ func _process(delta: float) -> void:
 			_silhouette_frame_index = 1 - _silhouette_frame_index
 			_refresh_visuals()
 
-	if _target_ring != null and _targeted:
+	if _target_ring != null and _targeted and not use_minimal_target_marker:
 		_target_ring.pulse_phase = _elapsed
 		_target_ring.queue_redraw()
 	if _fallback_canvas != null and _fallback_canvas.visible and _state == VisualState.TELEGRAPH:
@@ -596,6 +604,7 @@ func _refresh_visuals() -> void:
 	if _target_ring != null:
 		_target_ring.radius = display_height * (0.52 if archetype == Archetype.BOSS else 0.54)
 		_target_ring.is_boss = (archetype == Archetype.BOSS)
+		_target_ring.minimal_mode = use_minimal_target_marker
 		_target_ring.visible = _targeted and _state != VisualState.DEFEATED
 		_target_ring.position = visual_offset
 		_target_ring.queue_redraw()
@@ -644,7 +653,7 @@ func _sync_process_state() -> void:
 		keep_upright
 		or (idle_bob_enabled and _state != VisualState.DEFEATED)
 		or (_silhouette_enabled and _silhouette_alternate and _state != VisualState.DEFEATED)
-		or (_targeted and _state != VisualState.DEFEATED)
+		or (_targeted and not use_minimal_target_marker and _state != VisualState.DEFEATED)
 		or _state == VisualState.TELEGRAPH
 	)
 	set_process(needs_tick)
@@ -653,9 +662,17 @@ func _sync_process_state() -> void:
 class _TargetReticle extends Node2D:
 	var radius: float = 40.0
 	var is_boss: bool = false
+	var minimal_mode: bool = true
 	var pulse_phase: float = 0.0
 
 	func _draw() -> void:
+		if minimal_mode:
+			# Bare static functional debug ring (temporary dev placeholder awaiting artist marker).
+			var y_foot: float = radius * 0.68
+			draw_arc(Vector2(0.0, y_foot), radius * 0.58, 0.0, TAU, 24, Color(0.0, 0.0, 0.0, 0.65), 3.0, true)
+			draw_arc(Vector2(0.0, y_foot), radius * 0.58, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.90), 1.5, true)
+			return
+
 		var pulse: float = 1.0 + sin(pulse_phase * 6.0) * 0.07
 		var rx: float = radius * pulse
 		var ry: float = radius * 0.42 * pulse

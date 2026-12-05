@@ -139,6 +139,7 @@ func _test_vis09_enemy_visual() -> void:
 	_assert(not mob.uses_artist_textures(), "VIS-09: fallback silhouette active without texture")
 	_assert(is_zero_approx(mob.global_rotation), "VIS-09: keep_upright neutralizes parent rotation")
 
+	_assert(mob.use_minimal_target_marker, "UI-CLEANUP-01: EnemyVisual defaults to minimal placeholder target marker")
 	mob.set_targeted(true)
 	_assert(mob.is_targeted(), "VIS-09: set_targeted(true) works")
 	mob.set_facing_left(true)
@@ -319,6 +320,8 @@ func _test_vis11_controls_guide() -> void:
 	await process_frame
 
 	_assert(guide.layer == 12, "VIS-11: ControlsGuide renders on layer 12")
+	_assert(guide.use_minimal_placeholder_ui, "UI-CLEANUP-01: ControlsGuide defaults to minimal unstyled placeholder UI")
+	_assert(guide.find_child("Badge_horizontal", true, false) == null, "UI-CLEANUP-01: ControlsGuide omits AI-designed glyph badges by default")
 	_assert(_assert_all_mouse_ignore(guide), "VIS-11: all ControlsGuide controls use MOUSE_FILTER_IGNORE")
 	_assert(guide.is_expanded(), "VIS-11: guide starts expanded by default")
 
@@ -328,6 +331,12 @@ func _test_vis11_controls_guide() -> void:
 	var target_node: Node = hud.find_child("TargetPanel", true, false)
 	if target_node is Control:
 		_assert(not g_rect.intersects((target_node as Control).get_global_rect()), "VIS-11: no overlap with TargetPanel")
+		_assert(not bool(hud.get(&"style_target_panel")) and not (target_node as Control).has_theme_stylebox_override(&"panel"), "UI-CLEANUP-01: TargetPanel omits AI-designed card StyleBoxFlat by default")
+	_assert(not bool(hud.get(&"show_ult_ready_glow")), "UI-CLEANUP-01: UltReadyGlow decorative gradient disabled by default")
+	hud.call(&"set_ult_display", 100, 100)
+	var ult_glow: CanvasItem = hud.find_child("UltReadyGlow", true, false) as CanvasItem
+	var ult_icon: CanvasItem = hud.find_child("UltReadyIcon", true, false) as CanvasItem
+	_assert(ult_glow != null and not ult_glow.visible and ult_icon != null and ult_icon.visible, "UI-CLEANUP-01: Full Ult shows Akbar emblem without decorative radial glow")
 
 	var pause_btn: Control = pause_menu.get_pause_button()
 	if pause_btn != null:
@@ -370,6 +379,10 @@ func _test_vis12_outcome_screen() -> void:
 	var restart_btn: Button = screen.find_child("RestartButton", true, false) as Button
 	var menu_btn: Button = screen.find_child("MainMenuButton", true, false) as Button
 
+	_assert(not screen.apply_placeholder_theme, "UI-CLEANUP-01: OutcomeScreen disables AI-designed placeholder theme by default")
+	_assert(not restart_btn.has_theme_stylebox_override(&"normal") and not menu_btn.has_theme_stylebox_override(&"normal"), "UI-CLEANUP-01: OutcomeScreen buttons use unstyled Godot defaults")
+	var content_panel: PanelContainer = screen.find_child("ContentPanel", true, false) as PanelContainer
+	_assert(content_panel != null and not content_panel.has_theme_stylebox_override(&"panel"), "UI-CLEANUP-01: OutcomeScreen panel omits AI-designed StyleBoxFlat")
 	_assert(backdrop != null and backdrop.visible and backdrop.texture != null, "VIS-12: artist daytime backdrop visible")
 	_assert(emblem != null and emblem.visible and emblem.texture == screen.victory_emblem_texture, "VIS-12: victory mascot emblem shown")
 	_assert(title_lbl != null and title_lbl.text == "Victory", "VIS-12: victory title preserved")
