@@ -178,6 +178,23 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	_check_label(reward, "Serangan dasar: +15 POWER per serangan")
 	_check_label(heal_line, "Heart Loop: Pulihkan HP (25 POWER)")
 	_check_label(ult_line, "Zigzag 3 ruas: Lightning (POWER penuh)")
+	var previous_hint_text: String = hint.text
+	hint.text = GameplayTranslation.TUTORIAL_LIGHTNING_HINT % [15, 25]
+	await process_frame
+	var id_hint_rect: Rect2 = hint.get_global_rect()
+	var viewport_center_x: float = root.get_visible_rect().size.x * 0.5
+	_expect(absf(id_hint_rect.get_center().x - viewport_center_x) <= 1.0
+		and id_hint_rect.size.x <= 720.0 and id_hint_rect.end.y <= 130.0,
+		"Longest Indonesian TutorialHint stays centered within bounds without overflowing right")
+	preference.set_language(&"en")
+	await process_frame
+	var en_hint_rect: Rect2 = hint.get_global_rect()
+	_expect(absf(en_hint_rect.get_center().x - viewport_center_x) <= 1.0
+		and en_hint_rect.size.x <= 720.0 and en_hint_rect.end.y <= 130.0,
+		"Longest English TutorialHint stays centered within bounds")
+	preference.set_language(&"id")
+	hint.text = previous_hint_text
+	await process_frame
 	var encounter: Label = stage.find_child("EncounterNotice", true, false) as Label
 	_expect(encounter != null and encounter.text.begins_with("Gelombang 1 / 3"),
 		"The current encounter refreshes in Indonesian")
