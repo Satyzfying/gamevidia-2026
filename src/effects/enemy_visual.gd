@@ -190,6 +190,9 @@ var _visual_root: Node2D = null
 var _sprite: Sprite2D = null
 var _fallback_canvas: _FallbackSilhouette = null
 var _target_ring: _TargetReticle = null
+var _hp_bar: _OverheadHpBar = null
+var _hp_current: int = 0
+var _hp_max: int = 0
 
 var _state: VisualState = VisualState.IDLE
 var _pose_slot: PoseSlot = PoseSlot.POSE_1
@@ -406,6 +409,7 @@ func play_defeat_effect(duration: float = 0.24) -> void:
 	_silhouette_enabled = false
 	_silhouette_alternate = false
 	_refresh_visuals()
+	_refresh_hp_bar()
 	_sync_process_state()
 
 	var safe_duration: float = maxf(duration, 0.05)
@@ -441,6 +445,7 @@ func reset_visual() -> void:
 		_visual_root.modulate = Color.WHITE
 	_refresh_visuals()
 	_apply_visual_transform()
+	_refresh_hp_bar()
 	_sync_process_state()
 
 
@@ -506,6 +511,7 @@ func _finish_timed_state() -> void:
 		_visual_root.scale = Vector2.ONE
 	_refresh_visuals()
 	_apply_visual_transform()
+	_refresh_hp_bar()
 	_sync_process_state()
 
 
@@ -574,6 +580,13 @@ func _ensure_children() -> void:
 		_fallback_canvas.name = "FallbackSilhouette"
 		_visual_root.add_child(_fallback_canvas)
 
+	if _hp_bar == null:
+		_hp_bar = _OverheadHpBar.new()
+		_hp_bar.name = "OverheadHpBar"
+		_hp_bar.z_index = 4
+		_hp_bar.visible = false
+		add_child(_hp_bar)
+
 
 func _refresh_visuals() -> void:
 	if _visual_root == null:
@@ -639,11 +652,36 @@ func _resolve_active_texture() -> Texture2D:
 	return idle_texture
 
 
+## Updates the compact reactive overhead HP bar above this enemy (QA-12).
+func set_hp_display(current_hp: int, max_hp: int) -> void:
+	_hp_current = maxi(current_hp, 0)
+	_hp_max = maxi(max_hp, 0)
+	_refresh_hp_bar()
+
+
+func get_hp_bar_node() -> Node2D:
+	return _hp_bar
+
+
+func _refresh_hp_bar() -> void:
+	if _hp_bar == null:
+		return
+	var show_bar: bool = _hp_max > 0 and _hp_current > 0 and _state != VisualState.DEFEATED
+	_hp_bar.visible = show_bar
+	if show_bar:
+		_hp_bar.ratio = clampf(float(_hp_current) / float(_hp_max), 0.0, 1.0)
+		_hp_bar.bar_width = 88.0 if archetype == Archetype.BOSS else 54.0
+		_hp_bar.bar_height = 9.0 if archetype == Archetype.BOSS else 7.0
+		_hp_bar.position = visual_offset + Vector2(0.0, -display_height * 0.5 - 12.0)
+		_hp_bar.queue_redraw()
+
+
 func _apply_visual_transform() -> void:
 	if _visual_root != null:
 		_visual_root.position = visual_offset + Vector2(0.0, _bob_offset_y)
 	if _target_ring != null:
 		_target_ring.position = visual_offset
+	_refresh_hp_bar()
 
 
 func _sync_process_state() -> void:
@@ -667,10 +705,28 @@ class _TargetReticle extends Node2D:
 
 	func _draw() -> void:
 		if minimal_mode:
-			# Bare static functional target ring centered on sprite torso (temporary dev placeholder awaiting artist marker).
-			var ring_radius: float = radius * 0.76
-			draw_arc(Vector2.ZERO, ring_radius, 0.0, TAU, 32, Color(0.0, 0.0, 0.0, 0.65), 3.0, true)
-			draw_arc(Vector2.ZERO, ring_radius, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.90), 1.5, true)
+			# QA-13: Artist-aligned orange corner brackets (Akbar Tutorial 160:765 / 160:850) on active target only.
+			var half_w: float = radius * (0.72 if is_boss else 0.66)
+			var half_h: float = radius * (0.94 if is_boss else 0.90)
+			var arm: float = 16.0 if is_boss else 12.0
+			var stroke_col: Color = Color(0.9176, 0.5882, 0.1294, 0.96)
+			var back_col: Color = Color(0.16, 0.10, 0.08, 0.72)
+			var corners: Array[Vector2] = [
+				Vector2(-half_w, -half_h),
+				Vector2(half_w, -half_h),
+				Vector2(-half_w, half_h),
+				Vector2(half_w, half_h),
+			]
+			for corner: Vector2 in corners:
+				var sx: float = -1.0 if corner.x > 0.0 else 1.0
+				var sy: float = -1.0 if corner.y > 0.0 else 1.0
+				var pts: PackedVector2Array = PackedVector2Array([
+					corner + Vector2(sx * arm, 0.0),
+					corner,
+					corner + Vector2(0.0, sy * arm),
+				])
+				draw_polyline(pts, back_col, 5.4, true)
+				draw_polyline(pts, stroke_col, 3.0, true)
 			return
 
 		var pulse: float = 1.0 + sin(pulse_phase * 6.0) * 0.07
@@ -853,3 +909,23 @@ class _FallbackSilhouette extends Node2D:
 
 		if is_telegraph:
 			draw_arc(Vector2.ZERO, hh * 1.02, 0.0, TAU, 36, Color(1.0, 0.36, 0.18, 0.90), 4.0, true)
+
+
+class _OverheadHpBar extends Node2D:
+	var ratio: float = 1.0
+	var bar_width: float = 54.0
+	var bar_height: float = 7.0
+
+	func _draw() -> void:
+		var half_w: float = bar_width * 0.5
+		var half_h: float = bar_height * 0.5
+		var outer_rect: Rect2 = Rect2(-half_w - 2.0, -half_h - 2.0, bar_width + 4.0, bar_height + 4.0)
+		var border_rect: Rect2 = Rect2(-half_w - 1.0, -half_h - 1.0, bar_width + 2.0, bar_height + 2.0)
+		var bg_rect: Rect2 = Rect2(-half_w, -half_h, bar_width, bar_height)
+		draw_rect(outer_rect, Color(0.14, 0.08, 0.10, 0.85), true)
+		draw_rect(border_rect, Color(0.99, 0.98, 0.96, 0.95), true)
+		draw_rect(bg_rect, Color(0.24, 0.12, 0.14, 0.92), true)
+		var fill_w: float = clampf(ratio, 0.0, 1.0) * bar_width
+		if fill_w > 0.5:
+			var fill_rect: Rect2 = Rect2(-half_w, -half_h, fill_w, bar_height)
+			draw_rect(fill_rect, Color(0.90, 0.16, 0.16, 1.0), true)

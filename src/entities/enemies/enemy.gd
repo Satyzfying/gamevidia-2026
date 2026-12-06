@@ -245,7 +245,8 @@ func _draw() -> void:
 	var warning: Color = Color("#fb6bb2") if _radial else Color("#ffe293")
 	var backing: Color = Color(0.16, 0.11, 0.24, 0.78)
 	var count: int = radial_shots if _radial else fan_shots
-	var reach: float = projectile_muzzle_distance + 48.0 if _radial else _telegraph_reach
+	# QA-13: Keep directional pre-attack warning concise instead of spanning full-arena tracking lines.
+	var reach: float = projectile_muzzle_distance + 48.0 if _radial else minf(_telegraph_reach, projectile_muzzle_distance + 64.0)
 	# Draw minimal dark contrast backing first so telegraphs stay readable over bright clouds.
 	draw_arc(Vector2.ZERO, telegraph_radius, 0.0, TAU, 30, backing, 5.5, true)
 	for index: int in range(count):

@@ -320,37 +320,49 @@ func _test_vis11_controls_guide() -> void:
 	await process_frame
 
 	_assert(guide.layer == 12, "VIS-11: ControlsGuide renders on layer 12")
-	_assert(guide.use_minimal_placeholder_ui, "UI-CLEANUP-01: ControlsGuide defaults to minimal unstyled placeholder UI")
-	_assert(guide.find_child("Badge_horizontal", true, false) == null, "UI-CLEANUP-01: ControlsGuide omits AI-designed glyph badges by default")
-	_assert(_assert_all_mouse_ignore(guide), "VIS-11: all ControlsGuide controls use MOUSE_FILTER_IGNORE")
+	_assert(guide.find_child("Diagram_horizontal", true, false) != null
+		and guide.find_child("Diagram_vertical", true, false) != null
+		and guide.find_child("Diagram_lightning", true, false) != null
+		and guide.find_child("Diagram_love", true, false) != null,
+		"FINAL-PRESENTATION-01: ControlsGuide integrates all 4 Quinta spell diagrams")
+	var toggle_btn: TextureButton = guide.get_toggle_button()
+	_assert(toggle_btn != null and toggle_btn.mouse_filter == Control.MOUSE_FILTER_STOP and toggle_btn.focus_mode == Control.FOCUS_NONE,
+		"FINAL-PRESENTATION-01: MovesetButton uses MOUSE_FILTER_STOP and FOCUS_NONE")
+	_assert(_assert_all_mouse_ignore(guide.find_child("ExpandedGuidePanel", true, false)),
+		"VIS-11: all non-interactive Moveset banner controls use MOUSE_FILTER_IGNORE")
 	_assert(guide.is_expanded(), "VIS-11: guide starts expanded by default")
 
 	var g_rect: Rect2 = guide.get_guide_rect()
-	_assert(g_rect.size.x >= 200.0 and g_rect.size.y >= 120.0, "VIS-11: expanded guide has readable bounds")
+	_assert(g_rect.size.x >= 460.0 and g_rect.size.y >= 100.0, "VIS-11: expanded Moveset banner has readable bounds")
 
 	var target_node: Node = hud.find_child("TargetPanel", true, false)
 	if target_node is Control:
-		_assert(not g_rect.intersects((target_node as Control).get_global_rect()), "VIS-11: no overlap with TargetPanel")
-		_assert(not bool(hud.get(&"style_target_panel")) and not (target_node as Control).has_theme_stylebox_override(&"panel"), "UI-CLEANUP-01: TargetPanel omits AI-designed card StyleBoxFlat by default")
+		_assert(not bool(hud.get(&"show_target_panel")) and not (target_node as Control).visible,
+			"QA-18: Redundant upper-right TargetPanel is hidden by default")
+		_assert(not bool(hud.get(&"style_target_panel")) and not (target_node as Control).has_theme_stylebox_override(&"panel"),
+			"UI-CLEANUP-01: TargetPanel omits AI-designed card StyleBoxFlat by default")
+	var hp_meta_node: CanvasItem = hud.find_child("HpMetaRow", true, false) as CanvasItem
+	_assert(hp_meta_node == null or not hp_meta_node.visible, "FINAL-PRESENTATION-01: Stage HUD hides redundant player HP bar and numeric label")
 	_assert(not bool(hud.get(&"show_ult_ready_glow")), "UI-CLEANUP-01: UltReadyGlow decorative gradient disabled by default")
 	hud.call(&"set_ult_display", 100, 100)
 	var ult_glow: CanvasItem = hud.find_child("UltReadyGlow", true, false) as CanvasItem
 	var ult_icon: CanvasItem = hud.find_child("UltReadyIcon", true, false) as CanvasItem
-	_assert(ult_glow != null and not ult_glow.visible and ult_icon != null and ult_icon.visible, "UI-CLEANUP-01: Full Ult shows Akbar emblem without decorative radial glow")
+	_assert(ult_glow != null and not ult_glow.visible and ult_icon != null and ult_icon.visible, "UI-CLEANUP-01: Full Ult shows Akbar Lightning emblem without decorative radial glow")
 
 	var pause_btn: Control = pause_menu.get_pause_button()
 	if pause_btn != null:
 		_assert(not g_rect.intersects(pause_btn.get_global_rect()), "VIS-11: no overlap with PauseButton")
+		_assert(not toggle_btn.get_global_rect().intersects(pause_btn.get_global_rect()), "FINAL-PRESENTATION-01: MovesetButton sits cleanly beside PauseButton")
 
-	# Bottom-center artist Ult Gauge occupies x ~= 411..869 on 1280x720
-	_assert(g_rect.end.x < 380.0, "VIS-11: stays cleanly left of bottom-center Ultimate gauge")
-	# Top-left HP hearts occupy y ~= 0..120
-	_assert(g_rect.position.y > 400.0, "VIS-11: stays cleanly below top-left HP hearts")
+	# Top-left HP hearts occupy x ~= 58..428, y ~= 52..114 on 1280x720
+	_assert(g_rect.position.x > 460.0, "VIS-11: top Moveset banner stays cleanly right of top-left HP hearts")
+	# Bottom-center artist Ult Gauge occupies y ~= 550..684
+	_assert(g_rect.end.y < 320.0, "VIS-11: top Moveset banner stays cleanly above bottom-center Ultimate gauge")
 
 	guide.highlight_pattern(&"lightning", 0.08)
 	guide.toggle_expanded()
 	await process_frame
-	_assert(not guide.is_expanded() and guide.get_guide_rect().size.y < g_rect.size.y, "VIS-11: toggle_expanded collapses cleanly")
+	_assert(not guide.is_expanded() and guide.get_guide_rect().size.x < g_rect.size.x, "VIS-11: toggle_expanded collapses cleanly to MovesetButton")
 
 	guide.set_guide_visible(false)
 	_assert(not guide.is_guide_visible() and guide.get_guide_rect() == Rect2(), "VIS-11: set_guide_visible(false) hides guide")

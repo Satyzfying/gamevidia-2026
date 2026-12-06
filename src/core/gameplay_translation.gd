@@ -42,6 +42,7 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Fill the gauge to cast Lightning.": &"Isi penuh POWER untuk Lightning.",
 	&"No target in range.": &"Tidak ada target dalam jangkauan.",
 	&"Health is already full.": &"HP sudah penuh.",
+	&"Wave %d / %d": &"Gelombang %d / %d",
 	&"Wave %d / %d   •   %d left": &"Gelombang %d / %d   •   %d tersisa",
 	&"Training   •   %d left": &"Latihan   •   %d tersisa",
 	&"Tutorial Complete   •   Wave 1 incoming": &"Tutorial Selesai   •   Gelombang 1 berikutnya",
@@ -75,6 +76,13 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Game Audio": &"Audio Game",
 	&"SFX Audio": &"Audio SFX",
 	&"Language": &"Bahasa",
+	&"Basic attack": &"Serangan Dasar",
+	&"Heal": &"Pulihkan",
+	&"Ultimate": &"Ultimate",
+	&"Moveset Guide (H)": &"Panduan Jurus (H)",
+	&"Close Moveset Guide (H)": &"Tutup Panduan Jurus (H)",
+	&"WASD Move  •  E Target  •  LMB Draw  •  Esc Pause  •  [H] Resume": &"WASD Gerak  •  E Target  •  Klik Kiri Gambar  •  Esc Jeda  •  [H] Lanjut",
+	&"WASD Move  •  E Target  •  LMB Draw  •  Esc Pause  •  [H] Hide": &"WASD Gerak  •  E Target  •  Klik Kiri Gambar  •  Esc Jeda  •  [H] Tutup",
 }
 
 

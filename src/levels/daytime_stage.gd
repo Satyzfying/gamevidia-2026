@@ -198,7 +198,7 @@ func _refresh_encounter_notice() -> void:
 	elif _wave_index < 0:
 		message = tr("Tutorial Complete   •   Wave 1 incoming")
 	elif not _scouts.is_empty():
-		message = tr("Wave %d / %d   •   %d left") % [_wave_index + 1, waves.size(), _scouts.size()]
+		message = tr("Wave %d / %d") % [_wave_index + 1, waves.size()]
 	elif _wave_index + 1 == waves.size():
 		message = tr("Wave %d / %d cleared   •   Final Boss incoming") % [_wave_index + 1, waves.size()]
 	else:
@@ -227,8 +227,8 @@ func _spawn_player() -> void:
 	_mascot.display_height = 39.0
 	_player.add_child(_mascot)
 	_drawer = _player.get_node(^"SpellDrawer") as SpellDrawer
-	_drawer.trail_color = Color("#75265c")
-	_drawer.trail_width = 6.0
+	_drawer.trail_color = Color(0.4588, 0.1490, 0.3608, 0.85)
+	_drawer.trail_width = 5.0
 	_drawer.stroke_resolved.connect(_on_stroke_resolved)
 	_selector = _player.get_node(^"TargetSelector") as TargetSelector
 	_selector.target_changed.connect(_on_target_changed)
@@ -278,7 +278,9 @@ func _spawn_enemy(
 	visual.name = &"EnemyVisual"
 	visual.set_enemy_preset(preset)
 	visual.display_height = BOSS_DISPLAY_HEIGHT if boss else SCOUT_DISPLAY_HEIGHT
+	visual.set_hp_display(hp, hp)
 	enemy.add_child(visual)
+	enemy.hp_changed.connect(visual.set_hp_display)
 	enemy.attack_telegraphed.connect(visual.play_telegraph)
 	enemy.attack_fired.connect(_on_enemy_fired.bind(visual))
 	enemy.died.connect(_on_enemy_died)
@@ -565,6 +567,7 @@ func _build_interface() -> void:
 	_controls_guide.allow_keyboard_toggle = false
 	_controls_guide.modal_pause = true
 	_controls_guide.modal_close_requested.connect(controls_guide_requested.emit)
+	_controls_guide.toggle_requested.connect(controls_guide_requested.emit)
 	_controls_guide.basic_hit_charge = basic_hit_charge
 	_controls_guide.heal_charge_cost = _combat.heal_cost
 	add_child(_controls_guide)
