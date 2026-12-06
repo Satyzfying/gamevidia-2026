@@ -210,8 +210,8 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	hint.text = previous_hint_text
 	await process_frame
 	var encounter: Label = stage.find_child("EncounterNotice", true, false) as Label
-	_expect(encounter != null and encounter.text.begins_with("Gelombang 1 / 3"),
-		"The current encounter refreshes in Indonesian")
+	_expect(encounter != null and encounter.text == "Latihan   •   2 tersisa",
+		"The training encounter refreshes in Indonesian")
 	_check_label(stage.find_child("TargetTitleLabel", true, false) as Label, "SASARAN")
 	_check_label(stage.find_child("TargetValueLabel", true, false) as Label, "Pengintai 1")
 	var combat: Node = stage.get(&"_combat") as Node
@@ -232,6 +232,9 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	guide.set_expanded(false)
 	var collapsed: Label = _find_label(guide, "[H] Controls")
 	_check_label(collapsed, "[H] Kontrol")
+	stage.get_node(^"Tutorial").call(&"finish_training_practice")
+	_expect(encounter != null and encounter.text.begins_with("Tutorial Selesai"),
+		"The training-to-combat transition is localized")
 	preference.prepare_stage_text(42, 100, 15)
 	_expect(TranslationServer.translate(&"Heart Outline (top notch): Heal (15 POWER)") == &"Garis Hati (lekukan atas): Pulihkan HP (15 POWER)"
 		and TranslationServer.translate(&"Heart Loop: Heal (15 POWER)") == &"Heart Loop: Pulihkan HP (15 POWER)"
@@ -253,6 +256,9 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	var restarted: Node = session.get_child(1)
 	_expect(not is_instance_valid(stage) and restarted.find_child("TutorialHint", true, false) == null
 		and preference.get_language() == &"id", "Restart retains ID and skips the first-run lesson")
+	var live_encounter: Label = restarted.find_child("EncounterNotice", true, false) as Label
+	_expect(live_encounter != null and live_encounter.text.begins_with("Gelombang 1 / 4"),
+		"The first live encounter refreshes in Indonesian")
 	var restarted_guide: Node = restarted.get_node(^"ControlsGuide")
 	var restarted_heading: Label = _find_label(restarted_guide, "Controls ([H] Resume)")
 	_check_label(restarted_heading, "Kontrol ([H] Lanjutkan)")
