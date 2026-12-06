@@ -10,6 +10,7 @@ extends CanvasLayer
 ## `use_tutorial_dialogue_ui = true`.
 
 signal dismiss_requested()
+signal tutorial_bubble_resized(bottom_y: float)
 
 const MODAL_LAYER: int = 30
 const CAPTION_LAYER: int = 15
@@ -939,6 +940,14 @@ func _sync_tutorial_bubble_size() -> void:
 	call_deferred(&"_deferred_fit_tutorial_bubble")
 
 
+## Returns the bottom viewport Y coordinate of the active tutorial speech bubble,
+## or 0.0 when no tutorial speech bubble is visible.
+func get_tutorial_bubble_bottom_y() -> float:
+	if _tutorial_bubble == null or not _tutorial_bubble.visible:
+		return 0.0
+	return _tutorial_bubble.get_global_rect().end.y
+
+
 func _deferred_fit_tutorial_bubble() -> void:
 	if _tutorial_bubble == null or not is_instance_valid(_tutorial_bubble):
 		return
@@ -957,6 +966,7 @@ func _deferred_fit_tutorial_bubble() -> void:
 		_tutorial_bubble.offset_right = half_w
 		_tutorial_bubble.offset_top = TUTORIAL_CAPTION_TOP
 		_tutorial_bubble.offset_bottom = TUTORIAL_CAPTION_TOP + target_h
+	tutorial_bubble_resized.emit(_tutorial_bubble.offset_bottom)
 
 
 func _on_completed(_skipped: bool) -> void:

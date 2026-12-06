@@ -355,6 +355,45 @@ func _test_vis11_controls_guide() -> void:
 	guide.set_guide_visible(false)
 	_assert(not guide.is_guide_visible() and guide.get_guide_rect() == Rect2(), "VIS-11: set_guide_visible(false) hides guide")
 
+	# BATCH-GUIDE: Verify Quinta's 4 imported transparent spell diagrams and untouched gesture contracts.
+	var diagram_paths: Array[String] = [
+		"res://assets/sprites/ui/spells/spell_diagram_horizontal.png",
+		"res://assets/sprites/ui/spells/spell_diagram_vertical.png",
+		"res://assets/sprites/ui/spells/spell_diagram_lightning.png",
+		"res://assets/sprites/ui/spells/spell_diagram_heart.png",
+	]
+	for diag_path: String in diagram_paths:
+		var diag_tex: Texture2D = ResourceLoader.load(diag_path) as Texture2D
+		var diag_img: Image = diag_tex.get_image() if diag_tex != null else null
+		_assert(diag_tex != null and diag_tex.get_size().is_equal_approx(Vector2(256.0, 256.0))
+			and diag_img != null and is_zero_approx(diag_img.get_pixel(0, 0).a),
+			"BATCH-GUIDE: Imported spell diagram is 256x256 transparent RGBA: %s" % diag_path.get_file())
+
+	var recognizer: PatternRecognizer = PatternRecognizer.new()
+	_assert(recognizer.recognize(PackedVector2Array([Vector2(20, 128), Vector2(236, 128)])) == &"horizontal"
+		and recognizer.recognize(PackedVector2Array([Vector2(236, 128), Vector2(20, 128)])) == &"horizontal",
+		"BATCH-GUIDE: Horizontal diagram stroke recognized in either direction")
+	_assert(recognizer.recognize(PackedVector2Array([Vector2(128, 20), Vector2(128, 236)])) == &"vertical"
+		and recognizer.recognize(PackedVector2Array([Vector2(128, 236), Vector2(128, 20)])) == &"vertical",
+		"BATCH-GUIDE: Vertical diagram stroke recognized in either direction")
+	var lightning_top: PackedVector2Array = PackedVector2Array([
+		Vector2(170, 20), Vector2(74, 118), Vector2(190, 118), Vector2(82, 236),
+	])
+	var lightning_bottom: PackedVector2Array = PackedVector2Array([
+		Vector2(82, 236), Vector2(190, 118), Vector2(74, 118), Vector2(170, 20),
+	])
+	_assert(recognizer.recognize(lightning_top) == &"lightning"
+		and recognizer.recognize(lightning_bottom) == &"lightning",
+		"BATCH-GUIDE: Lightning 3-segment diagram stroke recognized from either start")
+	var heart_bottom_start: PackedVector2Array = PackedVector2Array([
+		Vector2(114, 212), Vector2(52, 160), Vector2(26, 106), Vector2(36, 62),
+		Vector2(76, 44), Vector2(112, 66), Vector2(128, 96), Vector2(144, 66),
+		Vector2(180, 44), Vector2(220, 62), Vector2(230, 106), Vector2(204, 160),
+		Vector2(142, 212),
+	])
+	_assert(recognizer.recognize(heart_bottom_start) == &"love",
+		"BATCH-GUIDE: Heart diagram outline with inward top notch recognized as love")
+
 	guide.queue_free()
 	pause_menu.queue_free()
 	hud.queue_free()

@@ -185,7 +185,13 @@ func _run() -> void:
 	_expect(_has_effect(audio, &"target_switch"), "Changing lock-on targets plays its feedback")
 	_expect(tutorial.text.begins_with("Press E"), "A lock change outside the E input path cannot complete the targeting hint")
 	_key(KEY_E)
+	var stage_tutorial: Node = stage.get_node(^"Tutorial")
+	var horizontal_diag_rect: Rect2 = stage_tutorial.call(&"get_diagram_rect")
 	_expect(tutorial.text == HORIZONTAL_HINT, "Manual E cycling advances to the basic spell hint")
+	_expect(stage_tutorial.call(&"get_active_diagram") == &"horizontal"
+		and horizontal_diag_rect.size.is_equal_approx(Vector2(128.0, 128.0))
+		and not horizontal_diag_rect.intersects(tutorial.get_global_rect()),
+		"BATCH-GUIDE: Horizontal practice displays Quinta's horizontal diagram below TutorialHint")
 	selector.call(&"clear_target")
 	var combat: Node = stage.get(&"_combat") as Node
 	_expect(not bool(combat.call(&"resolve_spell", &"horizontal"))
@@ -207,6 +213,9 @@ func _run() -> void:
 		"The saved HUD reflects applied scout damage immediately")
 	_expect(tutorial.text == VERTICAL_HINT and not bool(scout.get(&"attacks_enabled")),
 		"An applied horizontal hit advances to vertical practice and keeps aggression disabled")
+	_expect(stage_tutorial.call(&"get_active_diagram") == &"vertical"
+		and (stage_tutorial.call(&"get_diagram_rect") as Rect2).size.is_equal_approx(Vector2(128.0, 128.0)),
+		"BATCH-GUIDE: Vertical practice displays Quinta's vertical diagram")
 	_expect(scout.global_position == paused_position and second_scout.position == second_spawn,
 		"Targeting and a successful basic hit leave the scouts stationary")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_HORIZONTAL
@@ -228,6 +237,9 @@ func _run() -> void:
 		"Subsequent basic hits keep the target HP readout synchronized")
 	_expect("+15 POWER" in tutorial.text and not ("heart" in tutorial.text.to_lower()) and bool(scout.get(&"attacks_enabled")),
 		"A successful vertical hit completes the safe lesson without showing healing guidance before damage")
+	_expect(stage_tutorial.call(&"get_active_diagram") == &""
+		and (stage_tutorial.call(&"get_diagram_rect") as Rect2) == Rect2(),
+		"BATCH-GUIDE: Completing safe practice clears the basic spell diagram cleanly")
 	_expect(tutorial_dialogue.visible and not bool(guide.call(&"is_expanded")),
 		"The optional caption starts with a collapsed guide")
 	_key(KEY_H)
@@ -1142,14 +1154,24 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 		and "upper inward notch" in caption_label.text
 		and int(player.get(&"ultimate_points")) == 0,
 		"BATCH-DIALOGUE-02: Queued contextual Healing caption appears cleanly once active caption finishes")
+	await _frames(2)
+	var heal_caption_rect: Rect2 = tutorial_box.get_global_rect() if tutorial_box != null else Rect2()
+	var heal_diag_rect: Rect2 = tutorial_node.call(&"get_diagram_rect")
+	_expect(tutorial_node.call(&"get_active_diagram") == &"love"
+		and heal_diag_rect.size.is_equal_approx(Vector2(144.0, 144.0))
+		and heal_diag_rect.position.y > heal_caption_rect.end.y
+		and heal_diag_rect.end.y < ult_container.get_global_rect().position.y,
+		"BATCH-GUIDE: Contextual Healing displays Quinta's heart diagram cleanly between speech bubble and POWER gauge")
 
 	# Modal Controls Guide (H) & Pause (Esc) respect active contextual Healing caption.
 	_key(KEY_H)
-	_expect(paused and not tutorial_overlay.visible,
-		"BATCH-DIALOGUE-02: Modal Controls Guide hides active Healing caption cleanly")
+	_expect(paused and not tutorial_overlay.visible
+		and (tutorial_node.call(&"get_diagram_rect") as Rect2) == Rect2(),
+		"BATCH-DIALOGUE-02: Modal Controls Guide hides active Healing caption and diagram cleanly")
 	_key(KEY_H)
-	_expect(not paused and tutorial_overlay.visible,
-		"BATCH-DIALOGUE-02: Closing Modal Controls Guide restores active Healing caption")
+	_expect(not paused and tutorial_overlay.visible
+		and (tutorial_node.call(&"get_diagram_rect") as Rect2).size.is_equal_approx(Vector2(144.0, 144.0)),
+		"BATCH-DIALOGUE-02: Closing Modal Controls Guide restores active Healing caption and diagram")
 	_key(KEY_ESCAPE)
 	await _frames(3)
 	_expect(paused and tutorial_overlay.layer == DialogueOverlay.CAPTION_LAYER,
@@ -1162,12 +1184,31 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	# Repeated damage must NOT replay contextual Healing once shown.
 	tutorial_overlay.sequence.advance()
 	await _frames(2)
-	_expect(not tutorial_overlay.sequence.is_active(),
-		"BATCH-DIALOGUE-02: Contextual Healing finishes without requiring a successful heal")
+	_expect(not tutorial_overlay.sequence.is_active()
+		and tutorial_node.call(&"get_active_diagram") == &""
+		and (tutorial_node.call(&"get_diagram_rect") as Rect2) == Rect2(),
+		"BATCH-DIALOGUE-02: Contextual Healing finishes without requiring a successful heal and clears its diagram")
 	player.call(&"take_damage", 20)
 	await _frames(2)
 	_expect(not tutorial_overlay.sequence.is_active() and int(player.get(&"ultimate_points")) == 0,
 		"BATCH-DIALOGUE-02: Repeated damage does not replay Healing guidance or grant POWER")
+
+	# Earned full POWER activates the Ultimate caption and Quinta's Lightning diagram cleanly.
+	player.call(&"add_ultimate", 100)
+	await _frames(2)
+	var ult_caption_rect: Rect2 = tutorial_box.get_global_rect() if tutorial_box != null else Rect2()
+	var ult_diag_rect: Rect2 = tutorial_node.call(&"get_diagram_rect")
+	_expect(tutorial_overlay.sequence.is_active()
+		and tutorial_node.call(&"get_active_diagram") == &"lightning"
+		and ult_diag_rect.size.is_equal_approx(Vector2(128.0, 128.0))
+		and ult_diag_rect.position.y > ult_caption_rect.end.y
+		and ult_diag_rect.end.y < ult_container.get_global_rect().position.y,
+		"BATCH-GUIDE: Earned full POWER displays Quinta's lightning diagram cleanly between speech bubble and POWER gauge")
+	tutorial_overlay.sequence.advance()
+	await _frames(2)
+	_expect(tutorial_node.call(&"get_active_diagram") == &""
+		and (tutorial_node.call(&"get_diagram_rect") as Rect2) == Rect2(),
+		"BATCH-GUIDE: Finishing Ultimate caption clears the lightning diagram cleanly")
 
 	# Lethal damage enters terminal outcome cleanly and Restart bypasses tutorial completely.
 	player.call(&"take_damage", 200)
@@ -1197,8 +1238,9 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	var overlay_t: DialogueOverlay = stage_t.get_node(^"Tutorial/TutorialDialogue") as DialogueOverlay
 	player_t.call(&"take_damage", 20)
 	await _frames(2)
-	_expect(not overlay_t.sequence.is_active() and not overlay_t.visible,
-		"BATCH-DIALOGUE-02: T dismissal prevents subsequent damage from triggering healing guidance")
+	_expect(not overlay_t.sequence.is_active() and not overlay_t.visible
+		and (stage_t.get_node(^"Tutorial").call(&"get_diagram_rect") as Rect2) == Rect2(),
+		"BATCH-DIALOGUE-02: T dismissal prevents subsequent damage from triggering healing guidance or diagrams")
 	stage_t.queue_free()
 	await _frames(3)
 
