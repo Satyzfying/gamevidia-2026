@@ -65,8 +65,8 @@ static func tutorial_lightning_reaction() -> Array[DialogueLine]:
 static func tutorial_heal(heal_cost: int = 25) -> Array[DialogueLine]:
 	return [
 		_line("Kuroneko",
-			"POWER juga bisa digunakan untuk healing dengan menggambar bentuk HATI (%d POWER — garis hati hampir tertutup, mulai dan akhiri di lekukan atas)." % heal_cost,
-			"You can also use your POWER to heal yourself by drawing a HEART shape (%d POWER — a nearly closed outline starting and ending at its upper inward notch)." % heal_cost),
+			"Pulihkan satu hati dengan menggambar bentuk HATI (%d POWER — garis hati hampir tertutup, mulai dan akhiri di lekukan atas)." % heal_cost,
+			"Restore one heart by drawing a HEART shape (%d POWER — a nearly closed outline starting and ending at its upper inward notch)." % heal_cost),
 	]
 
 

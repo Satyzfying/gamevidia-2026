@@ -34,7 +34,7 @@ func _physics_process(delta: float) -> void:
 		if player == null and body is StaticBody2D and body.collision_layer == Player.PROJECTILE_HURTBOX_LAYER:
 			player = body.get_parent() as Player
 		if player != null:
-			player.take_damage(damage)
+			player.take_hostile_hit(damage)
 		queue_free()
 
 

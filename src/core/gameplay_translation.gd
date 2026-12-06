@@ -21,7 +21,7 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Continuous 3-Segment Zigzag (top/bottom): Lightning Ult (full POWER)": &"Zigzag 3 Ruas Menyambung (atas/bawah): Lightning (POWER penuh)",
 	&"3-Stroke Zigzag: Lightning Ult (full POWER)": &"Zigzag 3 ruas: Lightning (POWER penuh)",
 	&"3-Stroke Zigzag: Lightning Ult (full gauge)": &"Zigzag 3 ruas: Lightning (POWER penuh)",
-	&"Heart Outline (top notch): Heal": &"Garis Hati (lekukan atas): Pulihkan HP",
+	&"Heart Outline (top notch): Restore 1 heart": &"Garis Hati (lekukan atas): Pulihkan 1 hati",
 	&"Heart Loop: Heal": &"Heart Loop: Pulihkan HP",
 	&"[H] Controls": &"[H] Kontrol",
 	&"SPELL & CONTROLS": &"MANTRA & KONTROL",
@@ -41,7 +41,7 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Gesture not recognized.": &"Gerakan tidak dikenali.",
 	&"Fill the gauge to cast Lightning.": &"Isi penuh POWER untuk Lightning.",
 	&"No target in range.": &"Tidak ada target dalam jangkauan.",
-	&"Health is already full.": &"HP sudah penuh.",
+	&"Health is already full.": &"Hati sudah penuh.",
 	&"Wave %d / %d   •   %d left": &"Gelombang %d / %d   •   %d tersisa",
 	&"Training   •   %d left": &"Latihan   •   %d tersisa",
 	&"Tutorial Complete   •   Wave 1 incoming": &"Tutorial Selesai   •   Gelombang 1 berikutnya",
@@ -90,7 +90,8 @@ func add_stage_values(hit_charge: int, lightning_cost: int, heal_cost: int) -> v
 		add_message("Basic hits: +%d POWER each" % hit_charge, "Serangan dasar tepat sasaran: +%d POWER" % hit_charge)
 		add_message("Basic hits: +%d charge each" % hit_charge, "Serangan dasar tepat sasaran: +%d POWER" % hit_charge)
 	if heal_cost > 0:
-		add_message("Heart Outline (top notch): Heal (%d POWER)" % heal_cost, "Garis Hati (lekukan atas): Pulihkan HP (%d POWER)" % heal_cost)
+		add_message("Heart Outline (top notch): Restore 1 heart (%d POWER)" % heal_cost,
+			"Garis Hati (lekukan atas): Pulihkan 1 hati (%d POWER)" % heal_cost)
 		add_message("Heart Loop: Heal (%d POWER)" % heal_cost, "Heart Loop: Pulihkan HP (%d POWER)" % heal_cost)
 		add_message("Heart Loop: Heal (%d charge)" % heal_cost, "Heart Loop: Pulihkan HP (%d POWER)" % heal_cost)
 		add_message("Heal (%d POWER)" % heal_cost, "Pulihkan HP (%d POWER)" % heal_cost)

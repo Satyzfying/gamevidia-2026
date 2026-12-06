@@ -251,6 +251,13 @@ func apply_presentation_state(
 	set_target_display(target_node, target_current_hp, target_max_hp)
 
 
+func hide_hp_meter() -> void:
+	if _hp_value_label != null:
+		_hp_value_label.hide()
+	if _hp_bar != null:
+		_hp_bar.hide()
+
+
 func set_hp_display(current_hp: int, max_hp: int) -> void:
 	if _hp_value_label == null:
 		return

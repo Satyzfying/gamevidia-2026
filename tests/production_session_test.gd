@@ -82,11 +82,16 @@ func _run() -> void:
 		return
 	_expect(guide.get(&"basic_hit_charge") == 15 and guide.get(&"heal_charge_cost") == 25,
 		"Production controls guide reflects actual combat charge rules")
-	_expect(int(player.get(&"current_hp")) == 100 and opponents.get_child_count() == 2, "Fresh stage has player and both scouts")
+	_expect(int(player.get(&"current_hp")) == 5 and opponents.get_child_count() == 2, "Fresh stage has player and both scouts")
 	var binding: Node = stage.get_node(^"GameplayHud/HudBinding")
+	var hud: GameplayHud = stage.get_node(^"GameplayHud") as GameplayHud
+	var hp_meter: ProgressBar = hud.find_child("HpBar", true, false) as ProgressBar
+	var hp_number: Label = hud.find_child("HpValueLabel", true, false) as Label
+	_expect(hud.get_filled_heart_count() == 5 and not hp_meter.visible and not hp_number.visible,
+		"Production shows five hearts without the redundant meter or number")
 	var target_hp_label: Label = stage.find_child("TargetHpLabel", true, false) as Label
 	var target_panel: Control = stage.find_child("TargetPanel", true, false) as Control
-	_expect(binding.get(&"current_hp") == 100 and binding.get(&"max_ult_points") == 100
+	_expect(binding.get(&"current_hp") == 5 and binding.get(&"max_ult_points") == 100
 		and is_instance_valid(binding.get(&"target")), "Saved HUD receives initial HP, charge and target")
 	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 60 / 60",
 		"Saved HUD initializes the reactive target HP readout for a training scout")
@@ -125,7 +130,7 @@ func _run() -> void:
 	await _frames(42)
 	_expect(scout.position == safe_position
 		and second_scout.position == second_spawn and not bool(scout.get(&"attacks_enabled"))
-		and _shot_from(scout) == null and player.get(&"current_hp") == 100,
+		and _shot_from(scout) == null and player.get(&"current_hp") == 5,
 		"A scout within attack range cannot fire or harm the player in safe onboarding")
 	_mouse(true)
 	_extend()
@@ -294,10 +299,10 @@ func _run() -> void:
 		and not opponents.has_node(^"Boss"), "Duplicate defeats cannot award charge or advance the encounter")
 	# Let short voices retire after the deliberately back-to-back test inputs.
 	await create_timer(0.7).timeout
-	player.call(&"take_damage", 20)
+	player.call(&"take_damage", 1)
 	_expect(_has_effect(audio, &"player_hit"), "Applied player damage plays its effect")
 	_bus.spell_casted.emit(&"love")
-	_expect(player.get(&"current_hp") == 100 and player.get(&"ultimate_points") == 35,
+	_expect(player.get(&"current_hp") == 5 and player.get(&"ultimate_points") == 35,
 		"Love heals and uses earned charge")
 	_expect(_has_effect(audio, &"heal"), "Applied Love plays its effect")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.HEAL_JOY, "Healing plays Quinta's joy pose")
@@ -490,7 +495,7 @@ func _run() -> void:
 	await _frames(4)
 	var fresh: Node = _screen(session)
 	var fresh_player: Node = fresh.get_node(^"Player")
-	_expect(not is_instance_valid(player) and fresh_player.get(&"current_hp") == 100
+	_expect(not is_instance_valid(player) and fresh_player.get(&"current_hp") == 5
 		and fresh_player.get(&"ultimate_points") == 0 and not paused
 		and fresh.get_node(^"Opponents").get_child_count() == 3, "Restart disposes old actors and starts Wave 1 at full HP and zero charge")
 	_expect(not _has_effect(audio, &"victory")
@@ -916,10 +921,10 @@ func _test_on_hit_power_rules() -> void:
 		await _frames(3)
 		return
 	player.call(&"add_ultimate", 30)
-	player.call(&"take_damage", 20)
+	player.call(&"take_damage", 2)
 	_bus.spell_casted.emit(&"love")
-	_expect(player.get(&"current_hp") == 100 and player.get(&"ultimate_points") == 5,
-		"Love heals, spends its cost, and grants no POWER")
+	_expect(player.get(&"current_hp") == 4 and player.get(&"ultimate_points") == 5,
+		"Love restores exactly one of two missing hearts, spends its cost, and grants no POWER")
 	_bus.enemy_defeated.emit(boss)
 	_bus.enemy_defeated.emit(boss)
 	_expect(player.get(&"ultimate_points") == 5,
@@ -1082,7 +1087,7 @@ func _test_wave_four_pressure() -> void:
 	for first: int in range(spawns.size()):
 		for second: int in range(first + 1, spawns.size()):
 			min_spawn_gap = minf(min_spawn_gap, (spawns[first] as Node2D).position.distance_to((spawns[second] as Node2D).position))
-	_expect(spawns.size() == 6 and min_spawn_gap >= 80.0 and player.get(&"current_hp") == 100,
+	_expect(spawns.size() == 6 and min_spawn_gap >= 80.0 and player.get(&"current_hp") == 5,
 		"Wave 4 starts with six well-spaced enemies and time to react before damage")
 	_key(KEY_A, false, true, true)
 	_key(KEY_W, false, true, true)
@@ -1100,7 +1105,7 @@ func _test_wave_four_pressure() -> void:
 				live_shots += int(child is CharacterBody2D)
 		peak_shots = maxi(peak_shots, live_shots)
 	_key(KEY_D, false, false, true)
-	print("BALANCE Wave 4: %.2f px spawn gap, %.2f px corner escape, %d HP, %d sampled peak projectiles" % [
+	print("BALANCE Wave 4: %.2f px spawn gap, %.2f px corner escape, %d hearts, %d sampled peak projectiles" % [
 		min_spawn_gap, player.position.x - corner.x, player.get(&"current_hp"), peak_shots])
 	_expect(player.position.x > corner.x + 330.0 and bool(player.call(&"is_alive")),
 		"Felice can escape the corner along the wall while Wave 4 fires")
@@ -1123,10 +1128,10 @@ func _test_contact_damage(source: PackedScene) -> void:
 	for scout: Node2D in opponents.get_children():
 		scout.position = player.position
 	await _frames(3)
-	_expect(player.get(&"current_hp") == 100, "Overlapping training bodies deal no contact damage during intro dialogue")
+	_expect(player.get(&"current_hp") == 5, "Overlapping training bodies deal no contact damage during intro dialogue")
 	_finish_tutorial_intro()
 	await _frames(3)
-	_expect(player.get(&"current_hp") == 100, "Overlapping training bodies deal no damage during practice")
+	_expect(player.get(&"current_hp") == 5, "Overlapping training bodies deal no damage during practice")
 	tutorial.call(&"finish_training_practice")
 	await _frames(44)
 	for scout: Node2D in opponents.get_children():
@@ -1136,16 +1141,16 @@ func _test_contact_damage(source: PackedScene) -> void:
 	var second: Node2D = opponents.get_child(1) as Node2D
 	first.position = player.position + Vector2(40.0, 0.0)
 	await _frames(2)
-	_expect(player.get(&"current_hp") == 100, "Contact uses the two circle radii even when rendered artwork overlaps")
+	_expect(player.get(&"current_hp") == 5, "Contact uses the two circle radii even when rendered artwork overlaps")
 	first.position = player.position
 	second.position = player.position
 	await _frames(2)
-	_expect(player.get(&"current_hp") == 90 and bool(tutorial.get(&"_heal_prompted")),
-		"Two overlapping combat enemies apply one 10 HP hit and trigger first-damage Healing")
+	_expect(player.get(&"current_hp") == 4 and bool(tutorial.get(&"_heal_prompted")),
+		"Two overlapping combat enemies apply one heart of damage and trigger first-damage Healing")
 	_key(KEY_H)
 	var protection: float = stage.get(&"_contact_protection_left")
 	await _frames(65)
-	_expect(paused and is_equal_approx(stage.get(&"_contact_protection_left"), protection) and player.get(&"current_hp") == 90,
+	_expect(paused and is_equal_approx(stage.get(&"_contact_protection_left"), protection) and player.get(&"current_hp") == 4,
 		"Guide pause freezes both contact damage and its protection timer")
 	_key(KEY_H)
 	var shot_script: GDScript = load("res://src/components/enemy_shot.gd") as GDScript
@@ -1155,11 +1160,11 @@ func _test_contact_damage(source: PackedScene) -> void:
 	shot.set(&"damage", 5)
 	stage.add_child(shot)
 	await _frames(18)
-	_expect(player.get(&"current_hp") == 85, "A real projectile still damages the player during contact protection")
+	_expect(player.get(&"current_hp") == 3, "A real projectile still damages the player during contact protection")
 	await _frames(34)
-	_expect(player.get(&"current_hp") == 85, "Continuous overlap cannot drain HP inside the shared one-second window")
+	_expect(player.get(&"current_hp") == 3, "Continuous overlap cannot drain HP inside the shared one-second window")
 	await _frames(14)
-	_expect(player.get(&"current_hp") == 75, "Continuous overlap deals one new contact hit after protection expires")
+	_expect(player.get(&"current_hp") == 2, "Continuous overlap deals one new contact hit after protection expires")
 	session.queue_free()
 	await _frames(3)
 
@@ -1357,8 +1362,8 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	player.call(&"take_damage", 0)
 	_expect(int(player.get(&"current_hp")) == hp_before and not bool(tutorial_node.get(&"_heal_prompted")),
 		"BATCH-DIALOGUE-02: Zero damage does not trigger contextual healing")
-	player.call(&"take_damage", 20)
-	_expect(int(player.get(&"current_hp")) == hp_before - 20
+	player.call(&"take_damage", 1)
+	_expect(int(player.get(&"current_hp")) == hp_before - 1
 		and int(player.get(&"ultimate_points")) == 0
 		and caption_label.text.begins_with("That's BASIC ATTACK")
 		and bool(tutorial_node.get(&"_heal_caption_pending"))
@@ -1417,7 +1422,7 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 		and tutorial_node.call(&"get_active_diagram") == &""
 		and (tutorial_node.call(&"get_diagram_rect") as Rect2) == Rect2(),
 		"A successful Heart closes the Healing caption and clears its diagram immediately")
-	player.call(&"take_damage", 20)
+	player.call(&"take_damage", 1)
 	await _frames(2)
 	_expect(not tutorial_overlay.sequence.is_active() and int(player.get(&"ultimate_points")) == 0,
 		"BATCH-DIALOGUE-02: Repeated damage does not replay Healing guidance or grant POWER")
@@ -1454,7 +1459,7 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	var restarted_player: Node = restarted.get_node(^"Player")
 	_expect(restarted.get_node_or_null(^"Tutorial") == null,
 		"BATCH-DIALOGUE-02: Restart bypasses tutorial and contextual healing")
-	restarted_player.call(&"take_damage", 20)
+	restarted_player.call(&"take_damage", 1)
 	await _frames(2)
 	_expect(restarted.get_node_or_null(^"Tutorial") == null,
 		"BATCH-DIALOGUE-02: Damage after Restart never spawns tutorial healing guidance")
@@ -1469,7 +1474,7 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	var player_t: Node = stage_t.get_node(^"Player")
 	var overlay_t: DialogueOverlay = stage_t.get_node(^"Tutorial/TutorialDialogue") as DialogueOverlay
 	await _frames(44)
-	player_t.call(&"take_damage", 20)
+	player_t.call(&"take_damage", 1)
 	await _frames(2)
 	_expect(not overlay_t.sequence.is_active() and not overlay_t.visible
 		and (stage_t.get_node(^"Tutorial").call(&"get_diagram_rect") as Rect2) == Rect2(),
@@ -1512,7 +1517,7 @@ func _test_late_tutorial_cutoff() -> void:
 	await _frames(44)
 	player.call(&"add_ultimate", 100)
 	overlay.sequence.advance()
-	player.call(&"take_damage", 16)
+	player.call(&"take_damage", 1)
 	_expect(stage.get(&"_wave_index") == 1 and overlay.visible and hint.visible
 		and tutorial.call(&"get_active_diagram") == &"lightning" and bool(tutorial.get(&"_heal_caption_pending")),
 		"Wave 2 can show Lightning while first-damage Healing is queued")
@@ -1532,7 +1537,7 @@ func _test_late_tutorial_cutoff() -> void:
 	var boss: Node = opponents.get_node(^"Boss")
 	boss.call(&"take_damage", 264)
 	_bus.spell_casted.emit(&"lightning")
-	player.call(&"take_damage", 16)
+	player.call(&"take_damage", 1)
 	_bus.spell_casted.emit(&"lightning")
 	var notice: Label = stage.find_child("SpellNotice", true, false) as Label
 	var encounter: Label = stage.find_child("EncounterNotice", true, false) as Label

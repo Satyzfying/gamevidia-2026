@@ -92,8 +92,19 @@ func _test_production_hurtbox() -> void:
 	stage.add_child(hit)
 	await _frames(28)
 	print("HEAD HIT: HP %d -> %d" % [full_hp, player.get(&"current_hp")])
-	_expect(not is_instance_valid(hit) and player.get(&"current_hp") < full_hp,
+	_expect(full_hp == 5 and not is_instance_valid(hit) and player.get(&"current_hp") == 4,
 		"A projectile across Felice's head registers with no active contact protection")
+	var losses: Array[bool] = []
+	root.get_node(^"EventBus").game_over.connect(func() -> void: losses.append(true), CONNECT_ONE_SHOT)
+	for expected_hp: int in range(3, -1, -1):
+		var projectile: CharacterBody2D = shot_script.new() as CharacterBody2D
+		projectile.position = player.position + Vector2(-65, 0)
+		projectile.velocity = Vector2(300, 0)
+		projectile.set(&"damage", 22 if expected_hp % 2 == 0 else 16)
+		stage.add_child(projectile)
+		await _frames(16)
+		_expect(player.get(&"current_hp") == expected_hp and losses.size() == int(expected_hp == 0),
+			"Scout and boss projectile damage each cost one heart, with Defeat only on the fifth hit")
 	stage.queue_free()
 	await _frames(3)
 

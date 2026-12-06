@@ -315,7 +315,9 @@ func _build_minimal_expanded_panel() -> PanelContainer:
 	vbox.add_theme_constant_override(&"separation", 3)
 	margin.add_child(vbox)
 
-	var heal_text: String = "Heart Outline (top notch): Heal (%d POWER)" % heal_charge_cost if heal_charge_cost > 0 else "Heart Outline (top notch): Heal"
+	var heal_text: String = "Heart Outline (top notch): Restore 1 heart (%d POWER)" % heal_charge_cost
+	if heal_charge_cost <= 0:
+		heal_text = "Heart Outline (top notch): Restore 1 heart"
 	var lines: Array[String] = [
 		"Controls ([H] Resume)" if modal_pause else "Controls ([H] Hide)",
 		"WASD: Move | E: Target | Esc: Pause",

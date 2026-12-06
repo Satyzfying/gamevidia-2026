@@ -12,7 +12,8 @@ const WALL_LAYER: int = 4
 const MAX_NORMAL_ATTACKERS: int = 3
 const ATTACK_INTERVAL_MULTIPLIER: float = 0.85
 const PROJECTILE_SPEED_MULTIPLIER: float = 1.10
-const CONTACT_DAMAGE: int = 10
+const STARTING_HEARTS: int = 5
+const HOSTILE_HIT_HEARTS: int = 1
 const CONTACT_PROTECTION_SECONDS: float = 1.0
 const WAVE_INTERMISSION_SECONDS: float = 0.65
 const SCOUT_DISPLAY_HEIGHT: float = 116.0
@@ -87,11 +88,13 @@ func _ready() -> void:
 	_combat.selector = _selector
 	_combat.feedback = _feedback
 	_combat.basic_hit_charge = basic_hit_charge
+	_combat.heal_amount = 1
 	_combat.action_resolved.connect(_on_action_resolved)
 	_combat.action_rejected.connect(_on_action_rejected)
 	add_child(_combat)
 	Localization.prepare_stage_text(basic_hit_charge, _player.max_ultimate, _combat.heal_cost)
 	_build_interface()
+	($GameplayHud as GameplayHud).hide_hp_meter()
 	Localization.language_changed.connect(_on_stage_language_changed)
 	EventBus.spell_casted.connect(_on_spell_casted)
 	_wave_timer = Timer.new()
@@ -179,7 +182,7 @@ func _try_contact_damage(enemy: Enemy, radius: float) -> bool:
 		return false
 	# One grace period covers the entire roster. Projectiles still use their usual damage path.
 	_contact_protection_left = CONTACT_PROTECTION_SECONDS
-	_player.take_damage(CONTACT_DAMAGE)
+	_player.take_damage(HOSTILE_HIT_HEARTS)
 	return true
 
 
@@ -213,6 +216,8 @@ func _spawn_player() -> void:
 	_player = PLAYER_SCENE.instantiate() as Player
 	_player.name = &"Player"
 	_player.position = Vector2(305, 370)
+	_player.max_hp = STARTING_HEARTS
+	_player.hostile_hit_damage = HOSTILE_HIT_HEARTS
 	_player.collision_mask = WALL_LAYER
 	var player_shape: CircleShape2D = (_player.get_node(^"CollisionShape2D") as CollisionShape2D).shape as CircleShape2D
 	_player_collider_radius = player_shape.radius

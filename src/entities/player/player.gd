@@ -19,6 +19,7 @@ const PROJECTILE_HURTBOX_LAYER: int = 8
 
 var current_hp: int = 0
 var ultimate_points: int = 0
+var hostile_hit_damage: int = 0
 
 @export_group("Movement")
 ## Top speed in pixels per second.
@@ -51,6 +52,10 @@ func _ready() -> void:
 
 func is_alive() -> bool:
 	return current_hp > 0
+
+
+func take_hostile_hit(amount: int) -> int:
+	return take_damage(hostile_hit_damage if amount > 0 and hostile_hit_damage > 0 else amount)
 
 
 ## Applies damage and returns the actual HP loss.
