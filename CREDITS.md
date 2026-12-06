@@ -96,12 +96,24 @@ See [Release Presentation](docs/release/RELEASE_PRESENTATION.md) for the source 
 
 ## Audio & Sound Effects
 
-The game includes the original Ogg files below, made available under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+### Background Music (CC BY 4.0 & CC BY 3.0 — Human-Authored)
+
+The background music tracks below are used under Creative Commons Attribution licenses with full attribution, source links, license links, and a record of technical format/loudness modifications:
+
+- **Adventure** by **Alexander Nakarada** (`https://creatorchords.com/music/adventure/`) — Licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+- **River Dance** by **Keys of Moon** (`https://www.youtube.com/c/keysofmoonmusic`) — Music promoted by BreakingCopyright (`https://breakingcopyright.com`). Licensed under [Creative Commons Attribution 3.0 Unported (CC BY 3.0)](https://creativecommons.org/licenses/by/3.0/).
 
 | Audio ID | Game path | Original asset and file | Creator | Source | License | Modifications |
 | --- | --- | --- | --- | --- | --- | --- |
-| `main_menu_bgm` | `assets/audio/music/main_menu_bgm.ogg` | *Feel good island* (`island_0.ogg`) | Brandon75689 (submitted by HaelDB) | `https://opengameart.org/content/feel-good-island` | CC0 1.0 | None |
-| `gameplay_bgm` | `assets/audio/music/gameplay_bgm.ogg` | *Boss Battle Theme* (`CleytonRX - Battle RPG Theme Var_0.ogg`) | CleytonKauffman | `https://opengameart.org/content/boss-battle-theme` | CC0 1.0 | None |
+| `main_menu_bgm` | `assets/audio/music/main_menu_bgm.ogg` | *Adventure* (`Adventure.mp3`) | Alexander Nakarada (`https://creatorchords.com`) | `https://creatorchords.com/music/adventure/` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Converted MP3 to Ogg Vorbis (44.1 kHz stereo), trimmed leading/trailing silence with short anti-click edge fades for seamless looping, and applied uniform `-1.4 dB` loudness leveling (`-18.1 LUFS`) |
+| `gameplay_bgm` | `assets/audio/music/gameplay_bgm.ogg` | *River Dance* (`River Dance - Folk Fantasy Music.mp3`) | Keys of Moon (`https://www.youtube.com/c/keysofmoonmusic`) | `https://www.youtube.com/c/keysofmoonmusic` (distributed via `https://breakingcopyright.com`) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Converted MP3 to Ogg Vorbis (44.1 kHz stereo), stripped embedded cover metadata, trimmed leading/trailing silence with short anti-click edge fades for seamless looping, and applied uniform `-5.5 dB` loudness leveling (`-18.1 LUFS`) |
+
+### Sound Effects (CC0 1.0 Universal — Unmodified)
+
+The game includes the original Ogg sound effect files below, made available under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Audio ID | Game path | Original asset and file | Creator | Source | License | Modifications |
+| --- | --- | --- | --- | --- | --- | --- |
 | `ui_click` | `assets/audio/sfx/ui_click.ogg` | *Interface Sounds* (`Audio/select_002.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
 | `target_switch` | `assets/audio/sfx/target_switch.ogg` | *Interface Sounds* (`Audio/pluck_001.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
 | `invalid_gesture` | `assets/audio/sfx/invalid_gesture.ogg` | *Interface Sounds* (`Audio/error_004.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |

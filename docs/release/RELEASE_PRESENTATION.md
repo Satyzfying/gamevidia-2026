@@ -124,14 +124,14 @@ The single stage progresses through **3 escalating normal waves** (`2`, `3`, and
   - `docs/release/assets/game_logo.png` — Akbar (`Main Menu` `30:55`, lossless copy of `title_logo.png`). New white-outlined title variant (`120:18`) exported alongside it to local `D:\Project\gamevidia\release-assets\itchio\game_logo_outlined_1386x370.png`.
   - *(Removed obsolete composite `docs/release/assets/main_menu_promo_1280x720.png` to resolve `RA-02`; use real `1280×720` live captures per Section 4 for promotional screenshots.)*
 
-### B. Third-Party Audio Assets (`AUD-01` — 100% CC0 1.0 Universal, Pre-AI Human-Authored, Unmodified)
+### B. Third-Party Audio Assets (Human-Authored — CC BY 4.0 / CC BY 3.0 BGM & CC0 1.0 SFX)
 
-> All 15 audio files below are licensed under **CC0 1.0 Universal (Public Domain Dedication)** (`https://creativecommons.org/publicdomain/zero/1.0/`). Attribution is not legally required under CC0, and is voluntarily provided in full for competition transparency. Zero modifications were made to the original `.ogg` Vorbis audio files. **Note:** `main_menu_bgm.ogg` and `gameplay_bgm.ogg` are inactive fallback tracks (automatic BGM playback stays disabled pending Akbar's final BGM selection and Satya's approval).
+> Background music uses two human-authored tracks under Creative Commons Attribution licenses (obsolete fallback tracks removed). All 13 sound effects below remain unmodified original `.ogg` Vorbis files under **CC0 1.0 Universal (Public Domain Dedication)** (`https://creativecommons.org/publicdomain/zero/1.0/`).
 
 | Audio ID | Repo Path | Original Asset Title & Source File | Creator | Source URL | License | Modifications |
 |---|---|---|---|---|---|---|
-| `main_menu_bgm` | `assets/audio/music/main_menu_bgm.ogg` | *Feel good island* (`island_0.ogg`) | Brandon75689 (submitted by HaelDB) | `https://opengameart.org/content/feel-good-island` | CC0 1.0 | None |
-| `gameplay_bgm` | `assets/audio/music/gameplay_bgm.ogg` | *Boss Battle Theme* (`CleytonRX - Battle RPG Theme Var_0.ogg`) | CleytonKauffman | `https://opengameart.org/content/boss-battle-theme` | CC0 1.0 | None |
+| `main_menu_bgm` | `assets/audio/music/main_menu_bgm.ogg` | *Adventure* (`Adventure.mp3`) | Alexander Nakarada (`https://creatorchords.com`) | `https://creatorchords.com/music/adventure/` | CC BY 4.0 (`https://creativecommons.org/licenses/by/4.0/`) | Converted MP3 to Ogg Vorbis (44.1 kHz stereo), trimmed leading/trailing silence with edge fades for looping, uniform `-1.4 dB` loudness leveling (`-18.1 LUFS`) |
+| `gameplay_bgm` | `assets/audio/music/gameplay_bgm.ogg` | *River Dance* (`River Dance - Folk Fantasy Music.mp3`) | Keys of Moon (`https://www.youtube.com/c/keysofmoonmusic`) | `https://www.youtube.com/c/keysofmoonmusic` (promoted by BreakingCopyright: `https://breakingcopyright.com`) | CC BY 3.0 (`https://creativecommons.org/licenses/by/3.0/`) | Converted MP3 to Ogg Vorbis (44.1 kHz stereo), stripped embedded cover metadata, trimmed leading/trailing silence with edge fades for looping, uniform `-5.5 dB` loudness leveling (`-18.1 LUFS`) |
 | `ui_click` | `assets/audio/sfx/ui_click.ogg` | *Interface Sounds* (`Audio/select_002.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
 | `target_switch` | `assets/audio/sfx/target_switch.ogg` | *Interface Sounds* (`Audio/pluck_001.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
 | `invalid_gesture` | `assets/audio/sfx/invalid_gesture.ogg` | *Interface Sounds* (`Audio/error_004.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
