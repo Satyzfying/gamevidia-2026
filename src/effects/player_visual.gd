@@ -88,8 +88,12 @@ const PLATFORM_FOOT_OVERLAP_RATIO: float = 0.06
 			if keep_upright:
 				global_rotation = 0.0
 
-## Default display duration for temporary attack poses triggered via play_attack_pose().
-@export_range(0.08, 1.5, 0.02, "suffix:s") var default_attack_pose_duration: float = 0.28
+## Default display duration for temporary basic attack poses triggered via play_attack_pose().
+@export_range(0.08, 1.5, 0.02, "suffix:s") var default_attack_pose_duration: float = 0.20
+## Display duration for Healing and Lightning priority poses (QA-17).
+@export_range(0.12, 1.5, 0.02, "suffix:s") var priority_spell_pose_duration: float = 0.34
+## QA-03: Keeps Felice in normal idle at full POWER (matching Akbar Stage UI 82:224) instead of Heart aura.
+@export var use_legacy_heart_ult_ready_pose: bool = false
 
 @export_group("Platform Presentation")
 ## Displays Quinta's flying platform directly beneath Felice's boots during gameplay.
@@ -120,6 +124,8 @@ var _current_pose: Pose = Pose.IDLE
 var _ultimate_ready: bool = false
 var _facing_left: bool = false
 var _attack_tween: Tween = null
+var _kick_tween: Tween = null
+var _active_pose_is_priority: bool = false
 
 
 func _ready() -> void:
@@ -176,8 +182,9 @@ func play_attack_pose(duration: float = default_attack_pose_duration) -> void:
 
 ## Briefly displays the artist pose matching a confirmed SpellDrawer pattern
 ## (&"horizontal", &"vertical", &"lightning", &"love"), returning cleanly to resting pose.
-func play_spell_pose(pattern: StringName, duration: float = default_attack_pose_duration) -> void:
+func play_spell_pose(pattern: StringName, duration: float = -1.0) -> void:
 	var target_pose: Pose = Pose.ATTACK
+	var is_priority: bool = false
 	match pattern:
 		&"horizontal":
 			target_pose = Pose.ATTACK_HORIZONTAL
@@ -185,23 +192,44 @@ func play_spell_pose(pattern: StringName, duration: float = default_attack_pose_
 			target_pose = Pose.ATTACK
 		&"lightning":
 			target_pose = Pose.ATTACK_LIGHTNING
+			is_priority = true
 		&"love":
 			target_pose = Pose.HEAL_JOY
+			is_priority = true
 		_:
 			target_pose = Pose.ATTACK
-	_play_temporary_pose(target_pose, duration)
+	if not is_priority and _active_pose_is_priority and _attack_tween != null and _attack_tween.is_valid():
+		return
+	var resolved_duration: float = duration if duration > 0.0 else (
+		priority_spell_pose_duration if is_priority else default_attack_pose_duration
+	)
+	_play_temporary_pose(target_pose, resolved_duration, is_priority)
 
 
-func _play_temporary_pose(pose: Pose, duration: float) -> void:
+func _play_temporary_pose(pose: Pose, duration: float, is_priority: bool = false) -> void:
 	_kill_attack_tween()
+	_active_pose_is_priority = is_priority
 	_current_pose = pose
 	_apply_pose_texture(pose)
+	_play_retrigger_kick()
 
 	var safe_duration: float = maxf(duration, 0.04)
 	if is_inside_tree():
 		_attack_tween = create_tween()
 		_attack_tween.tween_interval(safe_duration)
 		_attack_tween.tween_callback(_finish_attack_pose)
+
+
+func _play_retrigger_kick() -> void:
+	if _sprite == null or not is_inside_tree():
+		return
+	if _kick_tween != null and _kick_tween.is_valid():
+		_kick_tween.kill()
+	var base_scale: float = display_height / CHARACTER_CANVAS_BODY_HEIGHT
+	_sprite.scale = Vector2(base_scale * 1.07, base_scale * 0.95)
+	_kick_tween = create_tween()
+	_kick_tween.tween_property(_sprite, "scale", Vector2(base_scale, base_scale), 0.07) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 ## Cancels an active timed attack pose immediately and returns to the resting pose.
@@ -247,6 +275,7 @@ func set_platform_visible(visible_flag: bool) -> void:
 
 func _finish_attack_pose() -> void:
 	_attack_tween = null
+	_active_pose_is_priority = false
 	_current_pose = Pose.ULTIMATE_READY if _ultimate_ready else Pose.IDLE
 	_apply_pose_texture(_current_pose)
 
@@ -255,6 +284,11 @@ func _kill_attack_tween() -> void:
 	if _attack_tween != null and _attack_tween.is_valid():
 		_attack_tween.kill()
 	_attack_tween = null
+	_active_pose_is_priority = false
+	if _kick_tween != null and _kick_tween.is_valid():
+		_kick_tween.kill()
+	_kick_tween = null
+	_apply_visual_transform()
 
 
 func _resolve_or_create_sprite() -> void:
@@ -328,6 +362,6 @@ func _apply_pose_texture(pose: Pose) -> void:
 		Pose.HEAL_JOY:
 			_sprite.texture = heal_joy_texture if heal_joy_texture != null else ultimate_ready_texture
 		Pose.ULTIMATE_READY:
-			_sprite.texture = ultimate_ready_texture if ultimate_ready_texture != null else idle_texture
+			_sprite.texture = (ultimate_ready_texture if ultimate_ready_texture != null else idle_texture) if use_legacy_heart_ult_ready_pose else idle_texture
 		_:
 			_sprite.texture = idle_texture

@@ -348,8 +348,8 @@ func _test_player_and_mascot_presentation() -> void:
 	pv.set_pose(PlayerVisual.Pose.ULTIMATE_READY)
 	_expect(ps.position.is_equal_approx(base_p_pos) and ps.scale.is_equal_approx(base_p_scale)
 		and plat.position.is_equal_approx(base_plat_pos) and plat.scale.is_equal_approx(base_plat_scale)
-		and ps.texture.resource_path.ends_with("player_ult_ready.png"),
-		"Player Ultimate Ready pose preserves exact sprite and platform alignment")
+		and ps.texture.resource_path.ends_with("player_idle.png"),
+		"QA-03: Player Ultimate Ready keeps normal idle sprite (no heart aura) and exact platform alignment")
 	pv.set_pose(PlayerVisual.Pose.IDLE)
 	_expect(ps.texture.resource_path.ends_with("player_idle.png"), "Player returns cleanly to Idle")
 

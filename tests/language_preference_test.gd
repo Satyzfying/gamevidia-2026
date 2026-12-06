@@ -180,19 +180,19 @@ func _test_live_session(preference: LanguagePreference) -> void:
 		tutorial_dialogue.sequence.skip()
 	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
 	var guide: ControlsGuide = stage.get_node(^"ControlsGuide") as ControlsGuide
-	var heading: Label = _find_label(guide, "Controls ([H] Resume)")
-	var reward: Label = _find_label(guide, "Basic hits: +15 POWER each")
-	var heal_line: Label = _find_label(guide, "Heart Outline (top notch): Restore 1 heart (25 POWER)")
-	var ult_line: Label = _find_label(guide, "Continuous 3-Segment Zigzag (top/bottom): Lightning Ult (full POWER)")
-	_expect(hint != null and heading != null and reward != null and heal_line != null and ult_line != null,
-		"The saved gameplay stage loads the real guide and tutorial")
-	if hint == null or heading == null or reward == null or heal_line == null or ult_line == null:
+	var basic_lbl: Label = _find_label(guide, "Basic attack")
+	var heal_lbl: Label = _find_label(guide, "Heal (25)")
+	var ult_lbl: Label = _find_label(guide, "Ultimate")
+	var footer_lbl: Label = _find_label(guide, "WASD Move  •  E Target  •  LMB Draw  •  Esc Pause  •  [H] Resume")
+	_expect(hint != null and basic_lbl != null and heal_lbl != null and ult_lbl != null and footer_lbl != null,
+		"The saved gameplay stage loads the real Moveset guide and tutorial")
+	if hint == null or basic_lbl == null or heal_lbl == null or ult_lbl == null or footer_lbl == null:
 		session.queue_free()
 		await process_frame
 		return
 
 	_check_label(hint, "Move with WASD.  •  T skips the tutorial.")
-	_check_label(heading, "Controls ([H] Resume)")
+	_check_label(basic_lbl, "Basic attack")
 	var hud: GameplayHud = stage.get_node(^"GameplayHud") as GameplayHud
 	var ult_label: Label = stage.find_child("UltValueLabel", true, false) as Label
 	hud.set_ult_display(100, 100)
@@ -203,10 +203,10 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	_expect(ult_label != null and ult_label.text == "100 / 100 SIAP!",
 		"Switching to Indonesian refreshes the full POWER READY indicator to SIAP!")
 	_check_label(hint, "Gunakan WASD untuk bergerak.  •  T lewati tutorial.")
-	_check_label(heading, "Kontrol ([H] Lanjutkan)")
-	_check_label(reward, "Serangan dasar tepat sasaran: +15 POWER")
-	_check_label(heal_line, "Garis Hati (lekukan atas): Pulihkan 1 hati (25 POWER)")
-	_check_label(ult_line, "Zigzag 3 Ruas Menyambung (atas/bawah): Lightning (POWER penuh)")
+	_check_label(basic_lbl, "Serangan Dasar")
+	_check_label(heal_lbl, "Pulihkan (25)")
+	_check_label(ult_lbl, "Ultimate")
+	_check_label(footer_lbl, "WASD Gerak  •  E Target  •  Klik Kiri Gambar  •  Esc Jeda  •  [H] Lanjut")
 	var previous_hint_text: String = hint.text
 	var hint_variants: Array[String] = [
 		GameplayTranslation.TUTORIAL_POWER_HINT % [15, 100],
@@ -253,8 +253,9 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	escape.pressed = true
 	root.push_input(escape)
 	guide.set_expanded(false)
-	var collapsed: Label = _find_label(guide, "[H] Controls")
-	_check_label(collapsed, "[H] Kontrol")
+	var toggle_btn: TextureButton = guide.get_toggle_button()
+	_expect(toggle_btn != null and toggle_btn.tooltip_text == "Panduan Jurus (H)",
+		"Collapsed MovesetButton updates tooltip in Indonesian")
 	stage.get_node(^"Tutorial").call(&"finish_training_practice")
 	_expect(encounter != null and encounter.text.begins_with("Tutorial Selesai"),
 		"The training-to-combat transition is localized")
@@ -270,8 +271,8 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	var opponents: Node = stage.get_node(^"Opponents")
 	await timer.timeout
 	for wave: int in range(1, 5):
-		_expect(encounter != null and encounter.text == "Gelombang %d / 4   •   %d tersisa" % [wave, wave + 2],
-			"Combat Wave %d shows the localized count" % wave)
+		_expect(encounter != null and encounter.text == "Gelombang %d / 4" % wave,
+			"Combat Wave %d shows the localized wave counter without remaining-enemy suffix" % wave)
 		if wave == 4:
 			var selector: Node = stage.get_node(^"Player/TargetSelector")
 			var target_label: Label = stage.find_child("TargetValueLabel", true, false) as Label
@@ -303,11 +304,11 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	_expect(live_encounter != null and live_encounter.text.begins_with("Gelombang 1 / 4"),
 		"The first live encounter refreshes in Indonesian")
 	var restarted_guide: Node = restarted.get_node(^"ControlsGuide")
-	var restarted_heading: Label = _find_label(restarted_guide, "Controls ([H] Resume)")
-	_check_label(restarted_heading, "Kontrol ([H] Lanjutkan)")
+	var restarted_heading: Label = _find_label(restarted_guide, "Serangan Dasar")
+	_check_label(restarted_heading, "Serangan Dasar")
 	preference.set_language(&"en")
 	await process_frame
-	_check_label(restarted_heading, "Controls ([H] Resume)")
+	_check_label(restarted_heading, "Basic attack")
 	var help: InputEventKey = InputEventKey.new()
 	help.keycode = KEY_H
 	help.pressed = true

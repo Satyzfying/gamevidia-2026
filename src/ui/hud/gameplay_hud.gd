@@ -26,7 +26,8 @@ const DEFAULT_ULT_READY_ICON_TEXTURE: Texture2D = preload("res://assets/sprites/
 
 const HEART_DISPLAY_SIZE: Vector2 = Vector2(74.0, 62.0)
 const ULT_GAUGE_DISPLAY_SIZE: Vector2 = Vector2(458.0, 81.0)
-const ULT_READY_ICON_DISPLAY_SIZE: Vector2 = Vector2(121.0, 115.0)
+const ULT_READY_ICON_DISPLAY_SIZE: Vector2 = Vector2(76.0, 114.0)
+const ULT_READY_ICON_OFFSET: Vector2 = Vector2(394.0, 2.0)
 
 const COLOR_CARD_BG: Color = Color(0.08, 0.11, 0.17, 0.84)
 const COLOR_CARD_BORDER: Color = Color(0.32, 0.40, 0.56, 0.90)
@@ -72,8 +73,23 @@ const COLOR_SPELL_CANCELED: Color = Color(0.98, 0.48, 0.48, 1.0)
 ## Akbar's UltReadyIcon. Disabled by default so only Akbar's artist-authored emblem renders.
 @export var show_ult_ready_glow: bool = false
 
+## QA-18: Hides the redundant upper-right TargetPanel now that individual enemies display
+## reactive overhead HP bars and the active target renders orange corner-bracket lock-on.
+## Preserves HudBinding, E target switching, and dedicated Boss HP visibility.
+@export var show_target_panel: bool = false:
+	set(value):
+		show_target_panel = value
+		_apply_target_panel_visibility()
+
 ## Hides the Target card when target is null/unavailable instead of showing "None".
 @export var hide_target_when_none: bool = false
+
+## Displays the legacy numeric HP label and secondary HP ProgressBar under the five hearts.
+## Disabled by default to match Akbar's final Stage UI (73:3 / 82:224) showing five hearts only.
+@export var show_legacy_hp_readout: bool = false:
+	set(value):
+		show_legacy_hp_readout = value
+		_apply_hp_readout_visibility()
 
 ## Displays the optional legacy phase indicator when true.
 ## Disabled by default because combat is real-time phase-based rather than turn-based.
@@ -128,6 +144,7 @@ const COLOR_SPELL_CANCELED: Color = Color(0.98, 0.48, 0.48, 1.0)
 var _binding: Node = null
 var _hud_root: Control = null
 var _hearts_row: HBoxContainer = null
+var _hp_meta_row: Control = null
 var _heart_rects: Array[TextureRect] = []
 var _hp_bar: ProgressBar = null
 var _hp_value_label: Label = null
@@ -164,6 +181,8 @@ func _ready() -> void:
 
 	_resolve_or_create_nodes()
 	_sync_artist_textures()
+	_apply_hp_readout_visibility()
+	_apply_target_panel_visibility()
 	_apply_phase_visibility()
 	_enforce_non_blocking_controls(_hud_root)
 	if apply_placeholder_theme and (_hud_root == null or _hud_root.theme == null):
@@ -477,7 +496,7 @@ func _set_target_text(raw_name: String, target_current_hp: int = 0, target_max_h
 			_target_hp_label.text = ""
 
 	if _target_panel != null:
-		_target_panel.visible = true if not hide_target_when_none else has_target
+		_target_panel.visible = show_target_panel and (true if not hide_target_when_none else has_target)
 
 
 func _resolve_or_create_nodes() -> void:
@@ -489,6 +508,7 @@ func _resolve_or_create_nodes() -> void:
 		add_child(_hud_root)
 
 	_hearts_row = _resolve_hbox(hearts_row, "HeartsRow")
+	_hp_meta_row = _resolve_control(null, "HpMetaRow")
 	_hp_bar = _resolve_progress_bar(hp_bar, "HpBar")
 	_hp_value_label = _resolve_label(hp_value_label, "HpValueLabel")
 	_ult_ready_glow = _resolve_texture_rect(null, "UltReadyGlow")
@@ -545,7 +565,9 @@ func _build_artist_hud_layout() -> void:
 	var hp_meta_row: HBoxContainer = HBoxContainer.new()
 	hp_meta_row.name = "HpMetaRow"
 	hp_meta_row.add_theme_constant_override(&"separation", 10)
+	hp_meta_row.visible = show_legacy_hp_readout
 	hp_vbox.add_child(hp_meta_row)
+	_hp_meta_row = hp_meta_row
 
 	_hp_value_label = Label.new()
 	_hp_value_label.name = "HpValueLabel"
@@ -689,7 +711,7 @@ func _build_artist_hud_layout() -> void:
 
 	_ult_ready_icon = TextureRect.new()
 	_ult_ready_icon.name = "UltReadyIcon"
-	_ult_ready_icon.position = Vector2(362.0, 13.0)
+	_ult_ready_icon.position = ULT_READY_ICON_OFFSET
 	_ult_ready_icon.size = ULT_READY_ICON_DISPLAY_SIZE
 	_ult_ready_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_ult_ready_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -722,8 +744,11 @@ func _sync_artist_textures() -> void:
 			_ult_gauge_bar.texture_under = ult_gauge_bg_texture
 		if _ult_gauge_bar.texture_progress == null and ult_gauge_fill_texture != null:
 			_ult_gauge_bar.texture_progress = ult_gauge_fill_texture
-	if _ult_ready_icon != null and _ult_ready_icon.texture == null and ult_ready_icon_texture != null:
-		_ult_ready_icon.texture = ult_ready_icon_texture
+	if _ult_ready_icon != null:
+		if _ult_ready_icon.texture == null and ult_ready_icon_texture != null:
+			_ult_ready_icon.texture = ult_ready_icon_texture
+		_ult_ready_icon.position = ULT_READY_ICON_OFFSET
+		_ult_ready_icon.size = ULT_READY_ICON_DISPLAY_SIZE
 
 
 func _update_heart_icons(filled_count: int, is_unavailable: bool) -> void:
@@ -753,6 +778,20 @@ func _create_ult_ready_glow_texture() -> GradientTexture2D:
 	tex.height = 64
 	tex.gradient = grad
 	return tex
+
+
+func _apply_hp_readout_visibility() -> void:
+	if _hp_meta_row != null:
+		_hp_meta_row.visible = show_legacy_hp_readout
+	if _hp_bar != null:
+		_hp_bar.visible = show_legacy_hp_readout
+	if _hp_value_label != null:
+		_hp_value_label.visible = show_legacy_hp_readout
+
+
+func _apply_target_panel_visibility() -> void:
+	if _target_panel != null:
+		_target_panel.visible = show_target_panel
 
 
 func _apply_phase_visibility() -> void:
