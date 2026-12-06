@@ -69,7 +69,6 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Up/Down or Mouse · Enter/Space Select · Esc Resume": &"Atas/Bawah atau Mouse · Enter/Space Pilih · Esc Lanjutkan",
 	&"Left Click / Space   ·   Esc to skip": &"Klik Kiri / Spasi   ·   Esc lewati",
 	&"Left Click / Space   ·   Esc to skip   ·   T dismisses tutorial": &"Klik Kiri / Spasi   ·   Esc lewati   ·   T lewati tutorial",
-	&"READY!": &"SIAP!",
 	&"%d / %d READY!": &"%d / %d SIAP!",
 	&"START": &"MULAI",
 	&"SETTINGS": &"PENGATURAN",

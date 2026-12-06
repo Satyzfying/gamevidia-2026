@@ -196,15 +196,15 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	var hud: GameplayHud = stage.get_node(^"GameplayHud") as GameplayHud
 	var ult_label: Label = stage.find_child("UltValueLabel", true, false) as Label
 	hud.set_ult_display(60, 100)
-	_expect(ult_label != null and not ult_label.visible,
-		"QA-21: Charging POWER hides the numeric label above the artist gauge")
+	_expect(ult_label != null and ult_label.visible and ult_label.text == "60 / 100",
+		"Charging POWER retains the visible numeric label above the artist gauge")
 	hud.set_ult_display(100, 100)
-	_expect(ult_label != null and ult_label.visible and ult_label.text == "READY!",
-		"QA-21: Full POWER shows READY! in English without numeric clutter")
+	_expect(ult_label != null and ult_label.visible and ult_label.text == "100 / 100 READY!",
+		"Full POWER shows numeric READY! in English")
 	preference.set_language(&"id")
 	await process_frame
-	_expect(ult_label != null and ult_label.visible and ult_label.text == "SIAP!",
-		"QA-21: Switching to Indonesian refreshes the full POWER READY indicator to SIAP!")
+	_expect(ult_label != null and ult_label.visible and ult_label.text == "100 / 100 SIAP!",
+		"Switching to Indonesian refreshes the full POWER READY indicator to SIAP!")
 	_check_label(hint, "Gunakan WASD untuk bergerak.  •  T lewati tutorial.")
 	_check_label(basic_lbl, "Serangan Dasar")
 	_check_label(heal_lbl, "Pulihkan (25)")

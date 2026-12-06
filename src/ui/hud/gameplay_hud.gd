@@ -91,15 +91,6 @@ const COLOR_SPELL_CANCELED: Color = Color(0.98, 0.48, 0.48, 1.0)
 		show_legacy_hp_readout = value
 		_apply_hp_readout_visibility()
 
-## QA-21: Displays the numeric current/max POWER text above the artist gauge when true.
-## Disabled by default so the gauge shows no numeric POWER readout while charging,
-## showing only the localized READY!/SIAP! indicator when Ultimate is full.
-@export var show_numeric_power_value: bool = false:
-	set(value):
-		show_numeric_power_value = value
-		if is_node_ready() and _has_ult_state:
-			set_ult_display(_last_ult_current, _last_ult_max)
-
 ## Displays the optional legacy phase indicator when true.
 ## Disabled by default because combat is real-time phase-based rather than turn-based.
 @export var show_phase_indicator: bool = false:
@@ -344,7 +335,6 @@ func set_ult_display(current_ult: int, max_ult: int) -> void:
 			_ult_bar.value = 0.0
 			_set_bar_fill_color(_ult_bar, COLOR_ULT_UNAVAILABLE)
 		_ult_value_label.text = "-- / --"
-		_ult_value_label.visible = show_numeric_power_value
 		_set_label_color(_ult_value_label, COLOR_LABEL_MUTED)
 		return
 
@@ -370,12 +360,10 @@ func set_ult_display(current_ult: int, max_ult: int) -> void:
 		_set_bar_fill_color(_ult_bar, COLOR_ULT_READY if ready else COLOR_ULT_CHARGING)
 
 	if ready:
-		_ult_value_label.text = (tr("%d / %d READY!") % [clamped, max_ult]) if show_numeric_power_value else tr("READY!")
-		_ult_value_label.visible = true
+		_ult_value_label.text = tr("%d / %d READY!") % [clamped, max_ult]
 		_set_label_color(_ult_value_label, COLOR_ULT_READY)
 	else:
 		_ult_value_label.text = "%d / %d" % [clamped, max_ult]
-		_ult_value_label.visible = show_numeric_power_value
 		_set_label_color(_ult_value_label, COLOR_LABEL_BRIGHT)
 
 
