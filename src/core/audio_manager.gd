@@ -7,6 +7,8 @@ const MUSIC_BUS: StringName = &"Music"
 const SFX_BUS: StringName = &"SFX"
 const MAX_SFX_VOICES: int = 8
 const MUSIC_SILENT_DB: float = -40.0
+const PREFERENCE_PATH: String = "user://audio.cfg"
+const PREFERENCE_SECTION: String = "volume"
 
 var _streams: Dictionary[StringName, AudioStream] = {}
 var _sfx_gains_db: Dictionary[StringName, float] = {}
@@ -20,6 +22,7 @@ var _current_music_loop: bool = false
 var _current_music_target_db: float = 0.0
 var _music_fading_out: bool = false
 var _music_swap_pending: bool = false
+var _preference_path: String = PREFERENCE_PATH
 
 
 func _enter_tree() -> void:
@@ -240,6 +243,28 @@ func get_volume(bus_name: StringName) -> float:
 	if bus_index < 0:
 		return -1.0
 	return clampf(AudioServer.get_bus_volume_linear(bus_index), 0.0, 1.0)
+
+
+## Persists the player's Music and SFX bus volumes (Settings screen). Returns whether storage succeeded.
+func save_volume_preferences() -> bool:
+	var config: ConfigFile = ConfigFile.new()
+	for bus_name: StringName in [MUSIC_BUS, SFX_BUS]:
+		config.set_value(PREFERENCE_SECTION, String(bus_name).to_lower(), get_volume(bus_name))
+	return config.save(_preference_path) == OK
+
+
+## Applies saved Music and SFX volumes when present. Missing, invalid or non-finite entries keep the current mix.
+func load_volume_preferences() -> bool:
+	var config: ConfigFile = ConfigFile.new()
+	if config.load(_preference_path) != OK:
+		return false
+	var applied: bool = false
+	for bus_name: StringName in [MUSIC_BUS, SFX_BUS]:
+		var saved: Variant = config.get_value(PREFERENCE_SECTION, String(bus_name).to_lower(), null)
+		if (saved is float or saved is int) and is_finite(float(saved)):
+			if set_volume(bus_name, float(saved)):
+				applied = true
+	return applied
 
 
 func _on_play_sfx(sfx_name: StringName) -> void:

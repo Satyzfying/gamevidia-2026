@@ -95,6 +95,7 @@ The single stage progresses through **3 escalating normal waves** (`2`, `3`, and
   - `assets/sprites/ui/hud/ult_ready_icon.png`
   - `assets/sprites/ui/pause/pause_button.png`
   - `assets/sprites/ui/pause/pause_menu_highlight.png`
+  - `assets/sprites/ui/settings/settings_bg.png`, `back_button.png`, `slider_track.png`, `slider_fill.png`, `slider_knob.png`, `dropdown_arrow.png` (`Settings Page 29:10` → `174:1759` / `174:1760`)
 - **Quinta (Character, Mascot & Enemy Art, Original Team Artwork, Figma `1wdxDVaUARFfnFLKqxwKqh`):**
   - `assets/sprites/ui/main_menu_character.png`
   - `assets/sprites/player/player_idle.png`

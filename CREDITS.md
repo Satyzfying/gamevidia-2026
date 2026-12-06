@@ -63,6 +63,7 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 | Sorotan menu jeda (`pause_menu_highlight.png`) | Akbar | `82:359` |
 | UI dialog pembuka (`dialogue_box_border.png`, `dialogue_nameplate_bg.png`, `dialogue_skip_button.png`, `dialogue_advance_arrow.png`) | Akbar | `150:187`, `150:288`, `150:280`, `150:286` |
 | UI dialog tutorial (`tutorial_bubble_border.png`, `tutorial_bubble_tail.png`) | Akbar | `150:716`, `160:737`, `160:721` (`Dialogue - Tutorial` `150:487`) |
+| UI layar pengaturan (`settings_bg.png`, `back_button.png`, `slider_track.png`, `slider_fill.png`, `slider_knob.png`, `dropdown_arrow.png`) | Akbar | `174:1789`, `190:1833`, `190:1793`, `190:1802`, `190:1794`, `190:1819` (`Settings Page` `174:1759` / `174:1760`) |
 | Potret dialog pembuka (`dialogue_mascot_idle.png`, `dialogue_okayo_surprised.png`) | Quinta | `56:9` (`150:238`), `105:29` (`150:290`) |
 | Ikon game (`game_icon.png`) | Quinta | `164:233` (`Logo`), `164:232` (`Untitled89_20261206152024 1`) |
 | Diagram pola mantra (`spell_diagram_horizontal.png`, `spell_diagram_vertical.png`, `spell_diagram_lightning.png`, `spell_diagram_heart.png`) | Quinta | `153:224` (`148:219`), `153:223` (`148:218`), `153:225` (`148:220`), `153:222` (`148:217`) (`Moodboard > Additional` & `Dialogue - Tutorial`) |

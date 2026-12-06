@@ -62,6 +62,13 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Left Click / Space   ·   Esc to skip": &"Klik Kiri / Spasi   ·   Esc lewati",
 	&"Left Click / Space   ·   Esc to skip   ·   T dismisses tutorial": &"Klik Kiri / Spasi   ·   Esc lewati   ·   T lewati tutorial",
 	&"%d / %d READY!": &"%d / %d SIAP!",
+	&"START": &"MULAI",
+	&"SETTINGS": &"PENGATURAN",
+	&"EXIT": &"KELUAR",
+	&"Settings": &"Pengaturan",
+	&"Game Audio": &"Audio Game",
+	&"SFX Audio": &"Audio SFX",
+	&"Language": &"Bahasa",
 }
 
 

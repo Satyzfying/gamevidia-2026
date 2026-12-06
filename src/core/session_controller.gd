@@ -185,6 +185,11 @@ func _on_screen_requested(screen: Node, next_state: State) -> void:
 		_request_transition(next_state)
 
 
+func _on_quit_requested(screen: Node) -> void:
+	if screen == _active_scene and is_inside_tree() and _state == State.MAIN_MENU and not _transition_pending:
+		get_tree().quit()
+
+
 func _on_opening_completed(_skipped: bool, opening: DialogueOverlay) -> void:
 	if opening == _active_scene and _state == State.OPENING:
 		_request_transition(State.PLAYING)
@@ -279,6 +284,8 @@ func _instantiate_scene(next_state: State) -> Node:
 				return null
 			var start_state: State = State.PLAYING if _opening_lines.is_empty() else State.OPENING
 			Signal(scene, &"play_requested").connect(_on_screen_requested.bind(scene, start_state))
+			if scene.has_signal(&"quit_requested"):
+				Signal(scene, &"quit_requested").connect(_on_quit_requested.bind(scene))
 		State.PLAYING:
 			if scene.has_method(&"set_intro_tutorial_enabled"):
 				scene.call(&"set_intro_tutorial_enabled", not _has_started_gameplay)

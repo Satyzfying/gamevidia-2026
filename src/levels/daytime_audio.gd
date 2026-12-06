@@ -57,6 +57,8 @@ func _ready() -> void:
 	AudioManager.process_mode = Node.PROCESS_MODE_ALWAYS
 	AudioManager.set_volume(&"Music", 0.42)
 	AudioManager.set_volume(&"SFX", 0.66)
+	# BATCH-SETTINGS-01: the player's saved Settings mix overrides the approved defaults.
+	AudioManager.load_volume_preferences()
 	_activated = not OS.has_feature("web")
 	set_process_input(not _activated)
 
