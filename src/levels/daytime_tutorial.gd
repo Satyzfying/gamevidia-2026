@@ -12,6 +12,7 @@ const TARGET_HINT: String = "Press E to switch targets.  •  T skips."
 const FIND_HINT: String = "Move near an enemy or wait for the next wave.  •  T skips."
 const HORIZONTAL_HINT: String = "Hold Left Click and draw a horizontal line to hit.  •  T skips."
 const VERTICAL_HINT: String = "Hold Left Click and draw a vertical line to hit.  •  T skips."
+const DEFEAT_HINT: String = "Defeat both training enemies to start!  •  T skips."
 const CAPTION_SECONDS: float = 8.0
 const LIGHTNING_REACTION_BEAT_SECONDS: float = 2.5
 
@@ -141,17 +142,19 @@ func refresh_targets() -> void:
 	if not _switched and available > 1:
 		hint.text = TARGET_HINT
 		_set_diagram(&"")
-	elif _horizontal_hit and _vertical_hit and _switched:
-		_finish_basics()
 	elif available == 0:
 		hint.text = FIND_HINT
 		_set_diagram(&"")
 	elif not _horizontal_hit:
 		hint.text = HORIZONTAL_HINT
 		_set_diagram(&"horizontal")
-	else:
+	elif not _vertical_hit:
 		hint.text = VERTICAL_HINT
 		_set_diagram(&"vertical")
+	else:
+		# QA-23: Normal Safe Training completion requires both practice enemies to be defeated.
+		hint.text = DEFEAT_HINT
+		_set_diagram(&"")
 
 
 func observe_action(spell: StringName) -> void:

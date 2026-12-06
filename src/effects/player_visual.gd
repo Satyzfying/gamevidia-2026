@@ -42,7 +42,8 @@ const DEFAULT_ATTACK_TEXTURE: Texture2D = preload("res://assets/sprites/player/p
 const DEFAULT_ULT_READY_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_ult_ready.png")
 const DEFAULT_ATTACK_HORIZONTAL_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_attack_horizontal.png")
 const DEFAULT_ATTACK_LIGHTNING_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_attack_lightning.png")
-const DEFAULT_HEAL_JOY_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_pose_joy_clean.png")
+## QA-22: Quinta's original Felice surrounded by the large colorful heart, used exclusively during Healing.
+const DEFAULT_HEAL_JOY_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_ult_ready.png")
 const DEFAULT_PLATFORM_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_canvas_pad.png")
 
 ## Vertical character body span inside the shared aligned canvas (hair top to boot soles).

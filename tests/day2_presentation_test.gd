@@ -249,7 +249,10 @@ func _test_vis09_enemy_visual() -> void:
 	pv.play_spell_pose(&"lightning", 0.06)
 	_assert(pv.get_current_pose() == PlayerVisual.Pose.ATTACK_LIGHTNING and pv.get_sprite().texture == pv.lightning_attack_texture, "ASSET-08: PlayerVisual lightning spell pose")
 	pv.play_spell_pose(&"love", 0.06)
-	_assert(pv.get_current_pose() == PlayerVisual.Pose.HEAL_JOY and pv.get_sprite().texture == pv.heal_joy_texture, "ASSET-08: PlayerVisual love heal pose")
+	_assert(pv.get_current_pose() == PlayerVisual.Pose.HEAL_JOY
+		and pv.get_sprite().texture == pv.heal_joy_texture
+		and pv.heal_joy_texture.resource_path.ends_with("player_ult_ready.png"),
+		"QA-22: PlayerVisual love heal pose uses Quinta's original colorful-heart Felice sprite")
 	await create_timer(0.10).timeout
 	_assert(pv.get_current_pose() == PlayerVisual.Pose.IDLE, "ASSET-08: PlayerVisual returns cleanly to IDLE")
 	pv.queue_free()

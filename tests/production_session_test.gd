@@ -232,13 +232,21 @@ func _run() -> void:
 	_draw_stroke(PackedVector2Array([Vector2(560, 255), Vector2(560, 410)]))
 	_expect(scout.get(&"current_hp") == 6 and player.get(&"ultimate_points") == 30,
 		"Another landed basic hit earns its on-hit charge")
-	_expect(target_hp_label != null and not target_hp_label.visible and target_hp_label.text == "",
-		"Retiring the practice roster clears its reactive target HP readout")
-	_expect(not tutorial.visible and not tutorial_dialogue.visible and not bool(scout.get(&"attacks_enabled")),
-		"A successful vertical hit ends the safe lesson and clears guidance during the transition")
+	_expect(tutorial.visible and not bool(scout.get(&"attacks_enabled")) and opponents.get_child_count() == 2,
+		"QA-23: Landing both basic hits does not end Safe Training while practice enemies remain alive")
 	_expect(stage_tutorial.call(&"get_active_diagram") == &""
 		and (stage_tutorial.call(&"get_diagram_rect") as Rect2) == Rect2(),
-		"BATCH-GUIDE: Completing safe practice clears the basic spell diagram cleanly")
+		"BATCH-GUIDE: Completing basic practice clears the spell diagram cleanly")
+	scout.call(&"die")
+	await _frames(2)
+	_expect(tutorial.visible and opponents.get_child_count() == 1 and bool(stage.get(&"_training_active")),
+		"QA-23: Defeating only one practice enemy keeps Safe Training active until both are defeated")
+	second_scout.call(&"die")
+	await _frames(2)
+	_expect(target_hp_label != null and not target_hp_label.visible and target_hp_label.text == "",
+		"Defeating both practice enemies clears the reactive target HP readout")
+	_expect(not tutorial.visible and not tutorial_dialogue.visible and not bool(stage.get(&"_training_active")),
+		"QA-23: Defeating both practice enemies ends Safe Training and enters transition cleanly")
 	await _pause_intermission(session, stage, 3, 30, 1)
 	_expect("+15 POWER" in tutorial.text and not ("heart" in tutorial.text.to_lower()),
 		"Combat starts with POWER guidance and waits for first damage before offering Healing")
@@ -295,7 +303,7 @@ func _run() -> void:
 	_bus.enemy_defeated.emit(scout)
 	_bus.enemy_defeated.emit(scout)
 	scout.emit_signal(&"died", scout)
-	_expect(player.get(&"ultimate_points") == 60 and _cues.get(&"enemy_defeat", 0) == 1
+	_expect(player.get(&"ultimate_points") == 60 and _cues.get(&"enemy_defeat", 0) == 3
 		and not opponents.has_node(^"Boss"), "Duplicate defeats cannot award charge or advance the encounter")
 	# Let short voices retire after the deliberately back-to-back test inputs.
 	await create_timer(0.7).timeout
@@ -388,7 +396,7 @@ func _run() -> void:
 	await _frames(3)
 	_expect(_wins == 1 and _losses == 0 and _screen(session).scene_file_path == "res://src/ui/menus/outcome_screen.tscn",
 		"Boss defeat publishes one Victory and swaps to the saved outcome")
-	_expect(_cues.get(&"enemy_defeat", 0) == 19 and _cues.get(&"ultimate_attack", 0) == 1,
+	_expect(_cues.get(&"enemy_defeat", 0) == 21 and _cues.get(&"ultimate_attack", 0) == 1,
 		"Defeats and the applied ultimate request their own effects")
 	_expect(_cues.get(&"ult_ready", 0) > 0, "A full gauge requests its effect")
 	_expect(_cues.get(&"victory", 0) == 1 and _has_effect(audio, &"victory")
@@ -1317,8 +1325,12 @@ func _test_optional_advanced() -> void:
 		"Zero damage neither charges POWER nor completes the safe lesson")
 	combat.set(&"horizontal_damage", 24)
 	_bus.spell_casted.emit(&"horizontal")
-	_expect(player.get(&"ultimate_points") == 30 and scout.is_queued_for_deletion()
-		and not hint.visible and not overlay.sequence.is_active(), "Both basics release aggression without guidance during the transition")
+	_expect(player.get(&"ultimate_points") == 30 and not scout.is_queued_for_deletion() and hint.visible,
+		"QA-23: Landing both basics keeps Safe Training active until the practice enemy is defeated")
+	scout.call(&"die")
+	await _frames(2)
+	_expect(not hint.visible and not overlay.sequence.is_active(),
+		"Defeating the remaining training enemy completes Safe Training and enters transition")
 	await _frames(44)
 	_expect("+15 POWER" in hint.text and not ("heart" in hint.text.to_lower()) and not overlay.blocks_input,
 		"Wave 1 begins non-blocking POWER guidance and keeps Healing contextual")

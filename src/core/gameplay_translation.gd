@@ -13,6 +13,7 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Move near an enemy or wait for the next wave.  •  T skips.": &"Dekati musuh atau tunggu gelombang berikutnya.  •  T lewati.",
 	&"Hold Left Click and draw a horizontal line to hit.  •  T skips.": &"Tahan klik kiri dan gambar garis mendatar untuk menyerang.  •  T lewati.",
 	&"Hold Left Click and draw a vertical line to hit.  •  T skips.": &"Tahan klik kiri dan gambar garis tegak untuk menyerang.  •  T lewati.",
+	&"Defeat both training enemies to start!  •  T skips.": &"Kalahkan kedua musuh latihan untuk mulai!  •  T lewati.",
 	&"Controls ([H] Hide)": &"Kontrol ([H] Sembunyikan)",
 	&"Controls ([H] Resume)": &"Kontrol ([H] Lanjutkan)",
 	&"[H] Resume": &"[H] Lanjutkan",
