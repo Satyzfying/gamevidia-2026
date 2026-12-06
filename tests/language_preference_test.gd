@@ -125,13 +125,19 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	var dialogue_text: Label = opening.find_child("DialogueText", true, false) as Label
 	var opening_controls: Label = opening.find_child("DialogueControls", true, false) as Label
 	opening.sequence.advance()
-	_expect(dialogue_text != null and dialogue_text.text == "Felice, wake up!"
-		and preference.get_language() == &"en", "The authored English opening uses the saved preference")
+	_expect(dialogue_text != null and dialogue_text.text == "FELICE, WAKE UP!"
+		and preference.get_language() == &"en", "The finalized English opening uses the saved preference")
 	_check_label(opening_controls, "Left Click / Space   ·   Esc to skip")
 	preference.set_language(&"id")
 	_expect(dialogue_text != null and dialogue_text.text == "Felice, bangun!",
 		"Changing locale refreshes the current line with the original Indonesian")
 	_check_label(opening_controls, "Klik Kiri / Spasi   ·   Esc lewati")
+	opening.sequence.advance()
+	_expect(dialogue_text != null and dialogue_text.text == "Kamu...siapa...?",
+		"Opening Line 2 displays human-authored Indonesian")
+	opening.sequence.advance()
+	_expect(dialogue_text != null and dialogue_text.text == "Who am I? I am Kuroneko! I'm here to help you get out of this AI World!",
+		"STORY-FINAL-01: English-only finalized Opening line falls back cleanly to English in ID mode without stale painting-world text")
 	preference.set_language(&"en")
 	opening.sequence.skip()
 	await process_frame
@@ -283,13 +289,13 @@ func _test_ending_dialogue_localization(preference: LanguagePreference) -> void:
 	_expect(box != null and frame != null and nameplate != null and skip_btn != null
 		and ending.get_node_or_null(^"PortraitLayer") == null and ending.get_node_or_null(^"PaintedWorld") == null,
 		"BATCH-DIALOGUE-03: Ending reuses Opening artist UI without duplicate portraits or opaque backdrop")
-	_expect(speaker != null and speaker.text == "Kuroneko" and body != null and body.text == "WE DID IT!!",
-		"Ending starts on Kuroneko's English celebration line")
+	_expect(speaker != null and speaker.text == "Kuroneko" and body != null and body.text == "WE DID IT!",
+		"Ending starts on Kuroneko's finalized English celebration line")
 	var left_nameplate_x: float = nameplate.get_global_rect().position.x if nameplate != null else 0.0
 	_check_label(controls, "Left Click / Space   ·   Esc to skip")
 	ending.sequence.advance()
 	await process_frame
-	_expect(speaker != null and speaker.text == "Felice" and body != null and body.text == "YEAH WE DID IT!!",
+	_expect(speaker != null and speaker.text == "Felice" and body != null and body.text == "YEAH WE DID IT!",
 		"BATCH-DIALOGUE-03: Ending speaker uses official name Felice")
 	var right_nameplate_x: float = nameplate.get_global_rect().position.x if nameplate != null else 0.0
 	_expect(right_nameplate_x > left_nameplate_x + 400.0,

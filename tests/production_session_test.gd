@@ -369,7 +369,7 @@ func _run() -> void:
 	_key(KEY_ESCAPE, false, false)
 	_mouse(false)
 	var ending_text: Label = ending.find_child("DialogueText", true, false) as Label
-	_expect(ending.sequence.is_active() and ending_text.text == "WE DID IT!!",
+	_expect(ending.sequence.is_active() and ending_text.text == "WE DID IT!",
 		"Inherited Escape and mouse releases do not skip or advance the ending")
 	_expect(audio.get_current_music_id() == &"configured_menu_music"
 		and is_equal_approx(audio.get_music_target_volume_db(), -4.0)
@@ -387,7 +387,7 @@ func _run() -> void:
 	var kuroneko_plate_x: float = ending_nameplate.get_global_rect().position.x if ending_nameplate != null else 0.0
 	_mouse(true)
 	_mouse(false)
-	_expect(ending_speaker != null and ending_speaker.text == "Felice" and ending_text.text == "YEAH WE DID IT!!",
+	_expect(ending_speaker != null and ending_speaker.text == "Felice" and ending_text.text == "YEAH WE DID IT!",
 		"A fresh click advances Ending dialogue to Felice")
 	var felice_plate_x: float = ending_nameplate.get_global_rect().position.x if ending_nameplate != null else 0.0
 	_expect(felice_plate_x > kuroneko_plate_x + 400.0,
@@ -627,8 +627,8 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 				"MOTION-FIX-01 MT-01/MT-03: Characters stay visible and easel stays hidden during natural Ending")
 			if ending != null:
 				var line_label: Label = ending.find_child("DialogueText", true, false) as Label
-				_expect(line_label != null and line_label.text == "WE DID IT!!",
-					"Ending begins with Quinta's first line")
+				_expect(line_label != null and line_label.text == "WE DID IT!",
+					"Ending begins with the finalized celebration line")
 				for index: int in range(8):
 					_key(KEY_SPACE)
 					_key(KEY_SPACE, false, false)
@@ -1316,17 +1316,25 @@ func _finish_opening(session: Node, skip: bool) -> void:
 	_extend()
 	_expect(body.text == "Felice...", "A held click does not advance until released")
 	_mouse(false)
-	_expect(not world.visible and body.text == "Felice, wake up!", "Left click advances one dark-screen line")
+	_expect(not world.visible and body.text == "FELICE, WAKE UP!", "Left click advances one dark-screen line")
 	_key(KEY_SPACE)
 	_key(KEY_SPACE, true)
 	_key(KEY_SPACE, false, false)
-	_expect(world.visible and body.text == "Felice, finally, you woke up!" and speaker.text == "???",
-		"Space advances exactly once and reveals the painted world")
-	for index: int in range(6):
+	_expect(world.visible and body.text == "Who... Are you?" and speaker.text == "Felice",
+		"Space advances exactly once and reveals the painted world on Opening - 4")
+	_key(KEY_SPACE)
+	_key(KEY_SPACE, false, false)
+	_expect(speaker.text == "Kuroneko" and "AI World" in body.text,
+		"STORY-FINAL-01: Opening - 5 introduces Kuroneko and the AI World lore")
+	_key(KEY_SPACE)
+	_key(KEY_SPACE, false, false)
+	_expect(speaker.text == "Felice" and body.text == "AI... WORLD???",
+		"STORY-FINAL-01: Opening - 6 advances to dual-portrait AI World reaction")
+	for index: int in range(3):
 		_key(KEY_SPACE)
 		_key(KEY_SPACE, false, false)
 	_expect(not opening.sequence.is_active() and _cast_count == casts_before,
-		"Finishing the sequence consumes dialogue input instead of drawing spells")
+		"Finishing the 7-line sequence consumes dialogue input instead of drawing spells")
 
 
 func _skip_dialogue() -> void:

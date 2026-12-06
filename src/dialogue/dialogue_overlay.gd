@@ -65,8 +65,11 @@ const KURONEKO_LEFT_RECT: Rect2 = Rect2(107.1, 102.8, 326.2, 326.2)
 const OKAYO_ENTRY_RECT: Rect2 = Rect2(1045.0, 145.0, 770.0, 875.3)
 const OKAYO_RIGHT_RECT: Rect2 = Rect2(538.0, 96.7, 770.0, 875.3)
 
-const OPENING_HAPPY_LINE_INDEX: int = 4
-const OPENING_DUAL_PORTRAIT_LINE_INDEX: int = 5
+# Finalized 7-line Figma Opening storyboard (Opening - 2..8):
+#   0-1: dark screen; 2 (Opening - 4): centered idle Kuroneko;
+#   3 (Opening - 5): centered happy Kuroneko; 4-6 (Opening - 6..8): dual portraits.
+const OPENING_HAPPY_LINE_INDEX: int = 3
+const OPENING_DUAL_PORTRAIT_LINE_INDEX: int = 4
 const PORTRAIT_TRANSITION_DURATION: float = 0.28
 const ARROW_BOB_OFFSET_Y: float = 3.0
 const ARROW_BOB_HALF_DURATION: float = 0.65
@@ -892,9 +895,7 @@ func _is_protagonist_speaker(speaker_name: String) -> bool:
 func _update_artist_nameplate_side(speaker_name: String) -> void:
 	if _nameplate == null or _speaker == null:
 		return
-	var use_right_side: bool = _is_protagonist_speaker(speaker_name) and (
-		_portrait_layer == null or _portrait_stage >= 3
-	)
+	var use_right_side: bool = _is_protagonist_speaker(speaker_name)
 	_nameplate.anchor_left = 0.5
 	_nameplate.anchor_right = 0.5
 	_nameplate.anchor_top = 1.0
