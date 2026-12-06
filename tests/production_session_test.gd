@@ -130,7 +130,7 @@ func _run() -> void:
 	await _frames(42)
 	_expect(scout.position == safe_position
 		and second_scout.position == second_spawn and not bool(scout.get(&"attacks_enabled"))
-		and _shot_from(scout) == null and player.get(&"current_hp") == 5,
+		and stage.get_node(^"Projectiles").get_child_count() == 0 and player.get(&"current_hp") == 5,
 		"A scout within attack range cannot fire or harm the player in safe onboarding")
 	_mouse(true)
 	_extend()
@@ -273,14 +273,14 @@ func _run() -> void:
 	second_scout = opponents.get_child(1) as Node2D
 	var launch_offsets: Array[float] = []
 	scout.connect(&"attack_fired", func(_count: int) -> void:
-		var fired_shot: Node2D = _shot_from(scout)
+		var fired_shot: Node2D = stage.get_node(^"Projectiles").get_child(-1) as Node2D
 		if fired_shot != null:
 			launch_offsets.append(scout.global_position.distance_to(fired_shot.global_position)),
 		CONNECT_ONE_SHOT)
 	scout.position = player.position + Vector2(150, 0)
 	second_spawn = second_scout.position
 	await _frames(42)
-	_expect(is_instance_valid(_shot_from(scout)), "The production scout fires after the safe lesson")
+	_expect(stage.get_node(^"Projectiles").get_child_count() > 0, "The production scout fires after the safe lesson")
 	_expect(second_scout.position.distance_to(player.position) < second_spawn.distance_to(player.position),
 		"Finishing the safe lesson restores pursuit outside attack range")
 	_expect(launch_offsets.size() == 1 and is_equal_approx(launch_offsets[0], 32.0),
@@ -315,6 +315,8 @@ func _run() -> void:
 	for remaining: Node in opponents.get_children():
 		remaining.call(&"die")
 	await _frames(3)
+	for projectile: Node in stage.get_node(^"Projectiles").get_children():
+		projectile.queue_free()
 
 	await _pause_intermission(session, stage, 4, 65, 2)
 	_expect("Heart from top notch" in tutorial.text and "25 POWER" in tutorial.text,
@@ -552,6 +554,7 @@ func _run() -> void:
 	await _test_training_clear_starts_combat()
 	await _test_two_wave_configuration()
 	await _test_enemy_contact_and_spacing()
+	await _test_projectile_lifecycle()
 	await _test_wave_four_pressure()
 	await _test_contact_damage(source)
 	await _test_tutorial_skip()
@@ -809,7 +812,7 @@ func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int, expe
 	_expect(shooter.position.distance_to(player.position) > float(shooter.get(&"attack_range")),
 		"The scheduled shooter starts outside the old attack range")
 	await _frames(42)
-	var shot: Node2D = _shot_from(shooter)
+	var shot: Node2D = stage.get_node(^"Projectiles").get_child(-1) as Node2D
 	_expect(is_instance_valid(shot) and is_equal_approx((shot as CharacterBody2D).velocity.length(), 264.0)
 		and is_equal_approx(shooter.get(&"windup_seconds"), 0.58)
 		and is_equal_approx(shooter.get(&"recovery_seconds"), 0.848),
@@ -841,9 +844,12 @@ func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int, expe
 	for index: int in range(1, spawned.size()):
 		spawned[index].call(&"die")
 	await _frames(3)
-	_expect(not is_instance_valid(shot) and player.get(&"ultimate_points") == expected_charge
+	_expect(is_instance_valid(shot) and player.get(&"ultimate_points") == expected_charge
 		and opponents.get_child_count() == 0 and selector.get(&"current_target") == null,
-		"Clearing a wave cleans up projectiles and the lock while preserving accumulated charge")
+		"Clearing a wave leaves projectiles active, clears the lock and preserves accumulated charge")
+	# The intermission fixture measures HP carryover with no incoming damage.
+	for projectile: Node in stage.get_node(^"Projectiles").get_children():
+		projectile.queue_free()
 
 
 func _check_enemy_art(enemy: Node2D, preset: EnemyVisual.EnemyPreset) -> void:
@@ -1071,6 +1077,40 @@ func _test_enemy_contact_and_spacing() -> void:
 	await _frames(3)
 
 
+func _test_projectile_lifecycle() -> void:
+	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var stage: Node = scene.instantiate()
+	stage.call(&"set_intro_tutorial_enabled", false)
+	root.add_child(stage)
+	var opponents: Node = stage.get_node(^"Opponents")
+	var projectiles: Node = stage.get_node(^"Projectiles")
+	var player: Node = stage.get_node(^"Player")
+	await _frames(42)
+	_expect(projectiles.get_child_count() > 0, "Wave 1 fires before the projectile lifecycle check")
+	if projectiles.get_child_count() > 0:
+		var shot: Node2D = projectiles.get_child(0) as Node2D
+		var fired_position: Vector2 = shot.global_position
+		for enemy: Node in opponents.get_children():
+			enemy.call(&"die")
+		await _frames(44)
+		_expect(opponents.get_child_count() == 4 and is_instance_valid(shot)
+			and shot.global_position.distance_to(fired_position) > 100.0,
+			"The same fired projectile travels after all its source wave enemies die and Wave 2 spawns")
+		var boundary_shot: Node2D = (load("res://src/components/enemy_shot.gd") as GDScript).new() as Node2D
+		boundary_shot.set(&"arena_bounds", Rect2(34, 130, 1212, 488))
+		boundary_shot.position = Vector2(1247, 400)
+		projectiles.add_child(boundary_shot)
+		await _frames(2)
+		_expect(not is_instance_valid(boundary_shot), "A shot outside arena bounds expires immediately")
+		player.call(&"take_damage", 5)
+		_expect(projectiles.process_mode == Node.PROCESS_MODE_DISABLED,
+			"Accepted Defeat disables projectile processing immediately")
+		await _frames(2)
+		_expect(projectiles.get_child_count() == 0, "Defeat clears remaining projectiles")
+	stage.queue_free()
+	await _frames(3)
+
+
 func _test_wave_four_pressure() -> void:
 	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
 	var stage: Node = scene.instantiate()
@@ -1078,6 +1118,7 @@ func _test_wave_four_pressure() -> void:
 	root.add_child(stage)
 	var player: Node2D = stage.get_node(^"Player") as Node2D
 	var opponents: Node = stage.get_node(^"Opponents")
+	var projectiles: Node = stage.get_node(^"Projectiles")
 	for wave: int in range(3):
 		for enemy: Node in opponents.get_children():
 			enemy.call(&"die")
@@ -1099,11 +1140,7 @@ func _test_wave_four_pressure() -> void:
 	var peak_shots: int = 0
 	for sample: int in range(9):
 		await _frames(10)
-		var live_shots: int = 0
-		for enemy: Node in spawns:
-			for child: Node in enemy.get_children():
-				live_shots += int(child is CharacterBody2D)
-		peak_shots = maxi(peak_shots, live_shots)
+		peak_shots = maxi(peak_shots, projectiles.get_child_count())
 	_key(KEY_D, false, false, true)
 	print("BALANCE Wave 4: %.2f px spawn gap, %.2f px corner escape, %d hearts, %d sampled peak projectiles" % [
 		min_spawn_gap, player.position.x - corner.x, player.get(&"current_hp"), peak_shots])
@@ -1683,13 +1720,6 @@ func _finish_opening(session: Node, skip: bool) -> void:
 func _skip_dialogue() -> void:
 	_key(KEY_ESCAPE)
 	_key(KEY_ESCAPE, false, false)
-
-
-func _shot_from(enemy: Node) -> Node2D:
-	for child: Node in enemy.get_children():
-		if child is CharacterBody2D:
-			return child as Node2D
-	return null
 
 
 func _frames(count: int) -> void:

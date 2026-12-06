@@ -50,6 +50,8 @@ var _aim: Vector2 = Vector2.RIGHT
 var _telegraph_reach: float = 0.0
 var _radial: bool = false
 var _active_shots: int = 0
+var projectile_parent: Node2D
+var projectile_bounds: Rect2
 
 @export var max_hp: int = 100
 
@@ -211,6 +213,7 @@ func _advance_attack(delta: float, to_target: Vector2, distance: float) -> bool:
 
 
 func _fire() -> void:
+	var parent: Node2D = projectile_parent if is_instance_valid(projectile_parent) else self
 	var count: int = radial_shots if _radial else fan_shots
 	var sent: int = mini(count, MAX_ACTIVE_SHOTS - _active_shots)
 	for index: int in range(sent):
@@ -221,9 +224,10 @@ func _fire() -> void:
 		shot.velocity = direction * projectile_speed
 		shot.lifetime = projectile_lifetime
 		shot.damage = projectile_damage
+		shot.arena_bounds = projectile_bounds
 		_active_shots += 1
 		shot.tree_exiting.connect(_on_shot_exit)
-		add_child(shot)
+		parent.add_child(shot)
 	if sent > 0:
 		attack_fired.emit(sent)
 	_radial = radial_shots > 0 and not _radial

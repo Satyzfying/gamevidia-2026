@@ -51,6 +51,7 @@ var _mascot: MascotVisual
 var _feedback: CombatFeedback
 var _combat: SpellCombat
 var _enemy_group: Node2D
+var _projectiles: Node2D
 var _boss: Enemy
 var _boss_defeated: bool = false
 var _scouts: Array[Enemy] = []
@@ -80,6 +81,9 @@ func _ready() -> void:
 	_enemy_group = Node2D.new()
 	_enemy_group.name = &"Opponents"
 	add_child(_enemy_group)
+	_projectiles = Node2D.new()
+	_projectiles.name = &"Projectiles"
+	add_child(_projectiles)
 
 	EventBus.ult_bar_changed.connect(_on_ultimate_changed)
 	_spawn_player()
@@ -286,6 +290,8 @@ func _spawn_enemy(
 		enemy.fan_shots = 5
 		enemy.radial_shots = 10
 	enemy.attack_across_arena = true
+	enemy.projectile_parent = _projectiles
+	enemy.projectile_bounds = ARENA
 	# Shorten the volley interval while keeping the full warning time for dodging.
 	enemy.recovery_seconds = (enemy.windup_seconds + enemy.recovery_seconds) * ATTACK_INTERVAL_MULTIPLIER - enemy.windup_seconds
 	enemy.projectile_speed *= PROJECTILE_SPEED_MULTIPLIER
@@ -379,6 +385,7 @@ func _on_tutorial_safety_changed() -> void:
 	if not _training_active or not _can_advance_wave() or _tutorial.blocks_aggression():
 		return
 	_training_active = false
+	_clear_projectiles()
 	_drawer.cancel_current_stroke()
 	for scout: Enemy in _scouts:
 		scout.queue_free()
@@ -442,8 +449,15 @@ func _spawn_boss() -> void:
 func _queue_result() -> void:
 	if not _stage_ended and not _result_pending:
 		_result_pending = true
+		_projectiles.process_mode = Node.PROCESS_MODE_DISABLED
+		_clear_projectiles()
 		_disable_combat_input()
 		_finish_stage.call_deferred()
+
+
+func _clear_projectiles() -> void:
+	for shot: Node in _projectiles.get_children():
+		shot.queue_free()
 
 
 func _finish_stage() -> void:

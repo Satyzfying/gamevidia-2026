@@ -5,6 +5,7 @@ extends CharacterBody2D
 @export_range(0.1, 8.0, 0.1) var lifetime: float = 3.0
 @export_range(2.0, 20.0, 1.0) var radius: float = 7.0
 
+var arena_bounds: Rect2
 var _spent: bool = false
 
 
@@ -20,10 +21,11 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _spent or get_parent().is_queued_for_deletion():
+	if _spent or is_queued_for_deletion() or get_parent().is_queued_for_deletion():
 		return
 	lifetime -= delta
-	if lifetime <= 0.0 or not get_viewport_rect().grow(48.0).has_point(global_position):
+	var bounds: Rect2 = arena_bounds if arena_bounds.has_area() else get_viewport_rect().grow(48.0)
+	if lifetime <= 0.0 or not bounds.has_point(global_position):
 		queue_free()
 		return
 	var contact: KinematicCollision2D = move_and_collide(velocity * delta)
