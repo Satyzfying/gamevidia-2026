@@ -17,17 +17,19 @@ const SCOUT_COLLIDER_RADIUS: float = 23.0
 const BOSS_COLLIDER_RADIUS: float = 40.0
 const PLAYER_CONTACT_BUFFER: float = 16.0
 const BOSS_STOP_DISTANCE: float = 100.0
+const TRAINING_ENEMY_COUNT: int = 2
+const TRAINING_ENEMY_HP: int = 60
 const SCOUT_SPAWNS: Array[Vector2] = [
 	Vector2(870, 255), Vector2(1030, 485), Vector2(1110, 235), Vector2(805, 510),
+	Vector2(1120, 370), Vector2(965, 350),
 ]
 
-## Remove the last entry in the Inspector for the two-wave trial.
 @export var waves: Array[DaytimeWave] = [
-	DaytimeWave.new(2, 60), DaytimeWave.new(3, 75), DaytimeWave.new(4, 90),
+	DaytimeWave.new(3, 60), DaytimeWave.new(4, 75), DaytimeWave.new(5, 90), DaytimeWave.new(6, 90),
 ]
 ## COMBAT-POWER-01: the single balancing knob for POWER earned per successful basic hit.
 @export_range(0, 100, 1) var basic_hit_charge: int = 15
-@export_range(1, 1000, 1) var boss_hp: int = 180
+@export_range(1, 1000, 1) var boss_hp: int = 450
 @export_range(1, 100, 1) var boss_shot_damage: int = 22
 @export_range(100.0, 700.0, 5.0) var boss_attack_range: float = 380.0
 
@@ -54,6 +56,7 @@ var _notice_timer: Timer
 var _left_facing: bool = false
 var _ultimate_ready: bool = false
 var _intro_tutorial_enabled: bool = true
+var _training_active: bool = false
 var _tutorial: DaytimeTutorial
 var _tutorial_hint: Label
 
@@ -98,9 +101,12 @@ func _ready() -> void:
 		_tutorial.selector = _selector
 		_tutorial.combat = _combat
 		_tutorial.hint = _tutorial_hint
-		_tutorial.safety_changed.connect(_apply_enemy_permissions)
+		_training_active = true
+		_tutorial.safety_changed.connect(_on_tutorial_safety_changed)
 		add_child(_tutorial)
-	_advance_wave()
+		_spawn_scouts(TRAINING_ENEMY_COUNT, TRAINING_ENEMY_HP)
+	else:
+		_advance_wave()
 
 
 func _exit_tree() -> void:
@@ -156,8 +162,10 @@ func _refresh_encounter_notice() -> void:
 	var message: String
 	if is_instance_valid(_boss):
 		message = tr("Final Boss   %d / %d") % [_boss.current_hp, _boss.max_hp]
+	elif _training_active:
+		message = tr("Training   •   %d left") % _scouts.size()
 	elif _wave_index < 0:
-		return
+		message = tr("Tutorial Complete   •   Wave 1 incoming")
 	elif not _scouts.is_empty():
 		message = tr("Wave %d / %d   •   %d left") % [_wave_index + 1, waves.size(), _scouts.size()]
 	elif _wave_index + 1 == waves.size():
@@ -296,9 +304,10 @@ func _update_wave() -> void:
 	if not _can_advance_wave():
 		return
 	if _scouts.is_empty():
+		if _training_active:
+			_tutorial.finish_training_practice()
+			return
 		if _wave_timer.is_stopped():
-			if _wave_index == 0 and _tutorial != null:
-				_tutorial.finish_first_wave_practice()
 			_refresh_encounter_notice()
 			_wave_timer.start(WAVE_INTERMISSION_SECONDS)
 		if _tutorial != null:
@@ -311,8 +320,20 @@ func _update_wave() -> void:
 		_tutorial.refresh_targets()
 
 
+func _on_tutorial_safety_changed() -> void:
+	if not _training_active or not _can_advance_wave() or _tutorial.blocks_aggression():
+		return
+	_training_active = false
+	_drawer.cancel_current_stroke()
+	for scout: Enemy in _scouts:
+		scout.queue_free()
+	_scouts.clear()
+	_selector.acquire_nearest()
+	_update_wave()
+
+
 func _apply_enemy_permissions() -> void:
-	var allow_hostile_actions: bool = not _stage_ended and (_tutorial == null or not _tutorial.blocks_aggression())
+	var allow_hostile_actions: bool = not _stage_ended and not _training_active
 	# Disabling tracking alone still runs collision recovery through move_and_slide().
 	for index: int in range(_scouts.size()):
 		_scouts[index].set_physics_process(allow_hostile_actions)
@@ -333,8 +354,10 @@ func _advance_wave() -> void:
 	var wave: DaytimeWave = waves[_wave_index]
 	if wave == null:
 		wave = DaytimeWave.new()
-	var count: int = clampi(wave.enemy_count, 1, SCOUT_SPAWNS.size())
-	var hp: int = clampi(wave.enemy_hp, 1, 300)
+	_spawn_scouts(clampi(wave.enemy_count, 1, SCOUT_SPAWNS.size()), clampi(wave.enemy_hp, 1, 300))
+
+
+func _spawn_scouts(count: int, hp: int) -> void:
 	for index: int in range(count):
 		var spawn: Vector2 = SCOUT_SPAWNS[index]
 		if _player.position.x >= ARENA.get_center().x:

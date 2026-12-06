@@ -233,8 +233,8 @@ func dismiss() -> void:
 	safety_changed.emit()
 
 
-func finish_first_wave_practice() -> void:
-	# Clearing the practice wave also finishes the safe portion of onboarding.
+func finish_training_practice() -> void:
+	# Clearing the training roster also finishes the safe portion of onboarding.
 	if _step == Step.BASICS:
 		_finish_basics()
 

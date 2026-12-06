@@ -89,7 +89,7 @@ func _run() -> void:
 	_expect(binding.get(&"current_hp") == 100 and binding.get(&"max_ult_points") == 100
 		and is_instance_valid(binding.get(&"target")), "Saved HUD receives initial HP, charge and target")
 	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 60 / 60",
-		"Saved HUD initializes the reactive target HP readout for Wave 1 scout")
+		"Saved HUD initializes the reactive target HP readout for a training scout")
 	_expect(target_panel != null and target_panel.get_global_rect().end.y < 100.0,
 		"TargetPanel with reactive HP readout clears the top-right PauseButton")
 	_expect(not bool(stage.get_node(^"GameplayHud").get(&"show_phase_indicator")), "Legacy turn indicator remains hidden")
@@ -120,12 +120,6 @@ func _run() -> void:
 	_check_enemy_art(scout, EnemyVisual.EnemyPreset.ROBOT)
 	_check_enemy_art(opponents.get_child(1) as Node2D, EnemyVisual.EnemyPreset.STRAWBERRY)
 	# Bring one scout within attack range to exercise the safety gate.
-	var launch_offsets: Array[float] = []
-	scout.connect(&"attack_fired", func(_count: int) -> void:
-		var fired_shot: Node2D = _shot_from(scout)
-		if fired_shot != null:
-			launch_offsets.append(scout.global_position.distance_to(fired_shot.global_position)),
-		CONNECT_ONE_SHOT)
 	var safe_position: Vector2 = player.position + Vector2(150.0, 0.0)
 	scout.position = safe_position
 	await _frames(42)
@@ -233,9 +227,9 @@ func _run() -> void:
 	_draw_stroke(PackedVector2Array([Vector2(560, 255), Vector2(560, 410)]))
 	_expect(scout.get(&"current_hp") == 6 and player.get(&"ultimate_points") == 30,
 		"Another landed basic hit earns its on-hit charge")
-	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 6 / 60",
-		"Subsequent basic hits keep the target HP readout synchronized")
-	_expect("+15 POWER" in tutorial.text and not ("heart" in tutorial.text.to_lower()) and bool(scout.get(&"attacks_enabled")),
+	_expect(target_hp_label != null and not target_hp_label.visible and target_hp_label.text == "",
+		"Retiring the practice roster clears its reactive target HP readout")
+	_expect("+15 POWER" in tutorial.text and not ("heart" in tutorial.text.to_lower()) and not bool(scout.get(&"attacks_enabled")),
 		"A successful vertical hit completes the safe lesson without showing healing guidance before damage")
 	_expect(stage_tutorial.call(&"get_active_diagram") == &""
 		and (stage_tutorial.call(&"get_diagram_rect") as Rect2) == Rect2(),
@@ -266,6 +260,18 @@ func _run() -> void:
 	await _frames(2)
 	_expect(not paused and tutorial_dialogue.visible and stage_pause != null and stage_pause.get_pause_button().visible,
 		"Resuming from pause preserves both the active tutorial caption and corner pause button")
+	await _pause_intermission(session, stage, 3, 30, 1)
+	_expect(not is_instance_valid(scout) and not is_instance_valid(second_scout), "Combat starts with a fresh roster")
+	scout = selector.get(&"current_target") as Node2D
+	second_scout = opponents.get_child(1) as Node2D
+	var launch_offsets: Array[float] = []
+	scout.connect(&"attack_fired", func(_count: int) -> void:
+		var fired_shot: Node2D = _shot_from(scout)
+		if fired_shot != null:
+			launch_offsets.append(scout.global_position.distance_to(fired_shot.global_position)),
+		CONNECT_ONE_SHOT)
+	scout.position = player.position + Vector2(150, 0)
+	second_spawn = second_scout.position
 	await _frames(42)
 	_expect(is_instance_valid(_shot_from(scout)), "The production scout fires after the safe lesson")
 	_expect(second_scout.position.distance_to(player.position) < second_spawn.distance_to(player.position),
@@ -273,21 +279,23 @@ func _run() -> void:
 	_expect(launch_offsets.size() == 1 and is_equal_approx(launch_offsets[0], 32.0),
 		"The first projectile spawns outside the scaled scout collider")
 	_bus.spell_casted.emit(&"vertical")
-	_expect(player.get(&"ultimate_points") == 45 and binding.get(&"current_ult_points") == 45,
+	_expect(target_hp_label.visible and target_hp_label.text == "HP 30 / 60", "Combat hit updates reactive target HP")
+	_bus.spell_casted.emit(&"vertical")
+	_expect(player.get(&"ultimate_points") == 60 and binding.get(&"current_ult_points") == 60,
 		"The lethal basic hit grants exactly one on-hit reward and no kill bonus")
 	_expect(target_hp_label != null and not target_hp_label.visible and target_hp_label.text == "",
 		"Target defeat clears the target HP readout without stale HP")
 	_bus.enemy_defeated.emit(scout)
 	_bus.enemy_defeated.emit(scout)
 	scout.emit_signal(&"died", scout)
-	_expect(player.get(&"ultimate_points") == 45 and _cues.get(&"enemy_defeat", 0) == 1
+	_expect(player.get(&"ultimate_points") == 60 and _cues.get(&"enemy_defeat", 0) == 1
 		and not opponents.has_node(^"Boss"), "Duplicate defeats cannot award charge or advance the encounter")
 	# Let short voices retire after the deliberately back-to-back test inputs.
 	await create_timer(0.7).timeout
 	player.call(&"take_damage", 20)
 	_expect(_has_effect(audio, &"player_hit"), "Applied player damage plays its effect")
 	_bus.spell_casted.emit(&"love")
-	_expect(player.get(&"current_hp") == 100 and player.get(&"ultimate_points") == 20,
+	_expect(player.get(&"current_hp") == 100 and player.get(&"ultimate_points") == 35,
 		"Love heals and uses earned charge")
 	_expect(_has_effect(audio, &"heal"), "Applied Love plays its effect")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.HEAL_JOY, "Healing plays Quinta's joy pose")
@@ -295,15 +303,20 @@ func _run() -> void:
 	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
 		await _frames(3)
-	_expect(player.get(&"ultimate_points") == 50 and binding.get(&"current_ult_points") == 50,
+	_expect(player.get(&"ultimate_points") == 65 and binding.get(&"current_ult_points") == 65,
 		"Both on-hit rewards from the second scout reach the HUD")
+	for remaining: Node in opponents.get_children():
+		remaining.call(&"die")
+	await _frames(3)
 
-	await _pause_intermission(session, stage, 3, 50)
+	await _pause_intermission(session, stage, 4, 65, 2)
 	_expect("Heart from top notch" in tutorial.text and "25 POWER" in tutorial.text,
 		"Optional healing guidance survives wave progression")
-	await _check_and_clear_wave(session, stage, 3, 75, 80)
-	await _pause_intermission(session, stage, 4, 80)
-	await _check_and_clear_wave(session, stage, 4, 90, 100)
+	await _check_and_clear_wave(session, stage, 4, 75, 95)
+	await _pause_intermission(session, stage, 5, 95, 3)
+	await _check_and_clear_wave(session, stage, 5, 90, 100)
+	await _pause_intermission(session, stage, 6, 100, 4)
+	await _check_and_clear_wave(session, stage, 6, 90, 100)
 	await _pause_intermission(session, stage, 1, 100)
 	var boss: Node2D = opponents.get_node_or_null(^"Boss") as Node2D
 	_expect(is_instance_valid(boss), "The final normal wave spawns exactly one boss")
@@ -311,9 +324,9 @@ func _run() -> void:
 		session.queue_free()
 		quit(1)
 		return
-	_expect(selector.get(&"current_target") == boss and boss.get(&"current_hp") == 180 and boss.get(&"projectile_damage") == 22
+	_expect(selector.get(&"current_target") == boss and boss.get(&"current_hp") == 450 and boss.get(&"projectile_damage") == 22
 		and boss.get(&"fan_shots") == 5 and boss.get(&"radial_shots") == 10, "The boss starts targeted with its accepted stats and patterns")
-	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 180 / 180",
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 450 / 450",
 		"Boss lock-on initializes the reactive target HP readout")
 	_expect(audio._music_player.has_stream_playback()
 		and audio.get_current_music_id() == &"configured_gameplay_music"
@@ -336,9 +349,9 @@ func _run() -> void:
 	_bus.spell_casted.emit(&"lightning")
 	_expect(encounter_notice.visible and encounter_notice.text.begins_with("Final Boss"),
 		"A successful attack updates rather than hides the boss notice")
-	_expect(boss.get(&"current_hp") == 90 and player.get(&"ultimate_points") == 0,
+	_expect(boss.get(&"current_hp") == 360 and player.get(&"ultimate_points") == 0,
 		"Lightning spends the full gauge and damages the boss")
-	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 90 / 180",
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 360 / 450",
 		"Boss damage updates the reactive target HP readout")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_LIGHTNING
 		and not mascot.is_ultimate_ready(), "Lightning plays its dedicated pose and clears readiness")
@@ -348,6 +361,7 @@ func _run() -> void:
 		and _cues.get(&"enemy_hit", 0) == cues_before_lightning.get(&"enemy_hit", 0),
 		"Applied Lightning requests only its dedicated cast cue")
 	_expect(_has_effect(audio, &"ultimate_attack"), "Applied Lightning has a playing voice")
+	boss.call(&"take_damage", 270)
 	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
 	_key(KEY_W, false, true, true)
@@ -360,7 +374,7 @@ func _run() -> void:
 	await _frames(3)
 	_expect(_wins == 1 and _losses == 0 and _screen(session).scene_file_path == "res://src/ui/menus/outcome_screen.tscn",
 		"Boss defeat publishes one Victory and swaps to the saved outcome")
-	_expect(_cues.get(&"enemy_defeat", 0) == 10 and _cues.get(&"ultimate_attack", 0) == 1,
+	_expect(_cues.get(&"enemy_defeat", 0) == 19 and _cues.get(&"ultimate_attack", 0) == 1,
 		"Defeats and the applied ultimate request their own effects")
 	_expect(_cues.get(&"ult_ready", 0) > 0, "A full gauge requests its effect")
 	_expect(_cues.get(&"victory", 0) == 1 and _has_effect(audio, &"victory")
@@ -471,7 +485,7 @@ func _run() -> void:
 	var fresh_player: Node = fresh.get_node(^"Player")
 	_expect(not is_instance_valid(player) and fresh_player.get(&"current_hp") == 100
 		and fresh_player.get(&"ultimate_points") == 0 and not paused
-		and fresh.get_node(^"Opponents").get_child_count() == 2, "Restart disposes old actors and starts Wave 1 at full HP and zero charge")
+		and fresh.get_node(^"Opponents").get_child_count() == 3, "Restart disposes old actors and starts Wave 1 at full HP and zero charge")
 	_expect(not _has_effect(audio, &"victory")
 		and audio.get_current_music_id() == &"configured_gameplay_music",
 		"BATCH-BGM-01: Direct-combat Restart cuts the outcome stinger and transitions cleanly into River Dance")
@@ -523,7 +537,7 @@ func _run() -> void:
 	session.queue_free()
 	await _frames(3)
 	await _test_on_hit_power_rules()
-	await _test_first_wave_ends_safe_practice()
+	await _test_training_clear_starts_combat()
 	await _test_two_wave_configuration()
 	await _test_enemy_contact_and_spacing()
 	await _test_tutorial_skip()
@@ -566,12 +580,13 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 		await _frames(4)
 		if is_victory:
 			_key(KEY_T)
+			await _frames(44)
 		var cue: StringName = &"victory" if is_victory else &"game_over"
 		var emitted_before: int = _cues.get(cue, 0)
 		if is_victory:
 			var stage: Node = _screen(session)
 			var opponents: Node = stage.get_node(^"Opponents")
-			for wave: int in range(3):
+			for wave: int in range(4):
 				for scout: Node in opponents.get_children():
 					scout.call(&"die")
 				await _frames(44)
@@ -581,7 +596,7 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 				session.queue_free()
 				await _frames(3)
 				return
-			boss.call(&"take_damage", 90)
+			boss.call(&"take_damage", 360)
 			stage.get_node(^"Player").call(&"add_ultimate", 100)
 			var casts_before: int = _cast_count
 			_draw_stroke(PackedVector2Array([
@@ -720,13 +735,13 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 	await _frames(3)
 
 
-func _pause_intermission(session: Node, stage: Node, next_count: int, expected_charge: int) -> void:
+func _pause_intermission(session: Node, stage: Node, next_count: int, expected_charge: int, wave_number: int = 0) -> void:
 	var opponents: Node = stage.get_node(^"Opponents")
 	var timer: Timer = stage.get_node(^"WaveIntermission") as Timer
 	var player: Node = stage.get_node(^"Player")
 	var starting_hp: int = player.get(&"current_hp")
 	var notice: Label = stage.find_child("EncounterNotice", true, false) as Label
-	var incoming: String = "Final Boss incoming" if next_count == 1 else "Wave %d incoming" % (next_count - 1)
+	var incoming: String = "Final Boss incoming" if wave_number == 0 else "Wave %d incoming" % wave_number
 	_expect(incoming in notice.text, "Intermission identifies the incoming encounter")
 	if next_count == 3:
 		_key(KEY_H)
@@ -758,7 +773,7 @@ func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int, expe
 	var spawned: Array[Node] = opponents.get_children()
 	var candidates: Array[Node2D] = selector.call(&"get_candidates")
 	_expect(spawned.size() == count and not opponents.has_node(^"Boss")
-		and candidates.size() == count, "All Wave %d enemies are targetable at spawn" % (count - 1))
+		and candidates.size() == count, "All Wave %d enemies are targetable at spawn" % (count - 2))
 	if spawned.size() != count or opponents.has_node(^"Boss"):
 		return
 	var start_lock: Node2D = selector.get(&"current_target") as Node2D
@@ -779,7 +794,7 @@ func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int, expe
 	shooter.position = player.position + Vector2(145.0, 0.0)
 	await _frames(42)
 	var shot: Node2D = _shot_from(shooter)
-	if count == 3 and is_instance_valid(shot):
+	if count == 4 and is_instance_valid(shot):
 		_key(KEY_H)
 		var guide_position: Vector2 = shot.global_position
 		var waiting_position: Vector2 = (spawned[2] as Node2D).global_position
@@ -898,7 +913,7 @@ func _test_on_hit_power_rules() -> void:
 	await _frames(3)
 
 
-func _test_first_wave_ends_safe_practice() -> void:
+func _test_training_clear_starts_combat() -> void:
 	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
 	var stage: Node = scene.instantiate()
 	root.add_child(stage)
@@ -906,21 +921,27 @@ func _test_first_wave_ends_safe_practice() -> void:
 	var tutorial: Node = stage.get_node(^"Tutorial")
 	var player: Node = stage.get_node(^"Player")
 	var opponents: Node = stage.get_node(^"Opponents")
+	var notice: Label = stage.find_child("EncounterNotice", true, false) as Label
+	_expect(notice.text == "Training   •   2 left" and stage.get(&"_wave_index") == -1,
+		"Training is a distinct encounter before Combat Wave 1")
 	var vertical_stroke: PackedVector2Array = PackedVector2Array([Vector2(560, 255), Vector2(560, 410)])
 	for hit: int in range(4):
-		_expect(bool(tutorial.call(&"blocks_aggression")), "Wave 1 remains safe through early practice hits")
+		_expect(bool(tutorial.call(&"blocks_aggression")), "Training remains safe through early practice hits")
 		_draw_stroke(vertical_stroke)
 		await _frames(3)
 	_expect(opponents.get_child_count() == 0 and player.get(&"ultimate_points") == 60,
-		"Four vertical Basic Attacks clear Wave 1 and earn exactly 60 POWER")
+		"Four vertical Basic Attacks clear Training and earn exactly 60 POWER")
 	_expect(not bool(tutorial.call(&"blocks_aggression")),
-		"Clearing the practice wave releases safety without WASD, E, horizontal or T")
+		"Clearing the practice roster exits safety without WASD, E, horizontal or T")
+	_expect(notice.text.begins_with("Tutorial Complete") and stage.get(&"_wave_index") == -1,
+		"Training displays a completion notice before the first combat spawn")
 	await _frames(44)
-	_expect(opponents.get_child_count() == 3, "Wave 2 spawns after the usual intermission")
+	_expect(opponents.get_child_count() == 3 and notice.text.begins_with("Wave 1 / 4"),
+		"The first of four combat waves spawns after training")
 	for index: int in range(opponents.get_child_count()):
 		var scout: Node = opponents.get_child(index)
 		_expect(scout.is_physics_processing() and bool(scout.get(&"attacks_enabled")) == (index < 2),
-			"Wave 2 pursues and uses the normal two attack slots after early practice completion")
+			"Wave 1 pursues and uses the normal attack slots after early practice completion")
 	stage.queue_free()
 	await _frames(3)
 
@@ -930,8 +951,8 @@ func _test_two_wave_configuration() -> void:
 	var stage: Node = scene.instantiate()
 	var waves: Array[DaytimeWave] = [DaytimeWave.new(2, 60), DaytimeWave.new(3, 75)]
 	stage.set(&"waves", waves)
+	stage.call(&"set_intro_tutorial_enabled", false)
 	root.add_child(stage)
-	_finish_tutorial_intro()
 	var player: Node = stage.get_node(^"Player")
 	var opponents: Node = stage.get_node(^"Opponents")
 	opponents.get_child(0).queue_free()
@@ -1054,8 +1075,6 @@ func _test_tutorial_skip() -> void:
 		return
 
 	var casts_before_skip: int = _cast_count
-	var pursuit_start: Vector2 = player.position + Vector2(450.0, 0.0)
-	scout.position = pursuit_start
 	_mouse(true)
 	_extend()
 	_key(KEY_T)
@@ -1063,14 +1082,20 @@ func _test_tutorial_skip() -> void:
 	await _frames(2)
 	_expect(not tutorial.visible and _cast_count == casts_before_skip,
 		"Skipping consumes the key and discards an in-progress gesture")
-	_expect(bool(opponents.get_child(0).get(&"attacks_enabled")), "Mid-stroke dismissal restores the live attack slot")
+	_expect(not is_instance_valid(scout) and opponents.get_child_count() == 0 and player.get(&"ultimate_points") == 0,
+		"Mid-stroke dismissal retires the practice roster and awards no POWER")
+	await _frames(44)
+	var live_scout: Node2D = player.get_node(^"TargetSelector").get(&"current_target") as Node2D
+	_expect(opponents.get_child_count() == 3 and bool(live_scout.get(&"attacks_enabled")),
+		"Mid-stroke dismissal starts the first combat wave")
+	var pursuit_start: Vector2 = live_scout.position
 	await _frames(8)
-	_expect(scout.position.x < pursuit_start.x, "Mid-stroke dismissal restores pursuit")
+	_expect(live_scout.position.x < pursuit_start.x, "Combat Wave 1 restores pursuit")
 	_mouse(true)
 	_extend()
 	_mouse(false)
-	_expect(_cast_count == casts_before_skip + 1 and opponents.get_child(0).get(&"current_hp") == 36,
-		"A fresh gesture still works immediately after dismissing the tutorial")
+	_expect(_cast_count == casts_before_skip + 1 and live_scout.get(&"current_hp") == 36,
+		"A fresh gesture works in Combat Wave 1 after dismissing the tutorial")
 	stage.queue_free()
 	await _frames(3)
 
@@ -1082,15 +1107,17 @@ func _test_optional_advanced() -> void:
 	stage.set(&"waves", waves)
 	root.add_child(stage)
 	var player: Node = stage.get_node(^"Player")
-	var scout: Node = stage.get_node(^"Opponents").get_child(0)
+	var opponents: Node = stage.get_node(^"Opponents")
+	var scout: Node = opponents.get_child(0)
 	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
 	var overlay: DialogueOverlay = stage.get_node(^"Tutorial/TutorialDialogue") as DialogueOverlay
 	var combat: Node = stage.get(&"_combat") as Node
 	_bus.spell_casted.emit(&"vertical")
-	_expect(scout.get(&"current_hp") == 300 and player.get(&"ultimate_points") == 0, "Blocking dialogue rejects even a published cast")
+	_expect(scout.get(&"current_hp") == 60 and player.get(&"ultimate_points") == 0, "Blocking dialogue rejects even a published cast")
 	_finish_tutorial_intro()
+	opponents.get_child(1).queue_free()
 	_bus.spell_casted.emit(&"vertical")
-	_expect(scout.get(&"current_hp") == 270 and hint.text.begins_with("Move with WASD"),
+	_expect(scout.get(&"current_hp") == 30 and hint.text.begins_with("Move with WASD"),
 		"Out-of-order positive hits are observed without bypassing movement")
 	Input.action_press(&"move_right")
 	await _frames(12)
@@ -1102,16 +1129,18 @@ func _test_optional_advanced() -> void:
 		"Zero damage neither charges POWER nor completes the safe lesson")
 	combat.set(&"horizontal_damage", 24)
 	_bus.spell_casted.emit(&"horizontal")
-	_expect(player.get(&"ultimate_points") == 30 and bool(scout.get(&"attacks_enabled"))
+	_expect(player.get(&"ultimate_points") == 30 and scout.is_queued_for_deletion()
 		and "+15 POWER" in hint.text and not ("heart" in hint.text.to_lower())
 		and not overlay.blocks_input, "Both basics release aggression and keep healing contextual until first damage")
 	var caption: Label = overlay.find_child("DialogueText", true, false) as Label
 	_bus.spell_casted.emit(&"lightning")
 	_expect(player.get(&"ultimate_points") == 30 and caption.text.begins_with("That's BASIC ATTACK"),
 		"Rejected Lightning cannot trigger the narrative reaction")
+	await _frames(44)
+	scout = opponents.get_child(0)
 	for index: int in range(5):
 		_bus.spell_casted.emit(&"vertical")
-	_expect(player.get(&"ultimate_points") == 100 and scout.get(&"current_hp") == 96
+	_expect(player.get(&"ultimate_points") == 100 and scout.get(&"current_hp") == 150
 		and "Full POWER" in hint.text and not ("3-stroke" in hint.text.to_lower()),
 		"Only earned full POWER unlocks actionable Lightning guidance without misleading 3-stroke copy")
 	overlay.sequence.advance()
@@ -1120,7 +1149,7 @@ func _test_optional_advanced() -> void:
 		Vector2(550, 565), Vector2(605, 465), Vector2(545, 465), Vector2(600, 365),
 	]))
 	var tutorial_speaker: Label = overlay.find_child("Speaker", true, false) as Label
-	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 6
+	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 60
 		and caption.text == "...!!" and tutorial_speaker != null and tutorial_speaker.text == "Felice",
 		"A real bottom-to-top Lightning gesture during the non-blocking caption resolves and shows Felice's reaction")
 	overlay.sequence.advance()
@@ -1183,7 +1212,7 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	tutorial_node.call(&"observe_damage", 20)
 	_expect(not bool(tutorial_node.get(&"_heal_prompted")),
 		"BATCH-DIALOGUE-02: Safe practice never triggers contextual healing guidance")
-	# Finish Wave 1 early via 4 vertical hits (testing Wave 1 safety cutoff preserved -> Step.ADVANCED).
+	# Clear the two training enemies with four vertical hits.
 	var vertical_stroke: PackedVector2Array = PackedVector2Array([Vector2(560, 255), Vector2(560, 410)])
 	for _hit: int in range(4):
 		_draw_stroke(vertical_stroke)
@@ -1191,7 +1220,7 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	await _frames(2)
 	_expect(not bool(tutorial_node.call(&"blocks_aggression")) and tutorial_overlay.sequence.is_active()
 		and not tutorial_overlay.blocks_input,
-		"BATCH-DIALOGUE-02: Wave 1 safety cutoff transitions cleanly into non-blocking Step.ADVANCED caption")
+		"BATCH-DIALOGUE-02: Training transitions cleanly into the non-blocking Step.ADVANCED caption")
 	var caption_label: Label = tutorial_overlay.find_child("DialogueText", true, false) as Label
 	var caption_rect: Rect2 = tutorial_box.get_global_rect() if tutorial_box != null else Rect2()
 	var hint_rect: Rect2 = hint.get_global_rect() if hint != null else Rect2()
@@ -1202,6 +1231,7 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 		"BATCH-DIALOGUE-02 RA-03: Non-blocking Tutorial caption clears Hearts, EncounterNotice, TutorialHint, and POWER gauge")
 
 	# 3. Simultaneous milestone test: First damage arrives while tutorial_power caption is still active!
+	await _frames(44)
 	# Spend/reset POWER to 0 to verify insufficient POWER still shows guidance without granting artificial POWER.
 	player.set(&"ultimate_points", 0)
 	var hp_before: int = int(player.get(&"current_hp"))
@@ -1319,7 +1349,7 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	_finish_tutorial_intro()
 	var tut_lethal: Node = stage_lethal.get_node(^"Tutorial")
 	var overlay_lethal: DialogueOverlay = stage_lethal.get_node(^"Tutorial/TutorialDialogue") as DialogueOverlay
-	tut_lethal.call(&"finish_first_wave_practice")
+	tut_lethal.call(&"finish_training_practice")
 	overlay_lethal.sequence.advance()
 	await _frames(2)
 	var player_lethal: Node = stage_lethal.get_node(^"Player")

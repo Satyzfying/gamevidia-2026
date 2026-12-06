@@ -1,7 +1,7 @@
 class_name DaytimeWave
 extends Resource
 
-@export_range(1, 4, 1) var enemy_count: int = 2
+@export_range(1, 6, 1) var enemy_count: int = 2
 @export_range(1, 300, 1, "suffix:HP") var enemy_hp: int = 60
 
 

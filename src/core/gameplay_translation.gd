@@ -43,6 +43,8 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"No target in range.": &"Tidak ada target dalam jangkauan.",
 	&"Health is already full.": &"HP sudah penuh.",
 	&"Wave %d / %d   •   %d left": &"Gelombang %d / %d   •   %d tersisa",
+	&"Training   •   %d left": &"Latihan   •   %d tersisa",
+	&"Tutorial Complete   •   Wave 1 incoming": &"Tutorial Selesai   •   Gelombang 1 berikutnya",
 	&"Wave %d / %d cleared   •   Wave %d incoming": &"Gelombang %d / %d selesai   •   Gelombang %d berikutnya",
 	&"Wave %d / %d cleared   •   Final Boss incoming": &"Gelombang %d / %d selesai   •   Bos Akhir berikutnya",
 	&"Final Boss   %d / %d": &"Bos Akhir   %d / %d",
