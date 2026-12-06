@@ -94,15 +94,20 @@ func _cast_lightning() -> bool:
 	@warning_ignore("integer_division")
 	var damage_per_enemy: int = lightning_damage / targets.size()
 	var remainder: int = lightning_damage % targets.size()
+	var hit_positions: Array[Vector2] = []
 	for index: int in range(targets.size()):
 		var enemy: Enemy = targets[index]
 		if is_instance_valid(enemy):
-			_damage_enemy(enemy, EventBus.SPELL_LIGHTNING, damage_per_enemy + int(index < remainder))
+			var enemy_pos: Vector2 = enemy.global_position
+			if _damage_enemy(enemy, EventBus.SPELL_LIGHTNING, damage_per_enemy + int(index < remainder), false):
+				hit_positions.append(enemy_pos)
+	if is_instance_valid(feedback) and not hit_positions.is_empty():
+		feedback.play_lightning_batch(hit_positions)
 	action_resolved.emit(EventBus.SPELL_LIGHTNING)
 	return true
 
 
-func _damage_enemy(enemy: Enemy, spell: StringName, damage: int) -> bool:
+func _damage_enemy(enemy: Enemy, spell: StringName, damage: int, spawn_spell_vfx: bool = true) -> bool:
 	if damage <= 0 or enemy.current_hp <= 0:
 		return false
 	var hit_position: Vector2 = enemy.global_position
@@ -124,7 +129,8 @@ func _damage_enemy(enemy: Enemy, spell: StringName, damage: int) -> bool:
 			else:
 				feedback.play_hit(enemy)
 		feedback.show_damage(damage_position, applied)
-		feedback.play_spell_effect(spell, hit_position)
+		if spawn_spell_vfx:
+			feedback.play_spell_effect(spell, hit_position)
 	return true
 
 

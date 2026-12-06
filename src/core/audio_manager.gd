@@ -6,12 +6,14 @@ const MASTER_BUS: StringName = &"Master"
 const MUSIC_BUS: StringName = &"Music"
 const SFX_BUS: StringName = &"SFX"
 const MAX_SFX_VOICES: int = 8
+const WEB_SFX_COALESCE_MSEC: int = 50
 const MUSIC_SILENT_DB: float = -40.0
 const PREFERENCE_PATH: String = "user://audio.cfg"
 const PREFERENCE_SECTION: String = "volume"
 
 var _streams: Dictionary[StringName, AudioStream] = {}
 var _sfx_gains_db: Dictionary[StringName, float] = {}
+var _last_sfx_ms: Dictionary[StringName, int] = {}
 var _music_player: AudioStreamPlayer
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _event_bus: EVENT_BUS_SCRIPT
@@ -210,6 +212,14 @@ func play_sfx(sfx_name: StringName) -> bool:
 	var stream: AudioStream = _get_playable_stream(sfx_name)
 	if stream == null or _stream_loops(stream):
 		return false
+	# WEB-PERF-01: Coalesce duplicate simultaneous identical SFX (e.g. 6x enemy_defeat on multi-kill
+	# Lightning) on single-threaded Web to avoid parallel Ogg Vorbis decode spikes and clipping.
+	if OS.has_feature("web"):
+		var now_ms: int = Time.get_ticks_msec()
+		var prev_ms: int = _last_sfx_ms.get(sfx_name, -WEB_SFX_COALESCE_MSEC)
+		if now_ms - prev_ms < WEB_SFX_COALESCE_MSEC:
+			return true
+		_last_sfx_ms[sfx_name] = now_ms
 	for player: AudioStreamPlayer in _sfx_players:
 		if not player.has_stream_playback():
 			player.stream = stream

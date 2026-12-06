@@ -306,39 +306,53 @@ class _SpellVisual extends Node2D:
 			draw_circle(pt, lerpf(4.0, 0.9, t), col)
 
 	func _draw_lightning_strike() -> void:
-		var t: float = progress
+		var use_aa: bool = not OS.has_feature("web")
+		var ring_segs_outer: int = 16 if not use_aa else 32
+		var ring_segs_inner: int = 12 if not use_aa else 24
+		var crackle_count: int = 3 if not use_aa else 6
+		_draw_lightning_at(Vector2.ZERO, progress, phase_angle, use_aa, ring_segs_outer, ring_segs_inner, crackle_count)
+
+	func _draw_lightning_at(
+		origin: Vector2,
+		t: float,
+		seed_angle: float,
+		use_aa: bool,
+		ring_segs_outer: int,
+		ring_segs_inner: int,
+		crackle_count: int
+	) -> void:
 		var alpha: float = clampf(1.0 - pow(t, 1.5), 0.0, 1.0)
 		if alpha <= 0.005:
 			return
 		var ease_out: float = 1.0 - pow(1.0 - t, 3.0)
-		var jitter: float = sin(phase_angle + t * 24.0) * 5.0
+		var jitter: float = sin(seed_angle + t * 24.0) * 5.0
 
 		# Iconic 3-segment zigzag bolt descending to the target point
 		var bolt: PackedVector2Array = PackedVector2Array([
-			Vector2(-24.0 + jitter * 0.4, -142.0),
-			Vector2(22.0 - jitter * 0.6, -86.0),
-			Vector2(-20.0 + jitter * 0.8, -42.0),
-			Vector2(0.0, 0.0),
+			origin + Vector2(-24.0 + jitter * 0.4, -142.0),
+			origin + Vector2(22.0 - jitter * 0.6, -86.0),
+			origin + Vector2(-20.0 + jitter * 0.8, -42.0),
+			origin,
 		])
 		if t < 0.72:
 			var bolt_alpha: float = clampf(1.0 - (t / 0.72), 0.0, 1.0)
-			draw_polyline(bolt, Color(COLOR_LIGHTNING_CYAN.r, COLOR_LIGHTNING_CYAN.g, COLOR_LIGHTNING_CYAN.b, bolt_alpha * 0.50), lerpf(15.0, 3.0, t), true)
-			draw_polyline(bolt, Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, bolt_alpha * 0.95), lerpf(8.0, 2.0, t), true)
-			draw_polyline(bolt, Color(1.0, 1.0, 0.95, bolt_alpha), lerpf(3.4, 0.8, t), true)
+			draw_polyline(bolt, Color(COLOR_LIGHTNING_CYAN.r, COLOR_LIGHTNING_CYAN.g, COLOR_LIGHTNING_CYAN.b, bolt_alpha * 0.50), lerpf(15.0, 3.0, t), use_aa)
+			draw_polyline(bolt, Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, bolt_alpha * 0.95), lerpf(8.0, 2.0, t), use_aa)
+			draw_polyline(bolt, Color(1.0, 1.0, 0.95, bolt_alpha), lerpf(3.4, 0.8, t), use_aa)
 
 		# Ground shockwave ring + crackling arcs
 		var ring_r: float = lerpf(12.0, 74.0, ease_out)
-		draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 32, Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, alpha * 0.90), lerpf(6.0, 1.2, t), true)
-		draw_arc(Vector2.ZERO, ring_r * 0.68, 0.0, TAU, 24, Color(COLOR_LIGHTNING_CYAN.r, COLOR_LIGHTNING_CYAN.g, COLOR_LIGHTNING_CYAN.b, alpha * 0.82), lerpf(3.5, 0.8, t), true)
+		draw_arc(origin, ring_r, 0.0, TAU, ring_segs_outer, Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, alpha * 0.90), lerpf(6.0, 1.2, t), use_aa)
+		draw_arc(origin, ring_r * 0.68, 0.0, TAU, ring_segs_inner, Color(COLOR_LIGHTNING_CYAN.r, COLOR_LIGHTNING_CYAN.g, COLOR_LIGHTNING_CYAN.b, alpha * 0.82), lerpf(3.5, 0.8, t), use_aa)
 
-		for idx: int in range(6):
-			var a: float = phase_angle + (TAU * float(idx) / 6.0)
+		for idx: int in range(crackle_count):
+			var a: float = seed_angle + (TAU * float(idx) / float(crackle_count))
 			var dir: Vector2 = Vector2(cos(a), sin(a))
 			var perp: Vector2 = Vector2(-dir.y, dir.x)
-			var p0: Vector2 = dir * lerpf(8.0, 26.0, ease_out)
-			var p1: Vector2 = dir * lerpf(24.0, 52.0, ease_out) + perp * 7.0
-			var p2: Vector2 = dir * lerpf(38.0, 78.0, ease_out)
-			draw_polyline(PackedVector2Array([p0, p1, p2]), Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, alpha), lerpf(2.8, 0.8, t), true)
+			var p0: Vector2 = origin + dir * lerpf(8.0, 26.0, ease_out)
+			var p1: Vector2 = origin + dir * lerpf(24.0, 52.0, ease_out) + perp * 7.0
+			var p2: Vector2 = origin + dir * lerpf(38.0, 78.0, ease_out)
+			draw_polyline(PackedVector2Array([p0, p1, p2]), Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, alpha), lerpf(2.8, 0.8, t), use_aa)
 
 	func _draw_heal_pulse() -> void:
 		var t: float = progress
@@ -395,6 +409,73 @@ class _SpellVisual extends Node2D:
 		draw_arc(Vector2.ZERO, fill_r, 0.0, TAU, 32, Color(1.0, 0.88, 0.36, 0.90 * fade_out), 2.2, true)
 
 
+## WEB-PERF-01: Single batched Node2D + single Tween rendering all simultaneous Lightning strikes
+## in one CanvasItem pass instead of N separate nodes/Tweens, with WebGL-lightweight tessellation.
+class _LightningBatchVisual extends Node2D:
+	var progress: float = 0.0:
+		set(value):
+			progress = clampf(value, 0.0, 1.0)
+			queue_redraw()
+	var targets: PackedVector2Array = PackedVector2Array()
+	var base_phase: float = 0.0
+
+	func _draw() -> void:
+		var t: float = progress
+		var alpha: float = clampf(1.0 - pow(t, 1.5), 0.0, 1.0)
+		if alpha <= 0.005 or targets.is_empty():
+			return
+		var is_web: bool = OS.has_feature("web")
+		var use_aa: bool = not is_web
+		var count: int = targets.size()
+		var ring_segs_outer: int = 16 if is_web else 32
+		var ring_segs_inner: int = 12 if is_web else 24
+		var crackle_count: int = 2 if (is_web and count > 4) else (3 if is_web else 6)
+		var ease_out: float = 1.0 - pow(1.0 - t, 3.0)
+		var ring_r: float = lerpf(12.0, 74.0, ease_out)
+		var bolt_visible: bool = t < 0.72
+		var bolt_alpha: float = clampf(1.0 - (t / 0.72), 0.0, 1.0) if bolt_visible else 0.0
+		var cyan_bolt: Color = Color(COLOR_LIGHTNING_CYAN.r, COLOR_LIGHTNING_CYAN.g, COLOR_LIGHTNING_CYAN.b, bolt_alpha * 0.50)
+		var gold_bolt: Color = Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, bolt_alpha * 0.95)
+		var core_bolt: Color = Color(1.0, 1.0, 0.95, bolt_alpha)
+		var gold_ring: Color = Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, alpha * 0.90)
+		var cyan_ring: Color = Color(COLOR_LIGHTNING_CYAN.r, COLOR_LIGHTNING_CYAN.g, COLOR_LIGHTNING_CYAN.b, alpha * 0.82)
+		var crackle_col: Color = Color(COLOR_LIGHTNING_GOLD.r, COLOR_LIGHTNING_GOLD.g, COLOR_LIGHTNING_GOLD.b, alpha)
+		var w_cyan: float = lerpf(15.0, 3.0, t)
+		var w_gold: float = lerpf(8.0, 2.0, t)
+		var w_core: float = lerpf(3.4, 0.8, t)
+		var w_ring_o: float = lerpf(6.0, 1.2, t)
+		var w_ring_i: float = lerpf(3.5, 0.8, t)
+		var w_crackle: float = lerpf(2.8, 0.8, t)
+
+		for ti: int in range(count):
+			var origin: Vector2 = targets[ti]
+			var seed_angle: float = base_phase + float(ti) * 0.73
+			var jitter: float = sin(seed_angle + t * 24.0) * 5.0
+			if bolt_visible:
+				var bolt: PackedVector2Array = PackedVector2Array([
+					origin + Vector2(-24.0 + jitter * 0.4, -142.0),
+					origin + Vector2(22.0 - jitter * 0.6, -86.0),
+					origin + Vector2(-20.0 + jitter * 0.8, -42.0),
+					origin,
+				])
+				draw_polyline(bolt, cyan_bolt, w_cyan, use_aa)
+				draw_polyline(bolt, gold_bolt, w_gold, use_aa)
+				draw_polyline(bolt, core_bolt, w_core, use_aa)
+
+			draw_arc(origin, ring_r, 0.0, TAU, ring_segs_outer, gold_ring, w_ring_o, use_aa)
+			if not (is_web and count > 4):
+				draw_arc(origin, ring_r * 0.68, 0.0, TAU, ring_segs_inner, cyan_ring, w_ring_i, use_aa)
+
+			for idx: int in range(crackle_count):
+				var a: float = seed_angle + (TAU * float(idx) / float(crackle_count))
+				var dir: Vector2 = Vector2(cos(a), sin(a))
+				var perp: Vector2 = Vector2(-dir.y, dir.x)
+				var p0: Vector2 = origin + dir * lerpf(8.0, 26.0, ease_out)
+				var p1: Vector2 = origin + dir * lerpf(24.0, 52.0, ease_out) + perp * 7.0
+				var p2: Vector2 = origin + dir * lerpf(38.0, 78.0, ease_out)
+				draw_polyline(PackedVector2Array([p0, p1, p2]), crackle_col, w_crackle, use_aa)
+
+
 var _active_hit_flashes: Dictionary = {}
 var _active_camera_shakes: Dictionary = {}
 var _active_floating_numbers: Array[Node2D] = []
@@ -410,6 +491,32 @@ func _ready() -> void:
 	set_process_input(false)
 	set_process_unhandled_input(false)
 	set_process_unhandled_key_input(false)
+	if OS.has_feature("web"):
+		_warmup_web_pipeline.call_deferred()
+
+
+func _warmup_web_pipeline() -> void:
+	# WEB-PERF-01: Pre-warm WebGL2 CanvasItem polyline/arc & outlined Label shaders on stage entry
+	# so the first multi-enemy Lightning cast does not stall on lazy shader/glyph compilation.
+	if not is_inside_tree():
+		return
+	var batch: _LightningBatchVisual = _LightningBatchVisual.new()
+	batch.top_level = true
+	batch.modulate = Color(1.0, 1.0, 1.0, 0.01)
+	batch.targets = PackedVector2Array([Vector2(-400.0, -400.0)])
+	batch.progress = 0.2
+	add_child(batch)
+	var lbl: Label = Label.new()
+	lbl.text = "-30"
+	lbl.position = Vector2(-400.0, -400.0)
+	lbl.modulate = Color(1.0, 1.0, 1.0, 0.01)
+	lbl.add_theme_font_size_override(&"font_size", 24)
+	lbl.add_theme_constant_override(&"outline_size", 3)
+	batch.add_child(lbl)
+	get_tree().create_timer(0.05, false).timeout.connect(func() -> void:
+		if is_instance_valid(batch):
+			batch.queue_free()
+	)
 
 
 func _exit_tree() -> void:
@@ -529,6 +636,41 @@ func play_lightning_strike(world_position: Vector2) -> void:
 	if not is_inside_tree():
 		return
 	_spawn_spell_visual(world_position, _SpellVisual.Kind.LIGHTNING_STRIKE, 140.0, lightning_duration, 2)
+
+
+## WEB-PERF-01: Spawns a single batched visual rendering Lightning strikes across multiple targets
+## using 1 Node2D + 1 Tween instead of N separate visual nodes and Tweens.
+func play_lightning_batch(world_positions: Array[Vector2]) -> void:
+	if not is_inside_tree() or world_positions.is_empty():
+		return
+	if world_positions.size() == 1:
+		play_lightning_strike(world_positions[0])
+		return
+	_prune_invalid_nodes(_active_bursts)
+	var cap: int = maxi(max_active_bursts, 1)
+	while _active_bursts.size() >= cap:
+		var oldest: Node2D = _active_bursts.pop_front()
+		if is_instance_valid(oldest):
+			oldest.queue_free()
+
+	var batch: _LightningBatchVisual = _LightningBatchVisual.new()
+	batch.name = "LightningBatch_%d" % _burst_spawn_counter
+	batch.targets = PackedVector2Array(world_positions)
+	batch.base_phase = float(_burst_spawn_counter) * 0.73
+	batch.top_level = true
+	batch.z_as_relative = false
+	batch.z_index = effects_z_index + 2
+	_burst_spawn_counter += 1
+
+	add_child(batch)
+	batch.global_position = Vector2.ZERO
+	_active_bursts.append(batch)
+	batch.tree_exiting.connect(_on_burst_exiting.bind(batch), CONNECT_ONE_SHOT)
+
+	var safe_duration: float = maxf(lightning_duration, 0.08)
+	var tween: Tween = batch.create_tween()
+	tween.tween_property(batch, "progress", 1.0, safe_duration).set_trans(Tween.TRANS_LINEAR)
+	tween.tween_callback(batch.queue_free)
 
 
 ## Spawns a soft emerald-and-rose heart shimmer pulse around a healed target at world_position.
@@ -703,7 +845,7 @@ func _spawn_floating_number(
 	label.add_theme_font_size_override(&"font_size", font_size)
 	label.add_theme_color_override(&"font_color", text_color)
 	label.add_theme_color_override(&"font_outline_color", outline_color)
-	label.add_theme_constant_override(&"outline_size", 5)
+	label.add_theme_constant_override(&"outline_size", 3 if OS.has_feature("web") else 5)
 	holder.add_child(label)
 
 	add_child(holder)
@@ -716,16 +858,13 @@ func _spawn_floating_number(
 
 	var safe_duration: float = maxf(duration, 0.15)
 	var end_pos: Vector2 = start_pos + Vector2(horizontal_offset * 0.25, -rise_distance)
+	# WEB-PERF-01: Single combined Tween (halves per-number Tween overhead on multi-target casts).
 	var tween: Tween = holder.create_tween()
-	tween.set_parallel(true)
 	tween.tween_property(holder, "global_position", end_pos, safe_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-	var pop_chain: Tween = holder.create_tween()
-	pop_chain.tween_property(holder, "scale", Vector2(1.18, 1.18), safe_duration * 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	pop_chain.tween_property(holder, "scale", Vector2.ONE, safe_duration * 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	pop_chain.tween_interval(safe_duration * 0.24)
-	pop_chain.tween_property(holder, "modulate:a", 0.0, safe_duration * 0.40).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	pop_chain.tween_callback(holder.queue_free)
+	tween.parallel().tween_property(holder, "scale", Vector2(1.18, 1.18), safe_duration * 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(holder, "scale", Vector2.ONE, safe_duration * 0.18).set_delay(safe_duration * 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(holder, "modulate:a", 0.0, safe_duration * 0.40).set_delay(safe_duration * 0.60).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(holder.queue_free)
 
 
 func _spawn_burst(world_position: Vector2, is_ultimate: bool, duration: float) -> void:
