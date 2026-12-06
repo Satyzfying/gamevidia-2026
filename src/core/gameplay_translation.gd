@@ -17,7 +17,7 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Controls ([H] Resume)": &"Kontrol ([H] Lanjutkan)",
 	&"[H] Resume": &"[H] Lanjutkan",
 	&"WASD: Move | E: Target | Esc: Pause": &"WASD: Gerak | E: Target | Esc: Jeda",
-	&"LMB Drag — Horizontal: Slash | Vertical: Cleave": &"Seret klik kiri — Horizontal: Tebas | Vertical: Belah",
+	&"LMB Drag — Horizontal: Slash | Vertical: Cleave": &"Seret klik kiri — Mendatar: Tebas | Tegak: Belah",
 	&"Continuous 3-Segment Zigzag (top/bottom): Lightning Ult (full POWER)": &"Zigzag 3 Ruas Menyambung (atas/bawah): Lightning (POWER penuh)",
 	&"3-Stroke Zigzag: Lightning Ult (full POWER)": &"Zigzag 3 ruas: Lightning (POWER penuh)",
 	&"3-Stroke Zigzag: Lightning Ult (full gauge)": &"Zigzag 3 ruas: Lightning (POWER penuh)",
@@ -54,12 +54,16 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Scout 2": &"Pengintai 2",
 	&"Scout 3": &"Pengintai 3",
 	&"Scout 4": &"Pengintai 4",
+	&"Scout 5": &"Pengintai 5",
+	&"Scout 6": &"Pengintai 6",
 	&"Boss": &"Bos",
 	&"PAUSE": &"JEDA",
 	&"Pause (Esc)": &"Jeda (Esc)",
 	&"Resume": &"Lanjutkan",
 	&"Restart": &"Mulai Ulang",
 	&"Main Menu": &"Menu Utama",
+	&"Victory": &"Menang",
+	&"Defeat": &"Kalah",
 	&"Up/Down or Mouse · Enter/Space Select · Esc Resume": &"Atas/Bawah atau Mouse · Enter/Spasi Pilih · Esc Lanjut",
 	&"Left Click / Space   ·   Esc to skip": &"Klik Kiri / Spasi   ·   Esc lewati",
 	&"Left Click / Space   ·   Esc to skip   ·   T dismisses tutorial": &"Klik Kiri / Spasi   ·   Esc lewati   ·   T lewati tutorial",
@@ -83,8 +87,8 @@ func _init() -> void:
 ## The existing guide formats its counts into the English text before the label translates it.
 func add_stage_values(hit_charge: int, lightning_cost: int, heal_cost: int) -> void:
 	if hit_charge > 0:
-		add_message("Basic hits: +%d POWER each" % hit_charge, "Serangan dasar: +%d POWER per serangan" % hit_charge)
-		add_message("Basic hits: +%d charge each" % hit_charge, "Serangan dasar: +%d POWER per serangan" % hit_charge)
+		add_message("Basic hits: +%d POWER each" % hit_charge, "Serangan dasar tepat sasaran: +%d POWER" % hit_charge)
+		add_message("Basic hits: +%d charge each" % hit_charge, "Serangan dasar tepat sasaran: +%d POWER" % hit_charge)
 	if heal_cost > 0:
 		add_message("Heart Outline (top notch): Heal (%d POWER)" % heal_cost, "Garis Hati (lekukan atas): Pulihkan HP (%d POWER)" % heal_cost)
 		add_message("Heart Loop: Heal (%d POWER)" % heal_cost, "Heart Loop: Pulihkan HP (%d POWER)" % heal_cost)

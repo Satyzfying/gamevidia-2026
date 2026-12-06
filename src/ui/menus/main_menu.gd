@@ -15,7 +15,7 @@ const EXIT_BUTTON_TEXT: String = "EXIT"
 const MENU_ROW_STEP_ANCHOR: float = 76.0 / 1080.0
 
 const GAME_TITLE: String = "I Was Teleported Into an AI Generated World as An Artist"
-const SUBTITLE_TEXT: String = "Arkavidia 11.0 â€¢ Back to Basics"
+const SUBTITLE_TEXT: String = "Arkavidia 11.0 • Back to Basics"
 const START_BUTTON_TEXT: String = "START"
 const FALLBACK_PLAY_BUTTON_TEXT: String = "Play"
 const HINT_TEXT: String = "Press Enter / Space or Click Play"

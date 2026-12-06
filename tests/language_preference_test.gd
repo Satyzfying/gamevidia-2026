@@ -104,6 +104,9 @@ func _test_dialogue_text(preference: LanguagePreference) -> void:
 	_expect(preference.pick_text(line.text_en, "  ") == line.text_en
 		and preference.pick_text(line.text_en, "") == line.text_en, "Missing and blank Indonesian text fall back to English")
 	_expect(preference.pick_text("", "") == "", "An empty line stays empty")
+	var power_line: DialogueLine = DaytimeStory.tutorial_power()[0]
+	_expect("berhasil mengenai musuh" in power_line.localized_text(preference)
+		and "hits an enemy" in power_line.text_en, "Both languages explain that an enemy hit earns POWER")
 	preference.set_language(&"en")
 
 
@@ -124,6 +127,7 @@ func _test_live_session(preference: LanguagePreference) -> void:
 		return
 	var dialogue_text: Label = opening.find_child("DialogueText", true, false) as Label
 	var opening_controls: Label = opening.find_child("DialogueControls", true, false) as Label
+	_expect(dialogue_text != null and dialogue_text.text == "Felice...", "Opening begins with the first approved line")
 	opening.sequence.advance()
 	_expect(dialogue_text != null and dialogue_text.text == "FELICE, WAKE UP!"
 		and preference.get_language() == &"en", "The finalized English opening uses the saved preference")
@@ -132,12 +136,19 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	_expect(dialogue_text != null and dialogue_text.text == "Felice, bangun!",
 		"Changing locale refreshes the current line with the original Indonesian")
 	_check_label(opening_controls, "Klik Kiri / Spasi   ·   Esc lewati")
-	opening.sequence.advance()
-	_expect(dialogue_text != null and dialogue_text.text == "Kamu...siapa...?",
-		"Opening Line 2 displays human-authored Indonesian")
-	opening.sequence.advance()
-	_expect(dialogue_text != null and dialogue_text.text == "Who am I? I am Kuroneko! I'm here to help you get out of this AI World!",
-		"STORY-FINAL-01: English-only finalized Opening line falls back cleanly to English in ID mode without stale painting-world text")
+	var remaining_opening: Array[String] = [
+		"Kamu...siapa...?",
+		"Hai, Felice. Perkenalkan, aku Kuroneko. Aku adalah satu-satunya entitas yang tercipta dari seni asli di dunia AI ini.",
+		"Dunia AI?",
+		"Kamu adalah orang terpilih, Felice! Hanya kamu yang bisa menyelamatkan dunia ini dari monster AI.",
+		"Felice, AWAS! MEREKA DATANG, CEPAT NAIK KE ATAS KU!",
+	]
+	for index: int in range(remaining_opening.size()):
+		opening.sequence.advance()
+		await process_frame
+		_expect(opening.sequence.is_active() and dialogue_text != null and dialogue_text.text == remaining_opening[index]
+			and dialogue_text.get_visible_line_count() == dialogue_text.get_line_count(),
+			"Opening line %d displays the supplied Indonesian without clipping" % (index + 3))
 	preference.set_language(&"en")
 	opening.sequence.skip()
 	await process_frame
@@ -153,6 +164,18 @@ func _test_live_session(preference: LanguagePreference) -> void:
 		_check_label(tutorial_controls, "Left Click / Space   ·   Esc to skip   ·   T dismisses tutorial")
 		preference.set_language(&"id")
 		_check_label(tutorial_controls, "Klik Kiri / Spasi   ·   Esc lewati   ·   T lewati tutorial")
+		var tutorial_lines: Array[String] = [
+			"Kamu bisa naik ke platform ini untuk terbang!",
+			"Uhh, WOAH!",
+			"Gawat, para AI sudah mendekat! Felice, cepat, ayunkan kuasmu!",
+		]
+		for index: int in range(tutorial_lines.size()):
+			await process_frame
+			_expect(tutorial_dialogue.sequence.is_active() and tutorial_text != null and tutorial_text.text == tutorial_lines[index]
+				and tutorial_text.get_visible_line_count() == tutorial_text.get_line_count(),
+				"Safe Training line %d displays the supplied Indonesian without clipping" % (index + 1))
+			if index < tutorial_lines.size() - 1:
+				tutorial_dialogue.sequence.advance()
 		preference.set_language(&"en")
 		tutorial_dialogue.sequence.skip()
 	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
@@ -181,7 +204,7 @@ func _test_live_session(preference: LanguagePreference) -> void:
 		"Switching to Indonesian refreshes the full POWER READY indicator to SIAP!")
 	_check_label(hint, "Gunakan WASD untuk bergerak.  •  T lewati tutorial.")
 	_check_label(heading, "Kontrol ([H] Lanjutkan)")
-	_check_label(reward, "Serangan dasar: +15 POWER per serangan")
+	_check_label(reward, "Serangan dasar tepat sasaran: +15 POWER")
 	_check_label(heal_line, "Garis Hati (lekukan atas): Pulihkan HP (25 POWER)")
 	_check_label(ult_line, "Zigzag 3 Ruas Menyambung (atas/bawah): Lightning (POWER penuh)")
 	var previous_hint_text: String = hint.text
@@ -241,8 +264,27 @@ func _test_live_session(preference: LanguagePreference) -> void:
 		and TranslationServer.translate(&"Basic hit +42 POWER  •  Lightning 100  •  Love 15  •  T dismisses")
 			== &"Serangan dasar +42 POWER  •  Lightning 100  •  Love 15  •  T tutup",
 		"Localized gameplay copy uses the stage's configured values and fixed spell names")
-	_expect(TranslationServer.translate(&"Victory") == &"Victory"
-		and TranslationServer.translate(&"Game Over") == &"Game Over", "Outcome labels retain their MVP text")
+	_expect(TranslationServer.translate(&"Victory") == &"Menang"
+		and TranslationServer.translate(&"Defeat") == &"Kalah", "The two outcome titles are localized")
+	var timer: Timer = stage.get_node(^"WaveIntermission") as Timer
+	var opponents: Node = stage.get_node(^"Opponents")
+	await timer.timeout
+	for wave: int in range(1, 5):
+		_expect(encounter != null and encounter.text == "Gelombang %d / 4   •   %d tersisa" % [wave, wave + 2],
+			"Combat Wave %d shows the localized count" % wave)
+		if wave == 4:
+			var selector: Node = stage.get_node(^"Player/TargetSelector")
+			var target_label: Label = stage.find_child("TargetValueLabel", true, false) as Label
+			var shown: Array[StringName] = []
+			for target: int in range(opponents.get_child_count()):
+				shown.append(TranslationServer.translate(StringName(target_label.text)))
+				selector.call(&"cycle_target")
+			_expect(&"Pengintai 5" in shown and &"Pengintai 6" in shown, "The two new Wave 4 target names are localized")
+		for enemy: Node in opponents.get_children():
+			enemy.call(&"die")
+		await timer.timeout
+	_expect(encounter != null and encounter.text == "Bos Akhir   450 / 450", "The live boss notice uses Indonesian")
+	_check_label(stage.find_child("TargetValueLabel", true, false) as Label, "Bos")
 
 	root.get_node(^"EventBus").emit_signal(&"game_over")
 	await process_frame
@@ -250,6 +292,7 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	var outcome: Node = session.get_child(1)
 	_expect(outcome.scene_file_path.ends_with("/outcome_screen.tscn") and preference.get_language() == &"id",
 		"The chosen language survives the transition to the real outcome")
+	_check_label(outcome.find_child("OutcomeTitleLabel", true, false) as Label, "Kalah")
 	outcome.emit_signal(&"restart_requested")
 	await process_frame
 	await process_frame

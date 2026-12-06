@@ -1,8 +1,6 @@
 class_name DaytimeStory
 extends RefCounted
-## Finalized artist-authored narrative synchronized from Figma (2026-12-06 16:48 WIB).
-## Empty Indonesian fields intentionally fall back to approved English via DialogueLine
-## where Figma supplies English-only lines (no invented translations).
+## Approved English narrative from Figma and owner-supplied Indonesian dialogue.
 
 const PAINTED_WORLD: Texture2D = preload("res://assets/sprites/backgrounds/daytime_bg.png")
 const FIRST_PAINTED_LINE: int = 2
@@ -13,10 +11,12 @@ static func opening_lines() -> Array[DialogueLine]:
 		_line("???", "Felice...", "Felice..."),
 		_line("???", "Felice, bangun!", "FELICE, WAKE UP!"),
 		_line("Felice", "Kamu...siapa...?", "Who... Are you?"),
-		_line("Kuroneko", "", "Who am I? I am Kuroneko! I'm here to help you get out of this AI World!"),
-		_line("Felice", "", "AI... WORLD???"),
-		_line("Kuroneko", "", "Yeah! I'll accompany you to fight the AIs here!"),
-		_line("Kuroneko", "", "WATCH OUT! THEY'RE COMING!"),
+		_line("Kuroneko", "Hai, Felice. Perkenalkan, aku Kuroneko. Aku adalah satu-satunya entitas yang tercipta dari seni asli di dunia AI ini.",
+			"Who am I? I am Kuroneko! I'm here to help you get out of this AI World!"),
+		_line("Felice", "Dunia AI?", "AI... WORLD???"),
+		_line("Kuroneko", "Kamu adalah orang terpilih, Felice! Hanya kamu yang bisa menyelamatkan dunia ini dari monster AI.",
+			"Yeah! I'll accompany you to fight the AIs here!"),
+		_line("Kuroneko", "Felice, AWAS! MEREKA DATANG, CEPAT NAIK KE ATAS KU!", "WATCH OUT! THEY'RE COMING!"),
 	]
 
 
@@ -38,16 +38,16 @@ static func ending_lines() -> Array[DialogueLine]:
 
 static func tutorial_intro() -> Array[DialogueLine]:
 	return [
-		_line("Kuroneko", "Kamu bisa naik ke atas ku untuk terbang!", "You can ride this platform to fly!"),
-		_line("Felice", "", "OH WHOA!!"),
-		_line("Kuroneko", "Gawat, para AI sudah mendekat! Felice, cepat, ayunkan kuas mu!",
+		_line("Kuroneko", "Kamu bisa naik ke platform ini untuk terbang!", "You can ride this platform to fly!"),
+		_line("Felice", "Uhh, WOAH!", "OH WHOA!!"),
+		_line("Kuroneko", "Gawat, para AI sudah mendekat! Felice, cepat, ayunkan kuasmu!",
 			"OH NO! They're coming closer! Quick! Swing your brush!"),
 	]
 
 
 static func tutorial_power() -> Array[DialogueLine]:
-	return [_line("Kuroneko", "Itu adalah BASIC ATTACK, kamu bisa menyerang monster dengan itu. Setiap kali kamu menggunakan basic attack, POWER kamu akan terkumpul.",
-		"That's BASIC ATTACK, you can use that to attack the AIs. Everytime you use the basic attack, you're gaining POWER.")]
+	return [_line("Kuroneko", "Itu adalah BASIC ATTACK. POWER bertambah setiap kali BASIC ATTACK berhasil mengenai musuh.",
+		"That's BASIC ATTACK. You gain POWER each time a BASIC ATTACK hits an enemy.")]
 
 
 static func tutorial_lightning() -> Array[DialogueLine]:
