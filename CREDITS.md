@@ -63,6 +63,7 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 | Sorotan menu jeda (`pause_menu_highlight.png`) | Akbar | `82:359` |
 | UI dialog pembuka (`dialogue_box_border.png`, `dialogue_nameplate_bg.png`, `dialogue_skip_button.png`, `dialogue_advance_arrow.png`) | Akbar | `150:187`, `150:288`, `150:280`, `150:286` |
 | Potret dialog pembuka (`dialogue_mascot_idle.png`, `dialogue_okayo_surprised.png`) | Quinta | `56:9` (`150:238`), `105:29` (`150:290`) |
+| Ikon game (`game_icon.png`) | Quinta | `164:233` (`Logo`), `164:232` (`Untitled89_20261206152024 1`) |
 
 ---
 
@@ -84,8 +85,8 @@ The release graphics use crops, scaling, and layouts of the original team artwor
 
 | File | Source artwork by |
 | --- | --- |
-| Game icon | Ivy and Quinta |
-| itch.io cover, banner, and key art | Ivy, Akbar, and Quinta |
+| Game icon (`assets/sprites/ui/game_icon.png`) | Quinta (`Moodboard > Additional > Logo`, `164:233` / `164:232`) |
+| itch.io cover and banner | Ivy, Akbar, and Quinta |
 | Standalone title logo | Akbar |
 
 See [Release Presentation](docs/release/RELEASE_PRESENTATION.md) for the source asset mapping.

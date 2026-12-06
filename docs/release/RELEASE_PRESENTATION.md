@@ -8,7 +8,7 @@
 
 **Design Resolution:** 1280×720 (`canvas_items` / `keep`, GL Compatibility)
 
-**Compliance Statement:** Zero AI-generated visual or audio assets are included in this release package. Approved release graphics are strictly non-generative crops/layouts of human-authored team artwork, and all third-party audio clips are verified pre-AI human-authored **CC0 1.0 Universal (Public Domain)** works. Two legacy temporary scripted composites (`assets/sprites/ui/game_icon.png` and `docs/release/assets/main_menu_promo_1280x720.png`) remain flagged below; under the project's conservative compliance policy, `main_menu_promo_1280x720.png` is **prohibited for final promotional use** (do not upload or reuse) and `game_icon.png` requires dedicated human-authored `1:1` replacement before final submission. Automatic BGM remains disabled pending Akbar's final BGM selection and Satya's approval.
+**Compliance Statement:** Zero AI-generated visual or audio assets are included in this release package. All shipping and release graphics are strictly human-authored team artwork (non-generative lossless/bicubic framing and scaling only), and all third-party audio clips are verified pre-AI human-authored **CC0 1.0 Universal (Public Domain)** works. Both earlier temporary scripted composites have been resolved: `assets/sprites/ui/game_icon.png` was replaced with Quinta's dedicated human-authored square Kuroneko icon (`RA-01`), and the obsolete `docs/release/assets/main_menu_promo_1280x720.png` composite was removed (`RA-02`). Automatic BGM remains disabled pending Akbar's final BGM selection and Satya's approval.
 
 ---
 
@@ -21,8 +21,7 @@ All `.png` files are tracked via Git LFS. `docs/release/.gdignore` keeps promoti
 | itch.io Cover | `docs/release/assets/itch_cover_630x500.png` | 630×500 RGBA | itch.io catalog cover thumbnail | **Final human-authored artwork** (`Additional > Cover` `120:9`, node `120:8` `Untitled87_20261205175833 1`, native `1260×1000` scaled `0.5×` with zero cropping; **individual creator attribution pending owner confirmation**) |
 | itch.io Banner | `docs/release/assets/itch_banner_960x240.png` | 960×240 RGBA | itch.io page header banner | **Final human-authored composition** (`Additional > Banner` `118:4`, nodes `118:7` landscape + `120:18` Akbar white-outlined title lockup, native `2472×618` scaled cleanly `4:1` with zero artwork cropping; **individual landscape creator attribution pending owner confirmation**) |
 | Standalone Logo | `docs/release/assets/game_logo.png` | 996×298 RGBA | Transparent title logo for press/store overlays | **Final human-authored vector export** — Akbar (`Main Menu` `30:55`, soft-glow variant, exact lossless copy of `title_logo.png`). *(New white-outlined banner title variant `120:18` also exported at `1386×370` RGBA to local `release-assets/itchio/` for manual upload choice.)* |
-| Game Icon | `assets/sprites/ui/game_icon.png` | 256×256 RGBA | Windows/Web app icon & favicon (`project.godot` `config/icon`) | **Temporary scripted composite — replace before final submission** (Ivy `daytime_bg.png` + Quinta `main_menu_character.png`) — no dedicated `1:1` square icon in `Additional`; awaiting dedicated human-authored square artist icon or Satya approval |
-| Key Art Promo | `docs/release/assets/main_menu_promo_1280x720.png` | 1280×720 RGBA | **PROHIBITED FOR FINAL PROMOTIONAL USE — DO NOT UPLOAD OR REUSE** | **Temporary scripted composite prohibited under conservative compliance policy** (also visually inconsistent with the live Main Menu; must be replaced by a genuine `1280×720` live capture or approved artist export, or removed before final submission) |
+| Game Icon | `assets/sprites/ui/game_icon.png` | 512×512 RGBA | Windows/Web app icon & favicon (`project.godot` `config/icon`, `html/export_icon=true`) | **Final human-authored artwork — Quinta** (`Moodboard 0:1` → `Additional 118:3` → `Logo 164:233`, node `164:232` `Untitled89_20261206152024 1`, Kuroneko head on transparent background, exact `164:233` `1334×1334` square framing scaled to `512×512` RGBA, preserving `uid://olf54irvxhf4`; resolves `RA-01`) |
 
 ---
 
@@ -113,6 +112,7 @@ The single stage progresses through **3 escalating normal waves** (`2`, `3`, and
   - `assets/sprites/ui/outcome_player_victory.png` (Figma `105:26`, deterministic high-res crop for Victory outcome animation)
   - `assets/sprites/ui/outcome_mascot_victory.png` (Figma `56:8`, native 1:1 lossless crop for Victory outcome animation)
   - `assets/sprites/ui/outcome_easel.png` (Original human-authored delivery `Untitled88_20261205223204.png`, transparent-margin trimmed & proportionally scaled `768×1436` for Victory & Defeat outcome screens)
+  - `assets/sprites/ui/game_icon.png` (Figma `Moodboard 0:1` → `Additional 118:3` → `Logo 164:233`, node `164:232` `Untitled89_20261206152024 1`, Kuroneko head square icon on transparent background, `512×512` RGBA)
   - `assets/sprites/enemies/robot_pose_1.png`, `robot_pose_2.png`, `robot_silhouette_1.png`, `robot_silhouette_2.png`
   - `assets/sprites/enemies/strawberry_pose_1.png`, `strawberry_pose_2.png`, `strawberry_silhouette_1.png`, `strawberry_silhouette_2.png`
   - `assets/sprites/enemies/suited_pose_1.png`, `suited_pose_2.png`, `suited_silhouette_1.png`, `suited_silhouette_2.png`
@@ -122,9 +122,7 @@ The single stage progresses through **3 escalating normal waves** (`2`, `3`, and
   - `docs/release/assets/itch_cover_630x500.png` — Final human-authored cover illustration (`120:8` `Untitled87_20261205175833 1`, native `1260×1000` downscaled `0.5×` with zero cropping). Confirmed human-authored Gamevidia 2026 team artwork; **individual creator attribution remains pending owner confirmation** (do not invent or infer a single name).
   - `docs/release/assets/itch_banner_960x240.png` — Final human-authored banner composition (`118:4`: landscape `118:7` `Untitled84_20261205145846 2` + Akbar white-outlined title lockup `120:18`, native `2472×618` downscaled `4:1` with zero artwork cropping). Title lockup by Akbar; **individual creator attribution for landscape `Untitled84_20261205145846` remains pending owner confirmation**.
   - `docs/release/assets/game_logo.png` — Akbar (`Main Menu` `30:55`, lossless copy of `title_logo.png`). New white-outlined title variant (`120:18`) exported alongside it to local `D:\Project\gamevidia\release-assets\itchio\game_logo_outlined_1386x370.png`.
-- **Temporary Scripted Composites (Non-Final — Compliance Restrictions Apply):**
-  - `assets/sprites/ui/game_icon.png` (Ivy + Quinta — temporary scripted `256×256` icon; no dedicated `1:1` icon in `Additional`; replace with human-authored square icon before final submission)
-  - `docs/release/assets/main_menu_promo_1280x720.png` (**PROHIBITED FOR FINAL PROMOTIONAL USE — DO NOT UPLOAD OR REUSE**; temporary scripted `1280×720` composite that does not match the live Main Menu; replace with a genuine live capture or approved artist export, or remove before final submission)
+  - *(Removed obsolete composite `docs/release/assets/main_menu_promo_1280x720.png` to resolve `RA-02`; use real `1280×720` live captures per Section 4 for promotional screenshots.)*
 
 ### B. Third-Party Audio Assets (`AUD-01` — 100% CC0 1.0 Universal, Pre-AI Human-Authored, Unmodified)
 

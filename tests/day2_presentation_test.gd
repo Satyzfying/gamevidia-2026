@@ -571,18 +571,26 @@ func _test_rel_asset_01() -> void:
 	var icon_path: String = "res://assets/sprites/ui/game_icon.png"
 	var icon_tex: Texture2D = ResourceLoader.load(icon_path) as Texture2D
 	var uid_id: int = ResourceLoader.get_resource_uid(icon_path)
-	_assert(icon_tex != null and icon_tex.get_size() == Vector2(256.0, 256.0), "REL-ASSET-01: game_icon.png is 256x256")
-	_assert(uid_id != ResourceUID.INVALID_ID and ResourceUID.get_id_path(uid_id) == icon_path, "REL-ASSET-01: game_icon.png UID valid")
+	_assert(icon_tex != null and icon_tex.get_size() == Vector2(512.0, 512.0), "BATCH-ICON: game_icon.png is 512x512 square")
+	_assert(uid_id != ResourceUID.INVALID_ID and ResourceUID.get_id_path(uid_id) == icon_path and ResourceUID.id_to_text(uid_id) == "uid://olf54irvxhf4",
+		"BATCH-ICON: game_icon.png UID preserved (uid://olf54irvxhf4)")
+	if icon_tex != null:
+		var icon_img: Image = icon_tex.get_image()
+		_assert(icon_img != null and icon_img.get_pixel(0, 0).a <= 0.01 and icon_img.get_pixel(256, 256).a >= 0.95,
+			"BATCH-ICON: game_icon.png preserves transparent background with opaque centered Kuroneko head")
+	_assert(String(ProjectSettings.get_setting("application/config/icon", "")) == icon_path,
+		"BATCH-ICON: project.godot application/config/icon points to game_icon.png")
 
 	var release_files: Array[String] = [
 		"res://docs/release/RELEASE_PRESENTATION.md",
 		"res://docs/release/assets/itch_cover_630x500.png",
 		"res://docs/release/assets/itch_banner_960x240.png",
 		"res://docs/release/assets/game_logo.png",
-		"res://docs/release/assets/main_menu_promo_1280x720.png",
 	]
 	for rel_path: String in release_files:
 		_assert(FileAccess.file_exists(rel_path), "REL-ASSET-01: exists %s" % rel_path)
+	_assert(not FileAccess.file_exists("res://docs/release/assets/main_menu_promo_1280x720.png"),
+		"BATCH-ICON: obsolete temporary main_menu_promo_1280x720.png composite removed (RA-02)")
 
 
 func _start_preview() -> void:
