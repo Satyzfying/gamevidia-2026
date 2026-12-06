@@ -237,7 +237,7 @@ func _build_expanded_panel() -> PanelContainer:
 	var draw_hint: Label = _make_label("Hold Left Click + Drag to draw spells:", 11, TEXT_MUTED)
 	vbox.add_child(draw_hint)
 	if basic_hit_charge > 0:
-		var charge_hint: Label = _make_label("Basic hits: +%d charge each" % basic_hit_charge, 11, KEY_ACCENT)
+		var charge_hint: Label = _make_label("Basic hits: +%d POWER each" % basic_hit_charge, 11, KEY_ACCENT)
 		vbox.add_child(charge_hint)
 
 	# 2x2 spell pattern visual grid
@@ -248,10 +248,10 @@ func _build_expanded_panel() -> PanelContainer:
 	grid.add_theme_constant_override(&"v_separation", 6)
 	vbox.add_child(grid)
 
-	var heal_role: String = "Heal (%d charge)" % heal_charge_cost if heal_charge_cost > 0 else "Heal Self"
+	var heal_role: String = "Heal (%d POWER)" % heal_charge_cost if heal_charge_cost > 0 else "Heal Self"
 	grid.add_child(_make_spell_badge(&"horizontal", "Horizontal", "Slash Attack", GLYPH_HORIZONTAL))
 	grid.add_child(_make_spell_badge(&"vertical", "Vertical", "Cleave Attack", GLYPH_VERTICAL))
-	grid.add_child(_make_spell_badge(&"lightning", "Lightning", "Ult (full gauge)", GLYPH_LIGHTNING))
+	grid.add_child(_make_spell_badge(&"lightning", "Lightning", "Ult (full POWER)", GLYPH_LIGHTNING))
 	grid.add_child(_make_spell_badge(&"love", "Heart Loop", heal_role, GLYPH_LOVE))
 
 	return panel
@@ -315,16 +315,16 @@ func _build_minimal_expanded_panel() -> PanelContainer:
 	vbox.add_theme_constant_override(&"separation", 3)
 	margin.add_child(vbox)
 
-	var heal_text: String = "Heart Loop: Heal (%d charge)" % heal_charge_cost if heal_charge_cost > 0 else "Heart Loop: Heal"
+	var heal_text: String = "Heart Loop: Heal (%d POWER)" % heal_charge_cost if heal_charge_cost > 0 else "Heart Loop: Heal"
 	var lines: Array[String] = [
 		"Controls ([H] Resume)" if modal_pause else "Controls ([H] Hide)",
 		"WASD: Move | E: Target | Esc: Pause",
 		"LMB Drag — Horizontal: Slash | Vertical: Cleave",
-		"3-Stroke Zigzag: Lightning Ult (full gauge)",
+		"3-Stroke Zigzag: Lightning Ult (full POWER)",
 		heal_text,
 	]
 	if basic_hit_charge > 0:
-		lines.append("Basic hits: +%d charge each" % basic_hit_charge)
+		lines.append("Basic hits: +%d POWER each" % basic_hit_charge)
 
 	for line_text: String in lines:
 		var lbl: Label = Label.new()

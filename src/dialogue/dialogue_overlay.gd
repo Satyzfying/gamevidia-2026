@@ -131,6 +131,7 @@ func _build_controls() -> void:
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	labels.add_child(_body)
 	_controls = Label.new()
+	_controls.name = &"DialogueControls"
 	_controls.text = "Left Click / Space   ·   Esc to skip"
 	if dismiss_key == KEY_T:
 		_controls.text += "   ·   T dismisses tutorial"

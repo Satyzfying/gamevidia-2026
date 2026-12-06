@@ -146,6 +146,9 @@ var _spell_feedback_label: Label = null
 var _feedback_tween: Tween = null
 var _filled_heart_count: int = 0
 var _is_ult_ready: bool = false
+var _last_ult_current: int = 0
+var _last_ult_max: int = 0
+var _has_ult_state: bool = false
 
 
 func _ready() -> void:
@@ -183,6 +186,11 @@ func _exit_tree() -> void:
 	if _feedback_tween != null and _feedback_tween.is_valid():
 		_feedback_tween.kill()
 	_feedback_tween = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and _has_ult_state:
+		set_ult_display(_last_ult_current, _last_ult_max)
 
 
 ## Connects to a SYS-03 HudBinding node (or compatible controller exposing state_changed())
@@ -278,6 +286,9 @@ func set_hp_display(current_hp: int, max_hp: int) -> void:
 
 
 func set_ult_display(current_ult: int, max_ult: int) -> void:
+	_last_ult_current = current_ult
+	_last_ult_max = max_ult
+	_has_ult_state = true
 	if _ult_value_label == null:
 		return
 
@@ -323,7 +334,7 @@ func set_ult_display(current_ult: int, max_ult: int) -> void:
 		_set_bar_fill_color(_ult_bar, COLOR_ULT_READY if ready else COLOR_ULT_CHARGING)
 
 	if ready:
-		_ult_value_label.text = "%d / %d READY!" % [clamped, max_ult]
+		_ult_value_label.text = tr("%d / %d READY!") % [clamped, max_ult]
 		_set_label_color(_ult_value_label, COLOR_ULT_READY)
 	else:
 		_ult_value_label.text = "%d / %d" % [clamped, max_ult]
