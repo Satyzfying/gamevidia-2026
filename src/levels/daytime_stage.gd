@@ -292,6 +292,8 @@ func _update_wave() -> void:
 		return
 	if _scouts.is_empty():
 		if _wave_timer.is_stopped():
+			if _wave_index == 0 and _tutorial != null:
+				_tutorial.finish_first_wave_practice()
 			_refresh_encounter_notice()
 			_wave_timer.start(WAVE_INTERMISSION_SECONDS)
 		if _tutorial != null:

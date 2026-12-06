@@ -152,6 +152,12 @@ func dismiss() -> void:
 	safety_changed.emit()
 
 
+func finish_first_wave_practice() -> void:
+	# Clearing the practice wave also finishes the safe portion of onboarding.
+	if _step == Step.BASICS:
+		_finish_basics()
+
+
 func _finish_basics() -> void:
 	_step = Step.ADVANCED
 	safety_changed.emit()

@@ -386,6 +386,7 @@ func _run() -> void:
 	session.queue_free()
 	await _frames(3)
 	await _test_on_hit_power_rules()
+	await _test_first_wave_ends_safe_practice()
 	await _test_two_wave_configuration()
 	await _test_tutorial_skip()
 	await _test_optional_advanced()
@@ -716,6 +717,33 @@ func _test_on_hit_power_rules() -> void:
 	await _frames(3)
 
 
+func _test_first_wave_ends_safe_practice() -> void:
+	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var stage: Node = scene.instantiate()
+	root.add_child(stage)
+	_finish_tutorial_intro()
+	var tutorial: Node = stage.get_node(^"Tutorial")
+	var player: Node = stage.get_node(^"Player")
+	var opponents: Node = stage.get_node(^"Opponents")
+	var vertical_stroke: PackedVector2Array = PackedVector2Array([Vector2(560, 255), Vector2(560, 410)])
+	for hit: int in range(4):
+		_expect(bool(tutorial.call(&"blocks_aggression")), "Wave 1 remains safe through early practice hits")
+		_draw_stroke(vertical_stroke)
+		await _frames(3)
+	_expect(opponents.get_child_count() == 0 and player.get(&"ultimate_points") == 60,
+		"Four vertical Basic Attacks clear Wave 1 and earn exactly 60 POWER")
+	_expect(not bool(tutorial.call(&"blocks_aggression")),
+		"Clearing the practice wave releases safety without WASD, E, horizontal or T")
+	await _frames(44)
+	_expect(opponents.get_child_count() == 3, "Wave 2 spawns after the usual intermission")
+	for index: int in range(opponents.get_child_count()):
+		var scout: Node = opponents.get_child(index)
+		_expect(scout.is_physics_processing() and bool(scout.get(&"attacks_enabled")) == (index < 2),
+			"Wave 2 pursues and uses the normal two attack slots after early practice completion")
+	stage.queue_free()
+	await _frames(3)
+
+
 func _test_two_wave_configuration() -> void:
 	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
 	var stage: Node = scene.instantiate()
@@ -733,20 +761,21 @@ func _test_two_wave_configuration() -> void:
 	await _frames(44)
 	_expect(opponents.get_child_count() == 3 and not opponents.has_node(^"Boss")
 		and player.get(&"ultimate_points") == 0, "The two-wave fallback advances after the remaining scout dies without awarding POWER")
-	for scout: Node in opponents.get_children():
-		_expect(not scout.is_physics_processing() and not bool(scout.get(&"attacks_enabled")),
-			"Early wave clear preserves stationary enemies and the safe attack gate")
+	for index: int in range(opponents.get_child_count()):
+		var scout: Node = opponents.get_child(index)
+		_expect(scout.is_physics_processing() and bool(scout.get(&"attacks_enabled")) == (index < 2),
+			"The fallback wave restores movement and the normal attack slots")
 	for child: Node in opponents.get_children():
 		child.call(&"die")
 	await _frames(44)
 	_expect(opponents.get_child_count() == 1 and opponents.has_node(^"Boss")
 		and player.get(&"ultimate_points") == 0, "The fallback spawns the boss once without a third normal wave or kill reward")
 	var boss: Node = opponents.get_node_or_null(^"Boss")
-	_expect(boss != null and not boss.is_physics_processing() and not bool(boss.get(&"attacks_enabled")),
-		"An early boss spawn preserves the safe movement and attack gate")
+	_expect(boss != null and boss.is_physics_processing() and bool(boss.get(&"attacks_enabled")),
+		"The fallback boss moves and attacks after safe practice ends")
 	_key(KEY_T)
 	_expect(boss != null and bool(boss.get(&"attacks_enabled")) and player.get(&"ultimate_points") == 0,
-		"T restores boss attacks without granting POWER")
+		"Dismissing optional guidance leaves boss attacks active without granting POWER")
 	stage.queue_free()
 	await _frames(3)
 
