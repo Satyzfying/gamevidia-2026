@@ -62,6 +62,7 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 | Tombol jeda (`pause_button.png`) | Akbar | `82:258`, `82:344` |
 | Sorotan menu jeda (`pause_menu_highlight.png`) | Akbar | `82:359` |
 | UI dialog pembuka (`dialogue_box_border.png`, `dialogue_nameplate_bg.png`, `dialogue_skip_button.png`, `dialogue_advance_arrow.png`) | Akbar | `150:187`, `150:288`, `150:280`, `150:286` |
+| UI dialog tutorial (`tutorial_bubble_border.png`, `tutorial_bubble_tail.png`) | Akbar | `150:716`, `160:737`, `160:721` (`Dialogue - Tutorial` `150:487`) |
 | Potret dialog pembuka (`dialogue_mascot_idle.png`, `dialogue_okayo_surprised.png`) | Quinta | `56:9` (`150:238`), `105:29` (`150:290`) |
 | Ikon game (`game_icon.png`) | Quinta | `164:233` (`Logo`), `164:232` (`Untitled89_20261206152024 1`) |
 

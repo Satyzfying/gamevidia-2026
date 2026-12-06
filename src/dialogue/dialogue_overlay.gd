@@ -4,9 +4,10 @@ extends CanvasLayer
 ##
 ## Uses Akbar's artist-authored Opening UI (Figma Stage UI -> Dialogue - Opening
 ## 150:2) when presenting the Opening sequence (`reveal_backdrop != null` or
-## explicit `use_artist_dialogue_ui = true`). Reusable dialogue box, brushstroke
-## nameplate, and skip button helpers remain modular for future approved Tutorial
-## and Ending layouts while keeping unfinalized overlays on the native view.
+## explicit `use_artist_dialogue_ui = true`), and Akbar's compact speech-bubble
+## Tutorial UI (Figma Stage UI -> Dialogue - Tutorial 150:487) when
+## `use_tutorial_dialogue_ui = true`. Unfinalized Ending dialogue remains on the
+## native view until confirmed.
 
 signal dismiss_requested()
 
@@ -18,6 +19,8 @@ const BOX_BORDER_TEXTURE: Texture2D = preload("res://assets/sprites/ui/dialogue/
 const NAMEPLATE_TEXTURE: Texture2D = preload("res://assets/sprites/ui/dialogue/dialogue_nameplate_bg.png")
 const SKIP_BUTTON_TEXTURE: Texture2D = preload("res://assets/sprites/ui/dialogue/dialogue_skip_button.png")
 const ADVANCE_ARROW_TEXTURE: Texture2D = preload("res://assets/sprites/ui/dialogue/dialogue_advance_arrow.png")
+const TUTORIAL_BUBBLE_BORDER_TEXTURE: Texture2D = preload("res://assets/sprites/ui/dialogue/tutorial_bubble_border.png")
+const TUTORIAL_BUBBLE_TAIL_TEXTURE: Texture2D = preload("res://assets/sprites/ui/dialogue/tutorial_bubble_tail.png")
 const MASCOT_IDLE_PORTRAIT: Texture2D = preload("res://assets/sprites/ui/dialogue/dialogue_mascot_idle.png")
 const MASCOT_HAPPY_PORTRAIT: Texture2D = preload("res://assets/sprites/ui/outcome_mascot_victory.png")
 const OKAYO_SURPRISED_PORTRAIT: Texture2D = preload("res://assets/sprites/ui/dialogue/dialogue_okayo_surprised.png")
@@ -27,7 +30,18 @@ const SPEAKER_FONT: Font = preload("res://assets/fonts/Kavoon-Regular.ttf")
 const DARK_BOX_FILL: Color = Color(1.0, 1.0, 1.0, 0.11)
 const BRIGHT_BOX_FILL: Color = Color(7.0 / 255.0, 6.0 / 255.0, 7.0 / 255.0, 0.78)
 const SPEAKER_TEXT_COLOR: Color = Color(116.0 / 255.0, 32.0 / 255.0, 32.0 / 255.0, 1.0)
+const TUTORIAL_SPEAKER_KURONEKO_COLOR: Color = Color(234.0 / 255.0, 162.0 / 255.0, 115.0 / 255.0, 1.0)
+const TUTORIAL_SPEAKER_OKAYO_COLOR: Color = Color(189.0 / 255.0, 240.0 / 255.0, 68.0 / 255.0, 1.0)
 const CONTROLS_TEXT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.72)
+
+const TUTORIAL_MODAL_WIDTH: float = 500.0
+const TUTORIAL_MODAL_MIN_HEIGHT: float = 114.0
+const TUTORIAL_MODAL_LEFT: float = 230.0
+const TUTORIAL_MODAL_TOP: float = 148.0
+const TUTORIAL_CAPTION_WIDTH: float = 520.0
+const TUTORIAL_CAPTION_TOP: float = 140.0
+const TUTORIAL_TAIL_KURONEKO_X: float = 120.0
+const TUTORIAL_TAIL_OKAYO_X: float = 56.0
 
 # Exact Figma 1920x1080 -> 1280x720 (x 2/3) portrait staging rects from Opening 4/5/6-8.
 const KURONEKO_CENTER_IDLE_RECT: Rect2 = Rect2(339.8, 68.9, 627.2, 627.2)
@@ -50,6 +64,7 @@ const ARROW_BOB_HALF_DURATION: float = 0.65
 			_controls.visible = value
 			_layout_controls()
 @export var use_artist_dialogue_ui: bool = false
+@export var use_tutorial_dialogue_ui: bool = false
 var dismiss_key: Key = KEY_NONE
 var reveal_backdrop: Texture2D
 var reveal_line_index: int = 0
@@ -70,9 +85,14 @@ var _dialogue_box: Control
 var _dialogue_fill: Panel
 var _dialogue_fill_style: StyleBoxFlat
 var _dialogue_frame: TextureRect
+var _tutorial_bubble: PanelContainer
+var _tutorial_frame: NinePatchRect
+var _tutorial_tail: TextureRect
+var _tutorial_footer: HBoxContainer
 var _nameplate: Control
 var _advance_indicator: TextureRect
 var _artist_ui_active: bool = false
+var _tutorial_ui_active: bool = false
 var _portrait_stage: int = 0
 var _portrait_tween: Tween
 var _arrow_tween: Tween
@@ -86,14 +106,17 @@ var _skip_armed: bool = false
 
 func _ready() -> void:
 	layer = MODAL_LAYER if blocks_input else CAPTION_LAYER
-	_artist_ui_active = use_artist_dialogue_ui or reveal_backdrop != null
+	_tutorial_ui_active = use_tutorial_dialogue_ui and reveal_backdrop == null and not use_artist_dialogue_ui
+	_artist_ui_active = not _tutorial_ui_active and (use_artist_dialogue_ui or reveal_backdrop != null)
 	_preference = get_node("/root/Localization") as LanguagePreference
 	_preference.language_changed.connect(_on_language_changed)
 	sequence.line_changed.connect(_show_line)
 	sequence.sequence_completed.connect(_on_completed)
 	if reveal_backdrop != null:
 		_build_backdrop()
-	if _artist_ui_active:
+	if _tutorial_ui_active:
+		_build_tutorial_controls()
+	elif _artist_ui_active:
 		if reveal_backdrop != null:
 			_build_opening_portraits()
 		_build_artist_controls()
@@ -252,6 +275,151 @@ func _build_artist_controls() -> void:
 	_build_skip_button()
 	_build_artist_dialogue_box()
 	_build_artist_nameplate()
+	_layout_controls()
+
+
+func _build_tutorial_controls() -> void:
+	_build_skip_button()
+	if _skip_button != null:
+		# Place SkipButton left of PauseButton (x=1180..1252, y=100..172) and below
+		# TargetPanel (y=14..91) matching Akbar's Tutorial top-right layout without overlap.
+		_skip_button.offset_left = -174.0
+		_skip_button.offset_right = -110.0
+		_skip_button.offset_top = 104.0
+		_skip_button.offset_bottom = 168.0
+
+	_dialogue_fill_style = StyleBoxFlat.new()
+	_dialogue_fill_style.bg_color = BRIGHT_BOX_FILL
+	_dialogue_fill_style.set_corner_radius_all(13)
+	_dialogue_fill_style.content_margin_left = 0.0
+	_dialogue_fill_style.content_margin_right = 0.0
+	_dialogue_fill_style.content_margin_top = 0.0
+	_dialogue_fill_style.content_margin_bottom = 0.0
+
+	_tutorial_bubble = PanelContainer.new()
+	_tutorial_bubble.name = &"DialogueBox"
+	_tutorial_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_bubble.focus_mode = Control.FOCUS_NONE
+	_tutorial_bubble.add_theme_stylebox_override(&"panel", _dialogue_fill_style)
+	add_child(_tutorial_bubble)
+	_dialogue_box = _tutorial_bubble
+
+	var padding: MarginContainer = MarginContainer.new()
+	padding.name = &"DialogueContent"
+	padding.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	padding.focus_mode = Control.FOCUS_NONE
+	padding.add_theme_constant_override(&"margin_left", 24)
+	padding.add_theme_constant_override(&"margin_right", 24)
+	padding.add_theme_constant_override(&"margin_top", 14)
+	padding.add_theme_constant_override(&"margin_bottom", 14)
+	_tutorial_bubble.add_child(padding)
+
+	var content_vbox: VBoxContainer = VBoxContainer.new()
+	content_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content_vbox.focus_mode = Control.FOCUS_NONE
+	content_vbox.add_theme_constant_override(&"separation", 5)
+	padding.add_child(content_vbox)
+
+	_speaker = Label.new()
+	_speaker.name = &"Speaker"
+	_speaker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speaker.focus_mode = Control.FOCUS_NONE
+	_speaker.add_theme_font_override(&"font", BODY_FONT)
+	_speaker.add_theme_font_size_override(&"font_size", 13)
+	_speaker.add_theme_color_override(&"font_color", TUTORIAL_SPEAKER_KURONEKO_COLOR)
+	content_vbox.add_child(_speaker)
+
+	_body = Label.new()
+	_body.name = &"DialogueText"
+	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_body.focus_mode = Control.FOCUS_NONE
+	_body.add_theme_font_override(&"font", BODY_FONT)
+	_body.add_theme_font_size_override(&"font_size", 16)
+	_body.add_theme_color_override(&"font_color", Color.WHITE)
+	content_vbox.add_child(_body)
+
+	_tutorial_footer = HBoxContainer.new()
+	_tutorial_footer.name = &"DialogueFooter"
+	_tutorial_footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_footer.focus_mode = Control.FOCUS_NONE
+	_tutorial_footer.alignment = BoxContainer.ALIGNMENT_END
+	_tutorial_footer.add_theme_constant_override(&"separation", 10)
+	content_vbox.add_child(_tutorial_footer)
+
+	_controls = Label.new()
+	_controls.name = &"DialogueControls"
+	_controls.text = "Left Click / Space   ·   Esc to skip"
+	if dismiss_key == KEY_T:
+		_controls.text += "   ·   T dismisses tutorial"
+	_controls.visible = blocks_input
+	_controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_controls.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_controls.focus_mode = Control.FOCUS_NONE
+	_controls.add_theme_font_override(&"font", BODY_FONT)
+	_controls.add_theme_font_size_override(&"font_size", 11)
+	_controls.add_theme_color_override(&"font_color", CONTROLS_TEXT_COLOR)
+	_tutorial_footer.add_child(_controls)
+
+	_advance_indicator = TextureRect.new()
+	_advance_indicator.name = &"AdvanceIndicator"
+	_advance_indicator.texture = ADVANCE_ARROW_TEXTURE
+	_advance_indicator.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_advance_indicator.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_advance_indicator.custom_minimum_size = Vector2(20.0, 17.0)
+	_advance_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_advance_indicator.focus_mode = Control.FOCUS_NONE
+	_advance_indicator.offset_transform_enabled = true
+	_advance_indicator.visible = blocks_input
+	_tutorial_footer.add_child(_advance_indicator)
+
+	# Non-container chrome layer positioned over _tutorial_bubble so PanelContainer
+	# auto-height never fights the rough-brush NinePatchRect frame or speech tail.
+	var chrome: Control = Control.new()
+	chrome.name = &"TutorialBubbleChrome"
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.focus_mode = Control.FOCUS_NONE
+	chrome.top_level = false
+	_tutorial_bubble.add_child(chrome)
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_tutorial_frame = NinePatchRect.new()
+	_tutorial_frame.name = &"DialogueFrame"
+	_tutorial_frame.texture = TUTORIAL_BUBBLE_BORDER_TEXTURE
+	_tutorial_frame.patch_margin_left = 26
+	_tutorial_frame.patch_margin_right = 26
+	_tutorial_frame.patch_margin_top = 24
+	_tutorial_frame.patch_margin_bottom = 24
+	_tutorial_frame.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_STRETCH
+	_tutorial_frame.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_STRETCH
+	_tutorial_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_frame.focus_mode = Control.FOCUS_NONE
+	chrome.add_child(_tutorial_frame)
+	_tutorial_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_tutorial_frame.offset_left = -5.0
+	_tutorial_frame.offset_top = -5.0
+	_tutorial_frame.offset_right = 5.0
+	_tutorial_frame.offset_bottom = 5.0
+
+	_tutorial_tail = TextureRect.new()
+	_tutorial_tail.name = &"DialogueTail"
+	_tutorial_tail.texture = TUTORIAL_BUBBLE_TAIL_TEXTURE
+	_tutorial_tail.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tutorial_tail.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_tutorial_tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_tail.focus_mode = Control.FOCUS_NONE
+	_tutorial_tail.anchor_left = 0.0
+	_tutorial_tail.anchor_right = 0.0
+	_tutorial_tail.anchor_top = 1.0
+	_tutorial_tail.anchor_bottom = 1.0
+	_tutorial_tail.offset_left = TUTORIAL_TAIL_KURONEKO_X
+	_tutorial_tail.offset_right = TUTORIAL_TAIL_KURONEKO_X + 36.0
+	_tutorial_tail.offset_top = -3.0
+	_tutorial_tail.offset_bottom = 26.0
+	chrome.add_child(_tutorial_tail)
+
 	_layout_controls()
 
 
@@ -444,6 +612,50 @@ func _build_native_controls() -> void:
 
 
 func _layout_controls() -> void:
+	if _tutorial_ui_active:
+		if _skip_button != null:
+			_skip_button.visible = blocks_input
+		if _tutorial_footer != null:
+			_tutorial_footer.visible = blocks_input
+		if _advance_indicator != null:
+			_advance_indicator.visible = blocks_input
+		if _tutorial_tail != null:
+			_tutorial_tail.visible = blocks_input
+		if _body != null:
+			_body.add_theme_font_size_override(&"font_size", 16 if blocks_input else 15)
+		if _tutorial_bubble != null:
+			if blocks_input:
+				# RA-04 fix: Floating speech bubble above Okayo & Kuroneko spawn, leaving
+				# bottom POWER gauge (y=550..684), [H] Controls, and all top HUD unobstructed.
+				_tutorial_bubble.anchor_left = 0.0
+				_tutorial_bubble.anchor_right = 0.0
+				_tutorial_bubble.anchor_top = 0.0
+				_tutorial_bubble.anchor_bottom = 0.0
+				_tutorial_bubble.grow_horizontal = Control.GROW_DIRECTION_END
+				_tutorial_bubble.grow_vertical = Control.GROW_DIRECTION_END
+				_tutorial_bubble.custom_minimum_size = Vector2(TUTORIAL_MODAL_WIDTH, TUTORIAL_MODAL_MIN_HEIGHT)
+				_tutorial_bubble.offset_left = TUTORIAL_MODAL_LEFT
+				_tutorial_bubble.offset_right = TUTORIAL_MODAL_LEFT + TUTORIAL_MODAL_WIDTH
+				_tutorial_bubble.offset_top = TUTORIAL_MODAL_TOP
+				_tutorial_bubble.offset_bottom = TUTORIAL_MODAL_TOP + TUTORIAL_MODAL_MIN_HEIGHT
+			else:
+				# RA-03 fix: Compact centered combat caption strictly below Hearts (y<=114),
+				# HP bar (y<=135), EncounterNotice, SpellNotice, and TutorialHint (y<=128).
+				var half_w: float = TUTORIAL_CAPTION_WIDTH * 0.5
+				_tutorial_bubble.anchor_left = 0.5
+				_tutorial_bubble.anchor_right = 0.5
+				_tutorial_bubble.anchor_top = 0.0
+				_tutorial_bubble.anchor_bottom = 0.0
+				_tutorial_bubble.grow_horizontal = Control.GROW_DIRECTION_BOTH
+				_tutorial_bubble.grow_vertical = Control.GROW_DIRECTION_END
+				_tutorial_bubble.custom_minimum_size = Vector2(TUTORIAL_CAPTION_WIDTH, 0.0)
+				_tutorial_bubble.offset_left = -half_w
+				_tutorial_bubble.offset_right = half_w
+				_tutorial_bubble.offset_top = TUTORIAL_CAPTION_TOP
+				_tutorial_bubble.offset_bottom = TUTORIAL_CAPTION_TOP
+			_sync_tutorial_bubble_size()
+		return
+
 	if _artist_ui_active:
 		if _skip_button != null:
 			_skip_button.visible = blocks_input
@@ -654,6 +866,52 @@ func _on_language_changed(_language: StringName) -> void:
 	if _line != null:
 		_speaker.text = _line.speaker
 		_body.text = _line.localized_text(_preference)
+		if _tutorial_ui_active:
+			_update_tutorial_speaker_visual(_line.speaker)
+			_sync_tutorial_bubble_size()
+
+
+func _update_tutorial_speaker_visual(speaker_name: String) -> void:
+	var is_okayo: bool = speaker_name == "Okayo"
+	if _speaker != null:
+		_speaker.add_theme_color_override(
+			&"font_color",
+			TUTORIAL_SPEAKER_OKAYO_COLOR if is_okayo else TUTORIAL_SPEAKER_KURONEKO_COLOR
+		)
+	if _tutorial_tail != null:
+		var tail_x: float = TUTORIAL_TAIL_OKAYO_X if is_okayo else TUTORIAL_TAIL_KURONEKO_X
+		_tutorial_tail.offset_left = tail_x
+		_tutorial_tail.offset_right = tail_x + 36.0
+
+
+func _sync_tutorial_bubble_size() -> void:
+	if _tutorial_bubble == null:
+		return
+	var target_w: float = TUTORIAL_MODAL_WIDTH if blocks_input else TUTORIAL_CAPTION_WIDTH
+	var min_h: float = TUTORIAL_MODAL_MIN_HEIGHT if blocks_input else 0.0
+	_tutorial_bubble.custom_minimum_size = Vector2(target_w, min_h)
+	_tutorial_bubble.size = Vector2(target_w, min_h)
+	call_deferred(&"_deferred_fit_tutorial_bubble")
+
+
+func _deferred_fit_tutorial_bubble() -> void:
+	if _tutorial_bubble == null or not is_instance_valid(_tutorial_bubble):
+		return
+	var target_w: float = TUTORIAL_MODAL_WIDTH if blocks_input else TUTORIAL_CAPTION_WIDTH
+	var min_sz: Vector2 = _tutorial_bubble.get_combined_minimum_size()
+	var target_h: float = maxf(min_sz.y, TUTORIAL_MODAL_MIN_HEIGHT if blocks_input else 0.0)
+	_tutorial_bubble.size = Vector2(target_w, target_h)
+	if blocks_input:
+		_tutorial_bubble.offset_left = TUTORIAL_MODAL_LEFT
+		_tutorial_bubble.offset_right = TUTORIAL_MODAL_LEFT + target_w
+		_tutorial_bubble.offset_top = TUTORIAL_MODAL_TOP
+		_tutorial_bubble.offset_bottom = TUTORIAL_MODAL_TOP + target_h
+	else:
+		var half_w: float = target_w * 0.5
+		_tutorial_bubble.offset_left = -half_w
+		_tutorial_bubble.offset_right = half_w
+		_tutorial_bubble.offset_top = TUTORIAL_CAPTION_TOP
+		_tutorial_bubble.offset_bottom = TUTORIAL_CAPTION_TOP + target_h
 
 
 func _on_completed(_skipped: bool) -> void:
