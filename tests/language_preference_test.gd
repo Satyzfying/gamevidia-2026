@@ -125,11 +125,11 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	var dialogue_text: Label = opening.find_child("DialogueText", true, false) as Label
 	var opening_controls: Label = opening.find_child("DialogueControls", true, false) as Label
 	opening.sequence.advance()
-	_expect(dialogue_text != null and dialogue_text.text == "Okayo, wake up!"
+	_expect(dialogue_text != null and dialogue_text.text == "Felice, wake up!"
 		and preference.get_language() == &"en", "The authored English opening uses the saved preference")
 	_check_label(opening_controls, "Left Click / Space   ·   Esc to skip")
 	preference.set_language(&"id")
-	_expect(dialogue_text != null and dialogue_text.text == "Okayo, bangun!",
+	_expect(dialogue_text != null and dialogue_text.text == "Felice, bangun!",
 		"Changing locale refreshes the current line with the original Indonesian")
 	_check_label(opening_controls, "Klik Kiri / Spasi   ·   Esc lewati")
 	preference.set_language(&"en")
@@ -262,6 +262,60 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	# Let the headless audio driver release stopped menu and outcome cues.
 	await create_timer(0.25).timeout
 	_expect(not paused, "Session exit releases the guide-owned pause")
+	await _test_ending_dialogue_localization(preference)
+
+
+func _test_ending_dialogue_localization(preference: LanguagePreference) -> void:
+	var ending: DialogueOverlay = DialogueOverlay.new()
+	ending.name = &"EndingDialogue"
+	root.add_child(ending)
+	await process_frame
+	preference.set_language(&"en")
+	ending.start(DaytimeStory.ending_lines())
+	await process_frame
+	var box: Control = ending.find_child("DialogueBox", true, false) as Control
+	var frame: Control = ending.find_child("DialogueFrame", true, false) as Control
+	var nameplate: Control = ending.find_child("Nameplate", true, false) as Control
+	var skip_btn: Control = ending.find_child("SkipButton", true, false) as Control
+	var speaker: Label = ending.find_child("Speaker", true, false) as Label
+	var body: Label = ending.find_child("DialogueText", true, false) as Label
+	var controls: Label = ending.find_child("DialogueControls", true, false) as Label
+	_expect(box != null and frame != null and nameplate != null and skip_btn != null
+		and ending.get_node_or_null(^"PortraitLayer") == null and ending.get_node_or_null(^"PaintedWorld") == null,
+		"BATCH-DIALOGUE-03: Ending reuses Opening artist UI without duplicate portraits or opaque backdrop")
+	_expect(speaker != null and speaker.text == "Kuroneko" and body != null and body.text == "WE DID IT!!",
+		"Ending starts on Kuroneko's English celebration line")
+	var left_nameplate_x: float = nameplate.get_global_rect().position.x if nameplate != null else 0.0
+	_check_label(controls, "Left Click / Space   ·   Esc to skip")
+	ending.sequence.advance()
+	await process_frame
+	_expect(speaker != null and speaker.text == "Felice" and body != null and body.text == "YEAH WE DID IT!!",
+		"BATCH-DIALOGUE-03: Ending speaker uses official name Felice")
+	var right_nameplate_x: float = nameplate.get_global_rect().position.x if nameplate != null else 0.0
+	_expect(right_nameplate_x > left_nameplate_x + 400.0,
+		"BATCH-DIALOGUE-03: Felice nameplate moves cleanly to the right side under Felice")
+	ending.sequence.advance()
+	await process_frame
+	_expect(body != null and "Felice" in body.text and not ("Okayo" in body.text),
+		"BATCH-DIALOGUE-03: English Ending body references Felice")
+	preference.set_language(&"id")
+	await process_frame
+	_expect(body != null and "Felice" in body.text and not ("Okayo" in body.text)
+		and body.get_visible_line_count() >= body.get_line_count(),
+		"BATCH-DIALOGUE-03: Indonesian Ending body references Felice and wraps without clipping")
+	_check_label(controls, "Klik Kiri / Spasi   ·   Esc lewati")
+	ending.sequence.advance()
+	ending.sequence.advance()
+	await process_frame
+	_expect(body != null and body.get_visible_line_count() >= body.get_line_count(),
+		"BATCH-DIALOGUE-03: Longest Indonesian Ending line wraps cleanly inside Opening box")
+	preference.set_language(&"en")
+	await process_frame
+	_expect(body != null and body.get_visible_line_count() >= body.get_line_count(),
+		"BATCH-DIALOGUE-03: Longest English Ending line wraps cleanly inside Opening box")
+	ending.sequence.skip()
+	ending.queue_free()
+	await process_frame
 
 
 func _find_label(parent: Node, text: String) -> Label:

@@ -595,7 +595,7 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(split_hero != null and split_hero.is_visible_in_tree()
 		and split_mascot != null and split_mascot.is_visible_in_tree()
 		and split_panel != null and not split_panel.visible,
-		"MOTION-FIX-01 MT-01/MT-03: Okayo and Kuroneko remain visible with easel hidden during Ending hold")
+		"MOTION-FIX-01 MT-01/MT-03: Felice and Kuroneko remain visible with easel hidden during Ending hold")
 	split_screen.set_navigation_blocked(false)
 	await process_frame
 	_assert(split_screen.is_post_ending_playing() and not split_screen.is_navigation_ready()

@@ -358,22 +358,54 @@ func _run() -> void:
 	var ending_text: Label = ending.find_child("DialogueText", true, false) as Label
 	_expect(ending.sequence.is_active() and ending_text.text == "WE DID IT!!",
 		"Inherited Escape and mouse releases do not skip or advance the ending")
+	var ending_speaker: Label = ending.find_child("Speaker", true, false) as Label
+	var ending_nameplate: Control = ending.find_child("Nameplate", true, false) as Control
+	var ending_skip_btn: Control = ending.find_child("SkipButton", true, false) as Control
+	var ending_frame: Control = ending.find_child("DialogueFrame", true, false) as Control
+	var ending_arrow: Control = ending.find_child("AdvanceIndicator", true, false) as Control
+	_expect(ending_frame != null and ending_nameplate != null and ending_skip_btn != null
+		and ending_skip_btn.is_visible_in_tree() and ending_arrow != null and ending_arrow.is_visible_in_tree()
+		and ending.get_node_or_null(^"PortraitLayer") == null and ending.get_node_or_null(^"PaintedWorld") == null,
+		"BATCH-DIALOGUE-03: Ending reuses Opening artist UI components without duplicating portraits or backdrop")
+	var kuroneko_plate_x: float = ending_nameplate.get_global_rect().position.x if ending_nameplate != null else 0.0
 	_mouse(true)
 	_mouse(false)
-	_expect(ending_text.text == "YEAH WE DID IT!!", "A fresh click still advances Ending dialogue")
+	_expect(ending_speaker != null and ending_speaker.text == "Felice" and ending_text.text == "YEAH WE DID IT!!",
+		"A fresh click advances Ending dialogue to Felice")
+	var felice_plate_x: float = ending_nameplate.get_global_rect().position.x if ending_nameplate != null else 0.0
+	_expect(felice_plate_x > kuroneko_plate_x + 400.0,
+		"BATCH-DIALOGUE-03: Felice nameplate sits on the right side matching Closing - 3")
 	var restart: Button = victory.find_child("RestartButton", true, false) as Button
-	var hero_actor: Control = victory.find_child("OutcomeHeroActor", true, false) as Control
-	var mascot_actor: Control = victory.find_child("OutcomeMascotActor", true, false) as Control
+	var hero_actor: TextureRect = victory.find_child("OutcomeHeroActor", true, false) as TextureRect
+	var mascot_actor: TextureRect = victory.find_child("OutcomeMascotActor", true, false) as TextureRect
 	var highlight_rect: Control = victory.find_child("OutcomeButtonHighlight", true, false) as Control
 	_expect(hero_actor != null and hero_actor.is_visible_in_tree()
 		and mascot_actor != null and mascot_actor.is_visible_in_tree(),
-		"MOTION-FIX-01 MT-03: Okayo and Kuroneko remain visible during Ending dialogue")
+		"MOTION-FIX-01 MT-03: Felice and Kuroneko remain visible during Ending dialogue")
+	_expect(hero_actor != null and hero_actor.texture == OutcomeScreen.DEFAULT_VICTORY_PLAYER_TEXTURE
+		and mascot_actor != null and mascot_actor.texture == OutcomeScreen.DEFAULT_VICTORY_MASCOT_TEXTURE,
+		"BATCH-DIALOGUE-03: Joyful Victory expressions persist through celebration Lines 0-1")
+	_mouse(true)
+	_mouse(false)
+	await _frames(2)
+	_expect(ending_speaker != null and ending_speaker.text == "Kuroneko" and "Felice" in ending_text.text
+		and hero_actor != null and hero_actor.texture == OutcomeScreen.DEFAULT_CLOSING_PLAYER_TEXTURE
+		and mascot_actor != null and mascot_actor.texture == OutcomeScreen.DEFAULT_CLOSING_MASCOT_TEXTURE,
+		"BATCH-DIALOGUE-03: Line 2 switches cleanly to artist Closing warm expressions and names Felice")
 	_expect(restart != null and not restart.is_visible_in_tree()
 		and highlight_rect != null and not highlight_rect.visible,
 		"MOTION-FIX-01 MT-01/MT-05: Easel and highlight remain hidden during ending dialogue")
 	if restart != null:
 		restart.pressed.emit()
-	_skip_dialogue()
+	if ending_skip_btn != null:
+		var skip_center: Vector2 = ending_skip_btn.get_global_rect().get_center()
+		_easel_mouse(true, skip_center)
+		_easel_mouse(false, Vector2(640.0, 360.0))
+		_expect(ending.sequence.is_active(), "Dragging off Ending SkipButton cancels skip cleanly")
+		_easel_mouse(true, skip_center)
+		_easel_mouse(false, skip_center)
+	else:
+		_skip_dialogue()
 	await _frames(2)
 	_expect(_screen(session) == victory and victory.get_node_or_null(^"EndingDialogue") == null
 		and bool(victory.call(&"is_post_ending_playing")) and restart != null and not restart.is_visible_in_tree()
@@ -972,8 +1004,10 @@ func _test_optional_advanced() -> void:
 	_draw_stroke(PackedVector2Array([
 		Vector2(550, 565), Vector2(605, 465), Vector2(545, 465), Vector2(600, 365),
 	]))
-	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 6 and caption.text == "...!!",
-		"A real bottom-to-top Lightning gesture during the non-blocking caption resolves and shows Okayo's reaction")
+	var tutorial_speaker: Label = overlay.find_child("Speaker", true, false) as Label
+	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 6
+		and caption.text == "...!!" and tutorial_speaker != null and tutorial_speaker.text == "Felice",
+		"A real bottom-to-top Lightning gesture during the non-blocking caption resolves and shows Felice's reaction")
 	overlay.sequence.advance()
 	_expect(caption.text.begins_with("That's ULTIMATE") and not ("HEART" in caption.text),
 		"Kuroneko celebrates Ultimate without prematurely triggering healing guidance while undamaged")
@@ -1218,17 +1252,17 @@ func _finish_opening(session: Node, skip: bool) -> void:
 	var casts_before: int = _cast_count
 	_mouse(false)
 	_key(KEY_SPACE, true)
-	_expect(not world.visible and speaker.text == "???" and body.text == "Okayo...",
+	_expect(not world.visible and speaker.text == "???" and body.text == "Felice...",
 		"Opening starts dark and ignores an inherited release and a held-key echo")
 	_mouse(true)
 	_extend()
-	_expect(body.text == "Okayo...", "A held click does not advance until released")
+	_expect(body.text == "Felice...", "A held click does not advance until released")
 	_mouse(false)
-	_expect(not world.visible and body.text == "Okayo, wake up!", "Left click advances one dark-screen line")
+	_expect(not world.visible and body.text == "Felice, wake up!", "Left click advances one dark-screen line")
 	_key(KEY_SPACE)
 	_key(KEY_SPACE, true)
 	_key(KEY_SPACE, false, false)
-	_expect(world.visible and body.text == "Okayo, finally, you woke up!" and speaker.text == "???",
+	_expect(world.visible and body.text == "Felice, finally, you woke up!" and speaker.text == "???",
 		"Space advances exactly once and reveals the painted world")
 	for index: int in range(6):
 		_key(KEY_SPACE)

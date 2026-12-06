@@ -10,9 +10,9 @@ func _initialize() -> void:
 func _run() -> void:
 	var preference: LanguagePreference = root.get_node(^"Localization") as LanguagePreference
 	var line: DialogueLine = DialogueLine.new()
-	line.text_id = "Okayo..."
+	line.text_id = "Felice..."
 	_expect(preference.get_language() == LanguagePreference.ENGLISH, "English is the default")
-	_expect(line.localized_text(preference) == "Okayo...", "Empty English uses the original ID")
+	_expect(line.localized_text(preference) == "Felice...", "Empty English uses the original ID")
 	line.text_en = "English fixture"
 	_expect(line.localized_text(preference) == line.text_en, "English data replaces the fallback")
 

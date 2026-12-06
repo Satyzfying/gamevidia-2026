@@ -2,12 +2,12 @@ class_name DialogueOverlay
 extends CanvasLayer
 ## View for a DialogueSequence.
 ##
-## Uses Akbar's artist-authored Opening UI (Figma Stage UI -> Dialogue - Opening
-## 150:2) when presenting the Opening sequence (`reveal_backdrop != null` or
-## explicit `use_artist_dialogue_ui = true`), and Akbar's compact speech-bubble
-## Tutorial UI (Figma Stage UI -> Dialogue - Tutorial 150:487) when
-## `use_tutorial_dialogue_ui = true`. Unfinalized Ending dialogue remains on the
-## native view until confirmed.
+## Uses Akbar's artist-authored Opening/Closing UI (Figma Stage UI -> Dialogue -
+## Opening 150:2 and Dialogue - Closing 160:1417) when presenting Opening
+## (`reveal_backdrop != null`), Ending (`name == &"EndingDialogue"`), or explicit
+## `use_artist_dialogue_ui = true`, and Akbar's compact speech-bubble Tutorial UI
+## (Figma Stage UI -> Dialogue - Tutorial 150:487) when
+## `use_tutorial_dialogue_ui = true`.
 
 signal dismiss_requested()
 
@@ -42,6 +42,21 @@ const TUTORIAL_CAPTION_WIDTH: float = 520.0
 const TUTORIAL_CAPTION_TOP: float = 140.0
 const TUTORIAL_TAIL_KURONEKO_X: float = 120.0
 const TUTORIAL_TAIL_OKAYO_X: float = 56.0
+
+# Figma 1920x1080 -> 1280x720 (x 2/3) brushstroke nameplate slots (Opening 150:2 & Closing 160:1417).
+const NAMEPLATE_LEFT_OFFSET_LEFT: float = -509.0
+const NAMEPLATE_LEFT_OFFSET_RIGHT: float = -235.0
+const NAMEPLATE_LEFT_OFFSET_TOP: float = -242.0
+const NAMEPLATE_LEFT_OFFSET_BOTTOM: float = -188.0
+const NAMEPLATE_LEFT_ROTATION_DEG: float = -3.6
+const NAMEPLATE_LEFT_SPEAKER_POS: Vector2 = Vector2(36.0, 8.0)
+
+const NAMEPLATE_RIGHT_OFFSET_LEFT: float = 266.0
+const NAMEPLATE_RIGHT_OFFSET_RIGHT: float = 540.0
+const NAMEPLATE_RIGHT_OFFSET_TOP: float = -236.0
+const NAMEPLATE_RIGHT_OFFSET_BOTTOM: float = -182.0
+const NAMEPLATE_RIGHT_ROTATION_DEG: float = 6.5
+const NAMEPLATE_RIGHT_SPEAKER_POS: Vector2 = Vector2(44.0, 8.0)
 
 # Exact Figma 1920x1080 -> 1280x720 (x 2/3) portrait staging rects from Opening 4/5/6-8.
 const KURONEKO_CENTER_IDLE_RECT: Rect2 = Rect2(339.8, 68.9, 627.2, 627.2)
@@ -107,7 +122,9 @@ var _skip_armed: bool = false
 func _ready() -> void:
 	layer = MODAL_LAYER if blocks_input else CAPTION_LAYER
 	_tutorial_ui_active = use_tutorial_dialogue_ui and reveal_backdrop == null and not use_artist_dialogue_ui
-	_artist_ui_active = not _tutorial_ui_active and (use_artist_dialogue_ui or reveal_backdrop != null)
+	_artist_ui_active = not _tutorial_ui_active and (
+		use_artist_dialogue_ui or reveal_backdrop != null or name == &"EndingDialogue"
+	)
 	_preference = get_node("/root/Localization") as LanguagePreference
 	_preference.language_changed.connect(_on_language_changed)
 	sequence.line_changed.connect(_show_line)
@@ -165,9 +182,13 @@ func _input(event: InputEvent) -> void:
 			var over_skip: bool = _is_point_in_skip_button(mouse_event.position)
 			_set_skip_button_hovered(over_skip)
 			if mouse_event.pressed:
-				if not mouse_event.double_click:
-					_skip_button_armed = over_skip
-					_mouse_armed = not over_skip
+				if over_skip:
+					_skip_button_armed = true
+					_mouse_armed = false
+					_update_skip_button_visual()
+				elif not mouse_event.double_click:
+					_skip_button_armed = false
+					_mouse_armed = true
 					_update_skip_button_visual()
 			else:
 				if _skip_button_armed:
@@ -436,7 +457,7 @@ func _build_skip_button() -> void:
 	_skip_button.anchor_top = 0.0
 	_skip_button.anchor_bottom = 0.0
 	# Matches Akbar's 112x112 top-right action slot at 1920x1080 -> 75x75 at 1280x720.
-	# Pause Button is intentionally omitted during Opening because Opening is non-pausable.
+	# Pause Button is intentionally omitted during Opening/Ending because neither is pausable.
 	_skip_button.offset_left = -116.0
 	_skip_button.offset_right = -41.0
 	_skip_button.offset_top = 45.0
@@ -549,6 +570,7 @@ func _build_artist_nameplate() -> void:
 	_nameplate.name = &"Nameplate"
 	_nameplate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_nameplate.focus_mode = Control.FOCUS_NONE
+	_nameplate.pivot_offset_ratio = Vector2(0.5, 0.5)
 	add_child(_nameplate)
 
 	var brush: TextureRect = TextureRect.new()
@@ -559,7 +581,6 @@ func _build_artist_nameplate() -> void:
 	brush.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	brush.focus_mode = Control.FOCUS_NONE
 	brush.pivot_offset_ratio = Vector2(0.5, 0.5)
-	brush.rotation_degrees = -3.6
 	_nameplate.add_child(brush)
 	brush.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -567,9 +588,8 @@ func _build_artist_nameplate() -> void:
 	_speaker.name = &"Speaker"
 	_speaker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_speaker.focus_mode = Control.FOCUS_NONE
-	_speaker.position = Vector2(36.0, 8.0)
+	_speaker.position = NAMEPLATE_LEFT_SPEAKER_POS
 	_speaker.size = Vector2(214.0, 38.0)
-	_speaker.rotation_degrees = -3.15
 	_speaker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_speaker.add_theme_font_override(&"font", SPEAKER_FONT)
 	_speaker.add_theme_font_size_override(&"font_size", 24)
@@ -672,15 +692,7 @@ func _layout_controls() -> void:
 			_dialogue_box.offset_top = -204.0
 			_dialogue_box.offset_bottom = -46.0
 		if _nameplate != null:
-			# Figma 1920x1080 Frame 5 (196, 725, 395.4x59.6) -> 1280x720 (131, 478, 274x54).
-			_nameplate.anchor_left = 0.5
-			_nameplate.anchor_right = 0.5
-			_nameplate.anchor_top = 1.0
-			_nameplate.anchor_bottom = 1.0
-			_nameplate.offset_left = -509.0
-			_nameplate.offset_right = -235.0
-			_nameplate.offset_top = -242.0
-			_nameplate.offset_bottom = -188.0
+			_update_artist_nameplate_side(_line.speaker if _line != null else "")
 		return
 
 	if _margins == null:
@@ -869,10 +881,42 @@ func _on_language_changed(_language: StringName) -> void:
 		if _tutorial_ui_active:
 			_update_tutorial_speaker_visual(_line.speaker)
 			_sync_tutorial_bubble_size()
+		elif _artist_ui_active:
+			_update_artist_nameplate_side(_line.speaker)
+
+
+func _is_protagonist_speaker(speaker_name: String) -> bool:
+	return speaker_name == "Felice" or speaker_name == "Okayo"
+
+
+func _update_artist_nameplate_side(speaker_name: String) -> void:
+	if _nameplate == null or _speaker == null:
+		return
+	var use_right_side: bool = _is_protagonist_speaker(speaker_name) and (
+		_portrait_layer == null or _portrait_stage >= 3
+	)
+	_nameplate.anchor_left = 0.5
+	_nameplate.anchor_right = 0.5
+	_nameplate.anchor_top = 1.0
+	_nameplate.anchor_bottom = 1.0
+	if use_right_side:
+		_nameplate.offset_left = NAMEPLATE_RIGHT_OFFSET_LEFT
+		_nameplate.offset_right = NAMEPLATE_RIGHT_OFFSET_RIGHT
+		_nameplate.offset_top = NAMEPLATE_RIGHT_OFFSET_TOP
+		_nameplate.offset_bottom = NAMEPLATE_RIGHT_OFFSET_BOTTOM
+		_nameplate.rotation_degrees = NAMEPLATE_RIGHT_ROTATION_DEG
+		_speaker.position = NAMEPLATE_RIGHT_SPEAKER_POS
+	else:
+		_nameplate.offset_left = NAMEPLATE_LEFT_OFFSET_LEFT
+		_nameplate.offset_right = NAMEPLATE_LEFT_OFFSET_RIGHT
+		_nameplate.offset_top = NAMEPLATE_LEFT_OFFSET_TOP
+		_nameplate.offset_bottom = NAMEPLATE_LEFT_OFFSET_BOTTOM
+		_nameplate.rotation_degrees = NAMEPLATE_LEFT_ROTATION_DEG
+		_speaker.position = NAMEPLATE_LEFT_SPEAKER_POS
 
 
 func _update_tutorial_speaker_visual(speaker_name: String) -> void:
-	var is_okayo: bool = speaker_name == "Okayo"
+	var is_okayo: bool = _is_protagonist_speaker(speaker_name)
 	if _speaker != null:
 		_speaker.add_theme_color_override(
 			&"font_color",
