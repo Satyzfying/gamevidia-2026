@@ -56,6 +56,8 @@ var _active_shots: int = 0
 ## How close the enemy closes before stopping, in pixels. Keep this above the
 ## sum of the two collision radii or the bodies will shove each other.
 @export var stop_distance: float = 70.0
+## Optional minimum clearance from the player during live combat, in pixels.
+@export_range(0.0, 200.0, 1.0, "suffix:px") var contact_clearance: float = 0.0
 ## How fast the enemy sheds speed when it stops or loses its target, px/s².
 @export var deceleration: float = 600.0
 ## Walk toward the player when true.
@@ -100,7 +102,11 @@ func _physics_process(delta: float) -> void:
 	if player != null and not player.is_alive():
 		_stop(delta)
 		return
-	if attacks_enabled and player != null and _advance_attack(delta, to_target, distance):
+	var holding_attack: bool = attacks_enabled and player != null and _advance_attack(delta, to_target, distance)
+	if player != null and distance < contact_clearance:
+		_recover_from_contact(to_target, distance, delta)
+		return
+	if holding_attack:
 		_stop(delta)
 		return
 
@@ -113,6 +119,23 @@ func _physics_process(delta: float) -> void:
 	var brake_speed: float = sqrt(2.0 * deceleration * remaining)
 	velocity = to_target / distance * minf(move_speed, brake_speed)
 	move_and_slide()
+
+
+func _recover_from_contact(to_target: Vector2, distance: float, delta: float) -> void:
+	velocity = Vector2.ZERO
+	var away: Vector2 = -to_target / distance if distance > 0.001 else Vector2.RIGHT
+	var motion: Vector2 = away * minf(move_speed * delta, contact_clearance - distance)
+	var collision: KinematicCollision2D = move_and_collide(motion)
+	if collision == null:
+		return
+	# Follow the obstruction when a wall or peer blocks a direct retreat.
+	var tangent: Vector2 = collision.get_normal().orthogonal()
+	if tangent.dot(away) < 0.0:
+		tangent = -tangent
+	var sidestep: Vector2 = tangent * collision.get_remainder().length()
+	if test_move(global_transform, sidestep):
+		sidestep = -sidestep
+	move_and_collide(sidestep)
 
 
 ## Applies damage once and returns the actual HP lost, including overkill clamping.

@@ -388,6 +388,7 @@ func _run() -> void:
 	await _test_on_hit_power_rules()
 	await _test_first_wave_ends_safe_practice()
 	await _test_two_wave_configuration()
+	await _test_enemy_contact_and_spacing()
 	await _test_tutorial_skip()
 	await _test_optional_advanced()
 	await _test_natural_outcome_playback(source, audio)
@@ -776,6 +777,69 @@ func _test_two_wave_configuration() -> void:
 	_key(KEY_T)
 	_expect(boss != null and bool(boss.get(&"attacks_enabled")) and player.get(&"ultimate_points") == 0,
 		"Dismissing optional guidance leaves boss attacks active without granting POWER")
+	stage.queue_free()
+	await _frames(3)
+
+
+func _test_enemy_contact_and_spacing() -> void:
+	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var stage: Node = scene.instantiate()
+	stage.call(&"set_intro_tutorial_enabled", false)
+	root.add_child(stage)
+	var player: Node2D = stage.get_node(^"Player") as Node2D
+	var opponents: Node = stage.get_node(^"Opponents")
+	var scout: Node2D = opponents.get_child(0) as Node2D
+	player.position = scout.position - Vector2(130, 0)
+	_key(KEY_D, false, true, true)
+	await _frames(57)
+	_key(KEY_D, false, false, true)
+	await _frames(23)
+	print("CONTACT PASS-THROUGH: player %s scout %s gap %.2f" % [player.position, scout.position,
+		player.position.distance_to(scout.position)])
+	_expect(player.position.x > scout.position.x + 50.0,
+		"Running through a telegraphing scout does not carry it along with the player")
+
+	# Fixtures isolate movement from projectile damage and enter the real four-scout wave.
+	player.position = Vector2(305, 370)
+	for wave: int in range(2):
+		for enemy: Node in opponents.get_children():
+			enemy.call(&"die")
+		await _frames(44)
+	for enemy: Node in opponents.get_children():
+		enemy.set(&"attacks_enabled", false)
+	var waiting_a: Node2D = opponents.get_child(2) as Node2D
+	var waiting_b: Node2D = opponents.get_child(3) as Node2D
+	await _frames(580)
+	var idle_gap: float = waiting_a.position.distance_to(waiting_b.position)
+	_expect(idle_gap >= 45.5, "Converging Wave 3 scouts respect their combined 46 px body diameter")
+	_key(KEY_A, false, true, true)
+	_key(KEY_W, false, true, true)
+	await _frames(80)
+	_key(KEY_A, false, false, true)
+	_key(KEY_W, false, false, true)
+	await _frames(75)
+	var corner_scout: Vector2 = waiting_a.position
+	var corner_player: Vector2 = player.position
+	_key(KEY_D, false, true, true)
+	await _frames(100)
+	_key(KEY_D, false, false, true)
+	var exit_gap: float = waiting_a.position.distance_to(waiting_b.position)
+	print("WAVE 3 SPACING: idle %.2f, exit %.2f, scout moved %.2f" % [idle_gap, exit_gap,
+		waiting_a.position.distance_to(corner_scout)])
+	_expect(player.position.x > corner_player.x + 250.0 and waiting_a.position.distance_to(corner_scout) > 30.0,
+		"Player escapes the corner and pursuing scouts follow")
+	_expect(exit_gap >= 45.5, "Wave 3 scouts remain separated when the player leaves the corner")
+
+	for enemy: Node in opponents.get_children():
+		if enemy != waiting_a:
+			enemy.queue_free()
+	waiting_a.position = Vector2(57.1, 153.1)
+	player.position = Vector2(72.1, 153.1)
+	await _frames(60)
+	var corner_gap: float = waiting_a.position.distance_to(player.position)
+	print("CORNER CONTACT: gap %.2f at %s" % [corner_gap, waiting_a.position])
+	_expect(corner_gap >= 53.0 and waiting_a.position.y > 153.1,
+		"A compressed scout can recover down the wall when directly backing away is blocked")
 	stage.queue_free()
 	await _frames(3)
 

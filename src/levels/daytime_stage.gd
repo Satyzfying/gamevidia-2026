@@ -7,6 +7,7 @@ signal controls_guide_requested()
 const PLAYER_SCENE: PackedScene = preload("res://src/entities/player/player.tscn")
 const ENEMY_SCENE: PackedScene = preload("res://src/entities/enemies/enemy.tscn")
 const ARENA: Rect2 = Rect2(34, 130, 1212, 488)
+const ENEMY_LAYER: int = 2
 const WALL_LAYER: int = 4
 const MAX_NORMAL_ATTACKERS: int = 2
 const WAVE_INTERMISSION_SECONDS: float = 0.65
@@ -14,6 +15,7 @@ const SCOUT_DISPLAY_HEIGHT: float = 116.0
 const BOSS_DISPLAY_HEIGHT: float = 160.0
 const SCOUT_COLLIDER_RADIUS: float = 23.0
 const BOSS_COLLIDER_RADIUS: float = 40.0
+const PLAYER_CONTACT_BUFFER: float = 16.0
 const BOSS_STOP_DISTANCE: float = 100.0
 const SCOUT_SPAWNS: Array[Vector2] = [
 	Vector2(870, 255), Vector2(1030, 485), Vector2(1110, 235), Vector2(805, 510),
@@ -205,10 +207,13 @@ func _spawn_enemy(
 	enemy.name = enemy_name
 	enemy.position = spawn
 	enemy.max_hp = hp
-	enemy.collision_mask = WALL_LAYER | 1
+	# The player can pass through enemies. Enemies still collide with walls and peers.
+	enemy.collision_mask = WALL_LAYER | ENEMY_LAYER
 	var body_shape: CircleShape2D = CircleShape2D.new()
 	body_shape.radius = BOSS_COLLIDER_RADIUS if boss else SCOUT_COLLIDER_RADIUS
 	(enemy.get_node(^"CollisionShape2D") as CollisionShape2D).shape = body_shape
+	var player_shape: CircleShape2D = (_player.get_node(^"CollisionShape2D") as CollisionShape2D).shape as CircleShape2D
+	enemy.contact_clearance = body_shape.radius + player_shape.radius + PLAYER_CONTACT_BUFFER
 	# Clear the body by the projectile radius (7 px) plus 2 px.
 	enemy.projectile_muzzle_distance = body_shape.radius + 9.0
 	enemy.telegraph_radius = body_shape.radius + 8.0
