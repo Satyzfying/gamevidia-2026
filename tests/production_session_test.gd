@@ -28,18 +28,26 @@ func _run() -> void:
 	root.add_child(session)
 	await _frames(3)
 	_expect(_screen(session).scene_file_path == "res://src/ui/menus/main_menu.tscn", "Production boot opens the saved Menu")
-	_expect(not audio._music_player.has_stream_playback(), "Main Menu waits for approved music")
+	_expect(audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"configured_menu_music"
+		and audio._music_player.stream == audio.get_stream(&"main_menu_bgm"),
+		"BATCH-BGM-01: Production Main Menu starts Adventure seamlessly")
 	_expect(audio.get_stream(&"main_menu_bgm") is AudioStreamOggVorbis
 		and audio.get_stream(&"gameplay_bgm") is AudioStreamOggVorbis,
-		"Both fallback music resources stay registered")
+		"Both approved final OGG music resources are registered")
 	_expect(is_equal_approx(audio.get_volume(&"SFX"), 0.66)
 		and is_equal_approx(audio.get_volume(&"Music"), 0.42), "Production audio bus mix is applied")
+	var menu_music_stream: AudioStream = audio._music_player.stream
+	var music_child_count_before: int = audio.get_child_count()
 	_screen(session).emit_signal(&"play_requested")
 	_expect(_has_effect(audio, &"ui_click"), "START plays its effect on the SFX bus")
 	await _finish_opening(session, false)
 	await _frames(4)
 	var stage: Node = _screen(session)
-	_expect(not audio._music_player.has_stream_playback(), "Gameplay waits for approved music")
+	_expect(audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"configured_menu_music"
+		and audio._music_player.stream == menu_music_stream,
+		"BATCH-BGM-01: Adventure continues smoothly through Opening into the initial safe tutorial without restarting")
 	var player: Node2D = stage.get_node(^"Player") as Node2D
 	var player_visual: PlayerVisual = player.get_node(^"PlayerVisual") as PlayerVisual
 	var mascot: MascotVisual = player.get_node(^"MascotVisual") as MascotVisual
@@ -51,8 +59,9 @@ func _run() -> void:
 	var guide: Node = stage.get_node(^"ControlsGuide")
 	var tutorial: Label = stage.find_child("TutorialHint", true, false) as Label
 	var tutorial_dialogue: DialogueOverlay = stage.get_node_or_null(^"Tutorial/TutorialDialogue") as DialogueOverlay
-	_expect(tutorial_dialogue != null and tutorial_dialogue.sequence.is_active() and not bool(player.get(&"input_enabled")),
-		"Opening completion enters the blocking tutorial dialogue in the production stage")
+	_expect(tutorial_dialogue != null and tutorial_dialogue.sequence.is_active()
+		and tutorial_dialogue.layer == DialogueOverlay.MODAL_LAYER and not bool(player.get(&"input_enabled")),
+		"Opening completion enters the blocking tutorial dialogue on the modal layer in the production stage")
 	_key(KEY_H)
 	_expect(not paused and not bool(guide.call(&"is_expanded")), "Blocking dialogue takes precedence over the collapsed guide")
 	var initial_casts: int = _cast_count
@@ -75,15 +84,33 @@ func _run() -> void:
 		"Production controls guide reflects actual combat charge rules")
 	_expect(int(player.get(&"current_hp")) == 100 and opponents.get_child_count() == 2, "Fresh stage has player and both scouts")
 	var binding: Node = stage.get_node(^"GameplayHud/HudBinding")
+	var target_hp_label: Label = stage.find_child("TargetHpLabel", true, false) as Label
+	var target_panel: Control = stage.find_child("TargetPanel", true, false) as Control
 	_expect(binding.get(&"current_hp") == 100 and binding.get(&"max_ult_points") == 100
 		and is_instance_valid(binding.get(&"target")), "Saved HUD receives initial HP, charge and target")
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 60 / 60",
+		"Saved HUD initializes the reactive target HP readout for Wave 1 scout")
+	_expect(target_panel != null and target_panel.get_global_rect().end.y < 100.0,
+		"TargetPanel with reactive HP readout clears the top-right PauseButton")
 	_expect(not bool(stage.get_node(^"GameplayHud").get(&"show_phase_indicator")), "Legacy turn indicator remains hidden")
 
+	var platform_sprite: Sprite2D = player_visual.get_platform_sprite()
+	var player_collider: CollisionShape2D = player.get_node(^"CollisionShape2D") as CollisionShape2D
+	_expect(platform_sprite != null and platform_sprite.visible
+		and platform_sprite.texture.resource_path.ends_with("mascot_canvas_pad.png")
+		and platform_sprite.get_index() < player_visual.get_sprite().get_index()
+		and player_collider != null and player_collider.shape is CircleShape2D
+		and is_equal_approx((player_collider.shape as CircleShape2D).radius, 16.0),
+		"BATCH-PLATFORM: Artist platform renders behind Felice in DaytimeStage without altering collider radius")
+	var platform_start_global: Vector2 = platform_sprite.global_position
 	var starting_position: Vector2 = player.position
 	Input.action_press(&"move_right")
 	await _frames(12)
 	Input.action_release(&"move_right")
 	_expect(player.position.x > starting_position.x + 10.0, "Actual WASD action moves the assembled player")
+	_expect(platform_sprite.global_position.is_equal_approx(platform_start_global + (player.position - starting_position))
+		and is_zero_approx(platform_sprite.global_rotation),
+		"BATCH-PLATFORM: Flying platform tracks Felice's movement 1:1 while staying upright")
 	_expect(tutorial.text.begins_with("Press E"), "Actual displacement advances the intro to manual targeting")
 	_expect(scout.position == scout_spawn and second_scout.position == second_spawn,
 		"Scouts remain stationary through the movement lesson")
@@ -158,7 +185,13 @@ func _run() -> void:
 	_expect(_has_effect(audio, &"target_switch"), "Changing lock-on targets plays its feedback")
 	_expect(tutorial.text.begins_with("Press E"), "A lock change outside the E input path cannot complete the targeting hint")
 	_key(KEY_E)
+	var stage_tutorial: Node = stage.get_node(^"Tutorial")
+	var horizontal_diag_rect: Rect2 = stage_tutorial.call(&"get_diagram_rect")
 	_expect(tutorial.text == HORIZONTAL_HINT, "Manual E cycling advances to the basic spell hint")
+	_expect(stage_tutorial.call(&"get_active_diagram") == &"horizontal"
+		and horizontal_diag_rect.size.is_equal_approx(Vector2(128.0, 128.0))
+		and not horizontal_diag_rect.intersects(tutorial.get_global_rect()),
+		"BATCH-GUIDE: Horizontal practice displays Quinta's horizontal diagram below TutorialHint")
 	selector.call(&"clear_target")
 	var combat: Node = stage.get(&"_combat") as Node
 	_expect(not bool(combat.call(&"resolve_spell", &"horizontal"))
@@ -176,8 +209,13 @@ func _run() -> void:
 		"A fresh basic hit applies damage and grants its on-hit charge")
 	_expect(binding.get(&"target_current_hp") == 36 and binding.get(&"target_max_hp") == 60,
 		"The saved HUD binding caches the active scout's HP")
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 36 / 60",
+		"The saved HUD reflects applied scout damage immediately")
 	_expect(tutorial.text == VERTICAL_HINT and not bool(scout.get(&"attacks_enabled")),
 		"An applied horizontal hit advances to vertical practice and keeps aggression disabled")
+	_expect(stage_tutorial.call(&"get_active_diagram") == &"vertical"
+		and (stage_tutorial.call(&"get_diagram_rect") as Rect2).size.is_equal_approx(Vector2(128.0, 128.0)),
+		"BATCH-GUIDE: Vertical practice displays Quinta's vertical diagram")
 	_expect(scout.global_position == paused_position and second_scout.position == second_spawn,
 		"Targeting and a successful basic hit leave the scouts stationary")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_HORIZONTAL
@@ -195,8 +233,13 @@ func _run() -> void:
 	_draw_stroke(PackedVector2Array([Vector2(560, 255), Vector2(560, 410)]))
 	_expect(scout.get(&"current_hp") == 6 and player.get(&"ultimate_points") == 30,
 		"Another landed basic hit earns its on-hit charge")
-	_expect("+15 POWER" in tutorial.text and "25 POWER" in tutorial.text and bool(scout.get(&"attacks_enabled")),
-		"A successful vertical hit completes the safe lesson and exposes optional healing")
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 6 / 60",
+		"Subsequent basic hits keep the target HP readout synchronized")
+	_expect("+15 POWER" in tutorial.text and not ("heart" in tutorial.text.to_lower()) and bool(scout.get(&"attacks_enabled")),
+		"A successful vertical hit completes the safe lesson without showing healing guidance before damage")
+	_expect(stage_tutorial.call(&"get_active_diagram") == &""
+		and (stage_tutorial.call(&"get_diagram_rect") as Rect2) == Rect2(),
+		"BATCH-GUIDE: Completing safe practice clears the basic spell diagram cleanly")
 	_expect(tutorial_dialogue.visible and not bool(guide.call(&"is_expanded")),
 		"The optional caption starts with a collapsed guide")
 	_key(KEY_H)
@@ -204,6 +247,25 @@ func _run() -> void:
 	_key(KEY_H)
 	_expect(not paused and tutorial_dialogue.visible and not bool(guide.call(&"is_expanded")),
 		"Closing the guide restores the active caption and collapsed state")
+	var stage_pause: PauseMenu = null
+	for child: Node in stage.get_children():
+		if child is PauseMenu:
+			stage_pause = child as PauseMenu
+			break
+	_expect(tutorial_dialogue.layer == DialogueOverlay.CAPTION_LAYER and stage_pause != null and stage_pause.layer == 20,
+		"Non-blocking tutorial caption renders below the pause button and pause overlay layers")
+	_key(KEY_ESCAPE)
+	await _frames(3)
+	var pause_adapter: Node = session.get_node_or_null(^"PauseOverlay")
+	var pause_overlay_view: PauseMenu = pause_adapter.get_child(0) as PauseMenu if pause_adapter != null and pause_adapter.get_child_count() > 0 else null
+	_expect(paused and pause_overlay_view != null and stage_pause != null
+		and pause_overlay_view.layer > stage_pause.layer
+		and pause_overlay_view.layer > tutorial_dialogue.layer,
+		"Pause overlay renders strictly above both the stage pause button and non-blocking tutorial caption")
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	_expect(not paused and tutorial_dialogue.visible and stage_pause != null and stage_pause.get_pause_button().visible,
+		"Resuming from pause preserves both the active tutorial caption and corner pause button")
 	await _frames(42)
 	_expect(is_instance_valid(_shot_from(scout)), "The production scout fires after the safe lesson")
 	_expect(second_scout.position.distance_to(player.position) < second_spawn.distance_to(player.position),
@@ -213,6 +275,8 @@ func _run() -> void:
 	_bus.spell_casted.emit(&"vertical")
 	_expect(player.get(&"ultimate_points") == 45 and binding.get(&"current_ult_points") == 45,
 		"The lethal basic hit grants exactly one on-hit reward and no kill bonus")
+	_expect(target_hp_label != null and not target_hp_label.visible and target_hp_label.text == "",
+		"Target defeat clears the target HP readout without stale HP")
 	_bus.enemy_defeated.emit(scout)
 	_bus.enemy_defeated.emit(scout)
 	scout.emit_signal(&"died", scout)
@@ -235,7 +299,8 @@ func _run() -> void:
 		"Both on-hit rewards from the second scout reach the HUD")
 
 	await _pause_intermission(session, stage, 3, 50)
-	_expect("Draw a heart" in tutorial.text, "Optional healing guidance survives wave progression")
+	_expect("Heart from top notch" in tutorial.text and "25 POWER" in tutorial.text,
+		"Optional healing guidance survives wave progression")
 	await _check_and_clear_wave(session, stage, 3, 75, 80)
 	await _pause_intermission(session, stage, 4, 80)
 	await _check_and_clear_wave(session, stage, 4, 90, 100)
@@ -248,7 +313,13 @@ func _run() -> void:
 		return
 	_expect(selector.get(&"current_target") == boss and boss.get(&"current_hp") == 180 and boss.get(&"projectile_damage") == 22
 		and boss.get(&"fan_shots") == 5 and boss.get(&"radial_shots") == 10, "The boss starts targeted with its accepted stats and patterns")
-	_expect(not audio._music_player.has_stream_playback(), "Boss entry has no automatic music")
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 180 / 180",
+		"Boss lock-on initializes the reactive target HP readout")
+	_expect(audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"configured_gameplay_music"
+		and audio._music_player.stream == audio.get_stream(&"gameplay_bgm")
+		and audio.get_child_count() == music_child_count_before,
+		"BATCH-BGM-01: River Dance continues across all waves into the Final Boss with zero duplicate players")
 	_expect("Full POWER" in tutorial.text, "Actual earned full POWER activates optional Lightning guidance")
 	var encounter_notice: Label = stage.find_child("EncounterNotice", true, false) as Label
 	_expect(encounter_notice.text.begins_with("Final Boss"), "The final boss is announced after the last wave")
@@ -267,6 +338,8 @@ func _run() -> void:
 		"A successful attack updates rather than hides the boss notice")
 	_expect(boss.get(&"current_hp") == 90 and player.get(&"ultimate_points") == 0,
 		"Lightning spends the full gauge and damages the boss")
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 90 / 180",
+		"Boss damage updates the reactive target HP readout")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_LIGHTNING
 		and not mascot.is_ultimate_ready(), "Lightning plays its dedicated pose and clears readiness")
 	_expect(_cues.get(&"ultimate_attack", 0) == 1
@@ -291,7 +364,8 @@ func _run() -> void:
 		"Defeats and the applied ultimate request their own effects")
 	_expect(_cues.get(&"ult_ready", 0) > 0, "A full gauge requests its effect")
 	_expect(_cues.get(&"victory", 0) == 1 and _has_effect(audio, &"victory")
-		and not audio._music_player.has_stream_playback(), "Victory plays exactly one SFX stinger")
+		and audio.get_current_music_id() == &"",
+		"Victory plays one SFX stinger and immediately fades out battle BGM")
 	_expect(_has_effect(audio, &"ultimate_attack") and _has_effect(audio, &"enemy_defeat"),
 		"Victory lets Lightning and the defeat cue finish")
 	var victory: Node = _screen(session)
@@ -319,19 +393,78 @@ func _run() -> void:
 	_key(KEY_ESCAPE, false, false)
 	_mouse(false)
 	var ending_text: Label = ending.find_child("DialogueText", true, false) as Label
-	_expect(ending.sequence.is_active() and ending_text.text == "WE DID IT!!",
+	_expect(ending.sequence.is_active() and ending_text.text == "WE DID IT!",
 		"Inherited Escape and mouse releases do not skip or advance the ending")
+	_expect(audio.get_current_music_id() == &"configured_menu_music"
+		and is_equal_approx(audio.get_music_target_volume_db(), -4.0)
+		and is_equal_approx(audio.get_volume(&"Music"), 0.42),
+		"BATCH-BGM-01: Ending dialogue gently fades in Adventure at -4 dB without altering Music bus")
+	var ending_speaker: Label = ending.find_child("Speaker", true, false) as Label
+	var ending_nameplate: Control = ending.find_child("Nameplate", true, false) as Control
+	var ending_skip_btn: Control = ending.find_child("SkipButton", true, false) as Control
+	var ending_frame: Control = ending.find_child("DialogueFrame", true, false) as Control
+	var ending_arrow: Control = ending.find_child("AdvanceIndicator", true, false) as Control
+	_expect(ending_frame != null and ending_nameplate != null and ending_skip_btn != null
+		and ending_skip_btn.is_visible_in_tree() and ending_arrow != null and ending_arrow.is_visible_in_tree()
+		and ending.get_node_or_null(^"PortraitLayer") == null and ending.get_node_or_null(^"PaintedWorld") == null,
+		"BATCH-DIALOGUE-03: Ending reuses Opening artist UI components without duplicating portraits or backdrop")
+	var kuroneko_plate_x: float = ending_nameplate.get_global_rect().position.x if ending_nameplate != null else 0.0
 	_mouse(true)
 	_mouse(false)
-	_expect(ending_text.text == "YEAH WE DID IT!!", "A fresh click still advances Ending dialogue")
+	_expect(ending_speaker != null and ending_speaker.text == "Felice" and ending_text.text == "YEAH WE DID IT!",
+		"A fresh click advances Ending dialogue to Felice")
+	var felice_plate_x: float = ending_nameplate.get_global_rect().position.x if ending_nameplate != null else 0.0
+	_expect(felice_plate_x > kuroneko_plate_x + 400.0,
+		"BATCH-DIALOGUE-03: Felice nameplate sits on the right side matching Closing - 3")
 	var restart: Button = victory.find_child("RestartButton", true, false) as Button
-	_expect(restart != null and not restart.is_visible_in_tree(), "The easel remains hidden during ending dialogue")
+	var hero_actor: TextureRect = victory.find_child("OutcomeHeroActor", true, false) as TextureRect
+	var mascot_actor: TextureRect = victory.find_child("OutcomeMascotActor", true, false) as TextureRect
+	var highlight_rect: Control = victory.find_child("OutcomeButtonHighlight", true, false) as Control
+	_expect(hero_actor != null and hero_actor.is_visible_in_tree()
+		and mascot_actor != null and mascot_actor.is_visible_in_tree(),
+		"MOTION-FIX-01 MT-03: Felice and Kuroneko remain visible during Ending dialogue")
+	_expect(hero_actor != null and hero_actor.texture == OutcomeScreen.DEFAULT_VICTORY_PLAYER_TEXTURE
+		and mascot_actor != null and mascot_actor.texture == OutcomeScreen.DEFAULT_VICTORY_MASCOT_TEXTURE,
+		"BATCH-DIALOGUE-03: Joyful Victory expressions persist through celebration Lines 0-1")
+	_mouse(true)
+	_mouse(false)
+	await _frames(2)
+	_expect(ending_speaker != null and ending_speaker.text == "Kuroneko" and "Felice" in ending_text.text
+		and hero_actor != null and hero_actor.texture == OutcomeScreen.DEFAULT_CLOSING_PLAYER_TEXTURE
+		and mascot_actor != null and mascot_actor.texture == OutcomeScreen.DEFAULT_CLOSING_MASCOT_TEXTURE,
+		"BATCH-DIALOGUE-03: Line 2 switches cleanly to artist Closing warm expressions and names Felice")
+	_expect(restart != null and not restart.is_visible_in_tree()
+		and highlight_rect != null and not highlight_rect.visible,
+		"MOTION-FIX-01 MT-01/MT-05: Easel and highlight remain hidden during ending dialogue")
 	if restart != null:
 		restart.pressed.emit()
-	_skip_dialogue()
+	if ending_skip_btn != null:
+		var skip_center: Vector2 = ending_skip_btn.get_global_rect().get_center()
+		_easel_mouse(true, skip_center)
+		_easel_mouse(false, Vector2(640.0, 360.0))
+		_expect(ending.sequence.is_active(), "Dragging off Ending SkipButton cancels skip cleanly")
+		_easel_mouse(true, skip_center)
+		_easel_mouse(false, skip_center)
+	else:
+		_skip_dialogue()
 	await _frames(2)
 	_expect(_screen(session) == victory and victory.get_node_or_null(^"EndingDialogue") == null
-		and restart != null and restart.is_visible_in_tree(), "Ending skip enables the easel without navigating")
+		and bool(victory.call(&"is_post_ending_playing")) and restart != null and not restart.is_visible_in_tree()
+		and highlight_rect != null and not highlight_rect.visible,
+		"MOTION-FIX-01 Option B: Ending skip starts post-ending character exit before revealing the easel")
+	if restart != null:
+		restart.pressed.emit()
+	_repeat_combat_stroke()
+	_key(KEY_ESCAPE, true)
+	_expect(_screen(session) == victory and bool(victory.call(&"is_post_ending_playing")),
+		"MOTION-FIX-01: Strokes, button emits, and echoed Escape cannot skip or navigate during post-ending")
+	_key(KEY_ESCAPE)
+	_key(KEY_ESCAPE, false, false)
+	await _frames(2)
+	_expect(_screen(session) == victory and not bool(victory.call(&"is_post_ending_playing"))
+		and bool(victory.call(&"is_navigation_ready")) and restart != null and restart.is_visible_in_tree()
+		and highlight_rect != null and highlight_rect.visible,
+		"Fresh Escape skips post-ending cleanly to enable the easel and highlight without navigating")
 	_repeat_outcome_navigation(victory, true)
 	await _frames(4)
 	var fresh: Node = _screen(session)
@@ -339,8 +472,9 @@ func _run() -> void:
 	_expect(not is_instance_valid(player) and fresh_player.get(&"current_hp") == 100
 		and fresh_player.get(&"ultimate_points") == 0 and not paused
 		and fresh.get_node(^"Opponents").get_child_count() == 2, "Restart disposes old actors and starts Wave 1 at full HP and zero charge")
-	_expect(not _has_effect(audio, &"victory") and not audio._music_player.has_stream_playback(),
-		"Restart cuts the outcome stinger and stages start without BGM")
+	_expect(not _has_effect(audio, &"victory")
+		and audio.get_current_music_id() == &"configured_gameplay_music",
+		"BATCH-BGM-01: Direct-combat Restart cuts the outcome stinger and transitions cleanly into River Dance")
 	_expect(not _has_effect(audio, &"ultimate_attack"), "Restart clears the previous Lightning voice")
 	_expect(fresh.find_child("TutorialHint", true, false) == null and fresh.has_node(^"ControlsGuide"),
 		"Restart keeps the controls guide available and bypasses the one-time lesson")
@@ -359,7 +493,8 @@ func _run() -> void:
 	await _frames(4)
 	_expect(_losses == 1 and _wins == 1 and not is_instance_valid(fresh), "Defeat during intermission publishes one Game Over")
 	_expect(_cues.get(&"game_over", 0) == 1 and _has_effect(audio, &"game_over")
-		and not audio._music_player.has_stream_playback(), "Game Over plays exactly one SFX stinger")
+		and audio.get_current_music_id() == &"",
+		"Game Over plays one SFX stinger and fades out battle BGM")
 	var defeat: Node = _screen(session)
 	_expect(defeat.scene_file_path.ends_with("/outcome_screen.tscn") and bool(defeat.call(&"is_intro_playing"))
 		and is_equal_approx(defeat.call(&"get_defeat_intro_duration"), 3.20),
@@ -381,8 +516,10 @@ func _run() -> void:
 	await _frames(4)
 	_expect(not paused and session.get_child_count() == 2 and _screen(session).scene_file_path == "res://src/ui/menus/main_menu.tscn",
 		"Game Over returns to the real Main Menu")
-	_expect(not _has_effect(audio, &"game_over") and not audio._music_player.has_stream_playback(),
-		"Returning to the Main Menu cuts the outcome stinger without starting BGM")
+	_expect(not _has_effect(audio, &"game_over")
+		and audio.get_current_music_id() == &"configured_menu_music"
+		and is_equal_approx(audio.get_music_target_volume_db(), 0.0),
+		"BATCH-BGM-01: Returning to Main Menu cuts the outcome stinger and plays Adventure at full mix")
 	session.queue_free()
 	await _frames(3)
 	await _test_on_hit_power_rules()
@@ -391,6 +528,7 @@ func _run() -> void:
 	await _test_enemy_contact_and_spacing()
 	await _test_tutorial_skip()
 	await _test_optional_advanced()
+	await _test_contextual_healing_tutorial(source)
 	await _test_natural_outcome_playback(source, audio)
 	await _test_configured_music(source, audio)
 	# Let the headless audio driver retire canceled playbacks before its shutdown.
@@ -467,10 +605,11 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 			return
 		var finished: Array[bool] = []
 		voice.finished.connect(func() -> void: finished.append(true), CONNECT_ONE_SHOT)
-		var intro_duration: float = outcome.call(&"get_victory_intro_duration") if is_victory \
+		var intro_duration: float = outcome.call(&"get_victory_celebration_duration") if is_victory \
 			else outcome.call(&"get_defeat_intro_duration")
 		var clip_duration: float = voice.stream.get_length()
 		var observed_start_ms: int = Time.get_ticks_msec()
+		var highlight_during_anim: Control = outcome.find_child("OutcomeButtonHighlight", true, false) as Control
 		# The audio driver and SceneTree timer can advance at different rates under load.
 		var deadline_ms: int = observed_start_ms + ceili((maxf(intro_duration, clip_duration) + 2.0) * 1000.0)
 		var next_spam_ms: int = observed_start_ms
@@ -486,6 +625,8 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 					_key(KEY_TAB)
 					_key(KEY_RIGHT)
 					_expect(bool(outcome.call(&"is_intro_playing")), "Drawing and focus navigation cannot skip the storyboard")
+					_expect(highlight_during_anim == null or not highlight_during_anim.visible,
+						"MOTION-FIX-01 MT-05: Easel highlight remains hidden while %s animates" % cue)
 					if not is_victory:
 						_mouse(true)
 			await process_frame
@@ -495,30 +636,69 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 			session.queue_free()
 			await _frames(3)
 			return
+		var celebration_elapsed_ms: int = Time.get_ticks_msec() - observed_start_ms
 		if is_victory:
+			_expect(celebration_elapsed_ms >= 3850,
+				"MOTION-FIX-01 Option B: Victory Beats 1-2 play for the approved 4.00s celebration before Ending")
+			var hero_nat: Control = outcome.find_child("OutcomeHeroActor", true, false) as Control
+			var mascot_nat: Control = outcome.find_child("OutcomeMascotActor", true, false) as Control
+			var panel_nat: Control = outcome.find_child("PanelStage", true, false) as Control
 			var ending: DialogueOverlay = outcome.get_node_or_null(^"EndingDialogue") as DialogueOverlay
 			_expect(ending != null and ending.sequence.is_active(),
-				"Natural Victory opens the ending dialogue")
+				"Natural Victory opens the ending dialogue after the 4.00s celebration")
+			_expect(hero_nat != null and hero_nat.is_visible_in_tree()
+				and mascot_nat != null and mascot_nat.is_visible_in_tree()
+				and panel_nat != null and not panel_nat.visible,
+				"MOTION-FIX-01 MT-01/MT-03: Characters stay visible and easel stays hidden during natural Ending")
 			if ending != null:
 				var line_label: Label = ending.find_child("DialogueText", true, false) as Label
-				_expect(line_label != null and line_label.text == "WE DID IT!!",
-					"Ending begins with Quinta's first line")
+				_expect(line_label != null and line_label.text == "WE DID IT!",
+					"Ending begins with the finalized celebration line")
 				for index: int in range(8):
 					_key(KEY_SPACE)
 					_key(KEY_SPACE, false, false)
 				await _frames(2)
-				_expect(_screen(session) == outcome and outcome.get_node_or_null(^"EndingDialogue") == null,
-					"Ending completion leaves the final easel active")
+				_expect(_screen(session) == outcome and outcome.get_node_or_null(^"EndingDialogue") == null
+					and bool(outcome.call(&"is_post_ending_playing")),
+					"MOTION-FIX-01 Option B: Ending completion triggers post-ending Beat 3 exit + Beat 4 easel rise")
+				var post_start_ms: int = Time.get_ticks_msec()
+				var post_duration: float = outcome.call(&"get_victory_post_ending_duration")
+				var post_deadline_ms: int = post_start_ms + ceili((post_duration + 2.0) * 1000.0)
+				var checked_post_input: bool = false
+				var captured_exit_x: float = 0.0
+				while (is_instance_valid(outcome) and Time.get_ticks_msec() < post_deadline_ms
+					and bool(outcome.call(&"is_post_ending_playing"))):
+					var elapsed_post: int = Time.get_ticks_msec() - post_start_ms
+					if mascot_nat != null and mascot_nat.is_visible_in_tree():
+						captured_exit_x = maxf(captured_exit_x, mascot_nat.position.x)
+					if not checked_post_input and elapsed_post >= 500:
+						checked_post_input = true
+						_repeat_combat_stroke()
+						_key(KEY_TAB)
+						# Repeated unblock call must remain idempotent and never restart post-ending.
+						outcome.call(&"set_navigation_blocked", false)
+						_expect(bool(outcome.call(&"is_post_ending_playing"))
+							and not bool(outcome.call(&"is_navigation_ready"))
+							and (highlight_during_anim == null or not highlight_during_anim.visible),
+							"MOTION-FIX-01: Post-ending blocks premature navigation and keeps highlight hidden")
+					await process_frame
+				var post_elapsed_ms: int = Time.get_ticks_msec() - post_start_ms
+				_expect(checked_post_input and post_elapsed_ms >= 2150
+					and not bool(outcome.call(&"is_post_ending_playing"))
+					and bool(outcome.call(&"is_navigation_ready")),
+					"MOTION-FIX-01 Option B: Post-ending Beat 3 exit + Beat 4 easel rise complete naturally (2.30s)")
+				_expect(mascot_nat != null and not mascot_nat.is_visible_in_tree()
+					and (captured_exit_x >= root.get_visible_rect().size.x - 120.0 or mascot_nat.position.x >= root.get_visible_rect().size.x),
+					"MOTION-FIX-01 MT-02: Kuroneko clears the viewport cleanly on Beat 3 exit")
 		var menu_button: Button = outcome.find_child("MainMenuButton", true, false) as Button
-		if is_victory:
-			_expect(Time.get_ticks_msec() - observed_start_ms >= 6150,
-				"Victory keeps playing for its full storyboard, allowing three setup frames")
 		_expect(_screen(session) == outcome and not bool(outcome.call(&"is_intro_playing"))
-			and menu_button != null and not menu_button.disabled,
-			"The %s intro finishes naturally with navigation enabled" % cue)
+			and bool(outcome.call(&"is_navigation_ready"))
+			and menu_button != null and not menu_button.disabled and menu_button.is_visible_in_tree()
+			and (highlight_during_anim == null or highlight_during_anim.visible),
+			"The %s choreography finishes naturally with navigation and highlight enabled" % cue)
 		_expect(finished == [true] and not _has_effect(audio, cue) and _cues.get(cue, 0) == emitted_before + 1,
 			"The complete %s cue finishes naturally without replaying" % cue)
-		print("OUTCOME PLAYBACK: %s intro %.2fs, cue %.2fs" % [cue, intro_duration, clip_duration])
+		print("OUTCOME PLAYBACK: %s celebration/intro %.2fs, cue %.2fs" % [cue, intro_duration, clip_duration])
 		if menu_button == null:
 			session.queue_free()
 			await _frames(3)
@@ -790,6 +970,9 @@ func _test_enemy_contact_and_spacing() -> void:
 	var opponents: Node = stage.get_node(^"Opponents")
 	var scout: Node2D = opponents.get_child(0) as Node2D
 	player.position = scout.position - Vector2(130, 0)
+	var platform: Sprite2D = (player.get_node(^"PlayerVisual") as PlayerVisual).get_platform_sprite()
+	var collider: CollisionShape2D = player.get_node(^"CollisionShape2D") as CollisionShape2D
+	var platform_offset: Vector2 = platform.global_position - player.global_position if platform != null else Vector2.ZERO
 	_key(KEY_D, false, true, true)
 	await _frames(57)
 	_key(KEY_D, false, false, true)
@@ -798,6 +981,9 @@ func _test_enemy_contact_and_spacing() -> void:
 		player.position.distance_to(scout.position)])
 	_expect(player.position.x > scout.position.x + 50.0,
 		"Running through a telegraphing scout does not carry it along with the player")
+	_expect(platform != null and platform.visible and (collider.shape as CircleShape2D).radius == 16.0
+		and platform.global_position.is_equal_approx(player.global_position + platform_offset),
+		"The visible platform follows Felice through live enemy contact with the original collider radius")
 
 	# Fixtures isolate movement from projectile damage and enter the real four-scout wave.
 	player.position = Vector2(305, 370)
@@ -916,26 +1102,232 @@ func _test_optional_advanced() -> void:
 		"Zero damage neither charges POWER nor completes the safe lesson")
 	combat.set(&"horizontal_damage", 24)
 	_bus.spell_casted.emit(&"horizontal")
-	_expect(player.get(&"ultimate_points") == 30 and bool(scout.get(&"attacks_enabled")) and "Draw a heart" in hint.text
-		and not overlay.blocks_input, "Both basics release aggression and show optional healing independently")
+	_expect(player.get(&"ultimate_points") == 30 and bool(scout.get(&"attacks_enabled"))
+		and "+15 POWER" in hint.text and not ("heart" in hint.text.to_lower())
+		and not overlay.blocks_input, "Both basics release aggression and keep healing contextual until first damage")
 	var caption: Label = overlay.find_child("DialogueText", true, false) as Label
 	_bus.spell_casted.emit(&"lightning")
 	_expect(player.get(&"ultimate_points") == 30 and caption.text.begins_with("That's BASIC ATTACK"),
 		"Rejected Lightning cannot trigger the narrative reaction")
 	for index: int in range(5):
 		_bus.spell_casted.emit(&"vertical")
-	_expect(player.get(&"ultimate_points") == 100 and scout.get(&"current_hp") == 96 and "Full POWER" in hint.text,
-		"Only earned full POWER unlocks actionable Lightning guidance")
+	_expect(player.get(&"ultimate_points") == 100 and scout.get(&"current_hp") == 96
+		and "Full POWER" in hint.text and not ("3-stroke" in hint.text.to_lower()),
+		"Only earned full POWER unlocks actionable Lightning guidance without misleading 3-stroke copy")
 	overlay.sequence.advance()
 	_expect(caption.text == "Now, let's do ULTIMATE!", "The full gauge unlocks Quinta's Lightning instruction")
 	_draw_stroke(PackedVector2Array([
 		Vector2(550, 565), Vector2(605, 465), Vector2(545, 465), Vector2(600, 365),
 	]))
-	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 6 and caption.text == "...!!",
-		"A real Lightning gesture during the non-blocking caption resolves and shows Okayo's reaction")
+	var tutorial_speaker: Label = overlay.find_child("Speaker", true, false) as Label
+	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 6
+		and caption.text == "...!!" and tutorial_speaker != null and tutorial_speaker.text == "Felice",
+		"A real bottom-to-top Lightning gesture during the non-blocking caption resolves and shows Felice's reaction")
 	overlay.sequence.advance()
-	_expect(caption.text.begins_with("That's ULTIMATE"), "Kuroneko follows the successful cast with the healing explanation")
+	_expect(caption.text.begins_with("That's ULTIMATE") and not ("HEART" in caption.text),
+		"Kuroneko celebrates Ultimate without prematurely triggering healing guidance while undamaged")
 	stage.queue_free()
+	await _frames(3)
+
+
+func _test_contextual_healing_tutorial(source: PackedScene) -> void:
+	# 1. Verify PatternRecognizer supports both Lightning directions & upper-notch Heart outline.
+	var recognizer: PatternRecognizer = PatternRecognizer.new()
+	var lightning_top_down: PackedVector2Array = PackedVector2Array([
+		Vector2(600, 260), Vector2(545, 360), Vector2(605, 360), Vector2(550, 460),
+	])
+	var lightning_bottom_up: PackedVector2Array = PackedVector2Array([
+		Vector2(550, 460), Vector2(605, 360), Vector2(545, 360), Vector2(600, 260),
+	])
+	var heart_from_notch: PackedVector2Array = PackedVector2Array([
+		Vector2(560, 310), Vector2(515, 270), Vector2(475, 305), Vector2(495, 375),
+		Vector2(560, 440), Vector2(625, 375), Vector2(645, 305), Vector2(605, 270),
+		Vector2(564, 312),
+	])
+	_expect(recognizer.recognize(lightning_top_down) == &"lightning"
+		and recognizer.recognize(lightning_bottom_up) == &"lightning"
+		and recognizer.recognize(heart_from_notch) == &"love",
+		"BATCH-DIALOGUE-02: Both Lightning directions and upper-notch Heart outline recognize cleanly")
+
+	# 2. Verify RA-04 (blocking tutorial clears bottom HUD & top HUD) and RA-03 (caption clears Hearts/Notices/Hint).
+	var session: Node = source.instantiate()
+	root.add_child(session)
+	await _frames(3)
+	_screen(session).emit_signal(&"play_requested")
+	await _finish_opening(session, true)
+	await _frames(4)
+	var stage: Node = _screen(session)
+	var tutorial_overlay: DialogueOverlay = stage.get_node_or_null(^"Tutorial/TutorialDialogue") as DialogueOverlay
+	var tutorial_box: Control = tutorial_overlay.find_child("DialogueBox", true, false) as Control if tutorial_overlay != null else null
+	var ult_container: Control = stage.find_child("UltContainer", true, false) as Control
+	var hearts_row: Control = stage.find_child("HeartsRow", true, false) as Control
+	var encounter_lbl: Control = stage.find_child("EncounterNotice", true, false) as Control
+	var guide: ControlsGuide = stage.get_node(^"ControlsGuide") as ControlsGuide
+	await _frames(2)
+	_expect(tutorial_box != null and ult_container != null and hearts_row != null and encounter_lbl != null,
+		"BATCH-DIALOGUE-02: Artist Tutorial bubble and HUD controls exist in live stage")
+	if tutorial_box != null and ult_container != null and hearts_row != null and encounter_lbl != null:
+		var modal_rect: Rect2 = tutorial_box.get_global_rect()
+		_expect(not modal_rect.intersects(ult_container.get_global_rect())
+			and not modal_rect.intersects(guide.get_guide_rect())
+			and not modal_rect.intersects(hearts_row.get_global_rect())
+			and not modal_rect.intersects(encounter_lbl.get_global_rect()),
+			"BATCH-DIALOGUE-02 RA-04: Blocking Tutorial speech bubble clears POWER gauge, Controls Guide, Hearts, and EncounterNotice")
+
+	# Complete Tutorial Intro and Safe Practice cleanly into Step.ADVANCED.
+	_finish_tutorial_intro()
+	var player: Node = stage.get_node(^"Player")
+	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
+	var tutorial_node: Node = stage.get_node(^"Tutorial")
+	# Safe practice must NOT trigger healing guidance even if damage is zero or early.
+	tutorial_node.call(&"observe_damage", 20)
+	_expect(not bool(tutorial_node.get(&"_heal_prompted")),
+		"BATCH-DIALOGUE-02: Safe practice never triggers contextual healing guidance")
+	# Finish Wave 1 early via 4 vertical hits (testing Wave 1 safety cutoff preserved -> Step.ADVANCED).
+	var vertical_stroke: PackedVector2Array = PackedVector2Array([Vector2(560, 255), Vector2(560, 410)])
+	for _hit: int in range(4):
+		_draw_stroke(vertical_stroke)
+		await _frames(2)
+	await _frames(2)
+	_expect(not bool(tutorial_node.call(&"blocks_aggression")) and tutorial_overlay.sequence.is_active()
+		and not tutorial_overlay.blocks_input,
+		"BATCH-DIALOGUE-02: Wave 1 safety cutoff transitions cleanly into non-blocking Step.ADVANCED caption")
+	var caption_label: Label = tutorial_overlay.find_child("DialogueText", true, false) as Label
+	var caption_rect: Rect2 = tutorial_box.get_global_rect() if tutorial_box != null else Rect2()
+	var hint_rect: Rect2 = hint.get_global_rect() if hint != null else Rect2()
+	_expect(not caption_rect.intersects(hearts_row.get_global_rect())
+		and not caption_rect.intersects(encounter_lbl.get_global_rect())
+		and not caption_rect.intersects(hint_rect)
+		and not caption_rect.intersects(ult_container.get_global_rect()),
+		"BATCH-DIALOGUE-02 RA-03: Non-blocking Tutorial caption clears Hearts, EncounterNotice, TutorialHint, and POWER gauge")
+
+	# 3. Simultaneous milestone test: First damage arrives while tutorial_power caption is still active!
+	# Spend/reset POWER to 0 to verify insufficient POWER still shows guidance without granting artificial POWER.
+	player.set(&"ultimate_points", 0)
+	var hp_before: int = int(player.get(&"current_hp"))
+	player.call(&"take_damage", 0)
+	_expect(int(player.get(&"current_hp")) == hp_before and not bool(tutorial_node.get(&"_heal_prompted")),
+		"BATCH-DIALOGUE-02: Zero damage does not trigger contextual healing")
+	player.call(&"take_damage", 20)
+	_expect(int(player.get(&"current_hp")) == hp_before - 20
+		and int(player.get(&"ultimate_points")) == 0
+		and caption_label.text.begins_with("That's BASIC ATTACK")
+		and bool(tutorial_node.get(&"_heal_caption_pending"))
+		and "25 POWER" in hint.text and "top notch" in hint.text,
+		"BATCH-DIALOGUE-02: First damage during an active caption queues healing without clobbering or granting artificial POWER")
+
+	# Advancing the active tutorial_power caption presents the queued contextual Healing caption once!
+	tutorial_overlay.sequence.advance()
+	await _frames(2)
+	_expect(tutorial_overlay.sequence.is_active() and not tutorial_overlay.blocks_input
+		and "HEART" in caption_label.text and "25 POWER" in caption_label.text
+		and "upper inward notch" in caption_label.text
+		and int(player.get(&"ultimate_points")) == 0,
+		"BATCH-DIALOGUE-02: Queued contextual Healing caption appears cleanly once active caption finishes")
+	await _frames(2)
+	var heal_caption_rect: Rect2 = tutorial_box.get_global_rect() if tutorial_box != null else Rect2()
+	var heal_diag_rect: Rect2 = tutorial_node.call(&"get_diagram_rect")
+	_expect(tutorial_node.call(&"get_active_diagram") == &"love"
+		and heal_diag_rect.size.is_equal_approx(Vector2(144.0, 144.0))
+		and heal_diag_rect.position.y > heal_caption_rect.end.y
+		and heal_diag_rect.end.y < ult_container.get_global_rect().position.y,
+		"BATCH-GUIDE: Contextual Healing displays Quinta's heart diagram cleanly between speech bubble and POWER gauge")
+
+	# Modal Controls Guide (H) & Pause (Esc) respect active contextual Healing caption.
+	_key(KEY_H)
+	_expect(paused and not tutorial_overlay.visible
+		and (tutorial_node.call(&"get_diagram_rect") as Rect2) == Rect2(),
+		"BATCH-DIALOGUE-02: Modal Controls Guide hides active Healing caption and diagram cleanly")
+	_key(KEY_H)
+	_expect(not paused and tutorial_overlay.visible
+		and (tutorial_node.call(&"get_diagram_rect") as Rect2).size.is_equal_approx(Vector2(144.0, 144.0)),
+		"BATCH-DIALOGUE-02: Closing Modal Controls Guide restores active Healing caption and diagram")
+	_key(KEY_ESCAPE)
+	await _frames(3)
+	_expect(paused and tutorial_overlay.layer == DialogueOverlay.CAPTION_LAYER,
+		"BATCH-DIALOGUE-02: Pause dims Healing caption below PauseOverlay layer")
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	_expect(not paused and tutorial_overlay.visible,
+		"BATCH-DIALOGUE-02: Resuming from Pause preserves active Healing caption")
+
+	# Repeated damage must NOT replay contextual Healing once shown.
+	tutorial_overlay.sequence.advance()
+	await _frames(2)
+	_expect(not tutorial_overlay.sequence.is_active()
+		and tutorial_node.call(&"get_active_diagram") == &""
+		and (tutorial_node.call(&"get_diagram_rect") as Rect2) == Rect2(),
+		"BATCH-DIALOGUE-02: Contextual Healing finishes without requiring a successful heal and clears its diagram")
+	player.call(&"take_damage", 20)
+	await _frames(2)
+	_expect(not tutorial_overlay.sequence.is_active() and int(player.get(&"ultimate_points")) == 0,
+		"BATCH-DIALOGUE-02: Repeated damage does not replay Healing guidance or grant POWER")
+
+	# Earned full POWER activates the Ultimate caption and Quinta's Lightning diagram cleanly.
+	player.call(&"add_ultimate", 100)
+	await _frames(2)
+	var ult_caption_rect: Rect2 = tutorial_box.get_global_rect() if tutorial_box != null else Rect2()
+	var ult_diag_rect: Rect2 = tutorial_node.call(&"get_diagram_rect")
+	_expect(tutorial_overlay.sequence.is_active()
+		and tutorial_node.call(&"get_active_diagram") == &"lightning"
+		and ult_diag_rect.size.is_equal_approx(Vector2(128.0, 128.0))
+		and ult_diag_rect.position.y > ult_caption_rect.end.y
+		and ult_diag_rect.end.y < ult_container.get_global_rect().position.y,
+		"BATCH-GUIDE: Earned full POWER displays Quinta's lightning diagram cleanly between speech bubble and POWER gauge")
+	tutorial_overlay.sequence.advance()
+	await _frames(2)
+	_expect(tutorial_node.call(&"get_active_diagram") == &""
+		and (tutorial_node.call(&"get_diagram_rect") as Rect2) == Rect2(),
+		"BATCH-GUIDE: Finishing Ultimate caption clears the lightning diagram cleanly")
+
+	# Lethal damage enters terminal outcome cleanly and Restart bypasses tutorial completely.
+	player.call(&"take_damage", 200)
+	await _frames(3)
+	var defeat: Node = _screen(session)
+	_expect(defeat.scene_file_path.ends_with("/outcome_screen.tscn"),
+		"BATCH-DIALOGUE-02: Terminal defeat cleanly ends stage after contextual healing")
+	defeat.emit_signal(&"restart_requested")
+	await _frames(4)
+	var restarted: Node = _screen(session)
+	var restarted_player: Node = restarted.get_node(^"Player")
+	_expect(restarted.get_node_or_null(^"Tutorial") == null,
+		"BATCH-DIALOGUE-02: Restart bypasses tutorial and contextual healing")
+	restarted_player.call(&"take_damage", 20)
+	await _frames(2)
+	_expect(restarted.get_node_or_null(^"Tutorial") == null,
+		"BATCH-DIALOGUE-02: Damage after Restart never spawns tutorial healing guidance")
+	session.queue_free()
+	await _frames(3)
+
+	# 4. Verify T dismissal prevents later damage from triggering healing, and lethal first hit skips healing.
+	var stage_t: Node = (load("res://src/levels/daytime_stage.tscn") as PackedScene).instantiate()
+	root.add_child(stage_t)
+	_finish_tutorial_intro()
+	_key(KEY_T)
+	var player_t: Node = stage_t.get_node(^"Player")
+	var overlay_t: DialogueOverlay = stage_t.get_node(^"Tutorial/TutorialDialogue") as DialogueOverlay
+	player_t.call(&"take_damage", 20)
+	await _frames(2)
+	_expect(not overlay_t.sequence.is_active() and not overlay_t.visible
+		and (stage_t.get_node(^"Tutorial").call(&"get_diagram_rect") as Rect2) == Rect2(),
+		"BATCH-DIALOGUE-02: T dismissal prevents subsequent damage from triggering healing guidance or diagrams")
+	stage_t.queue_free()
+	await _frames(3)
+
+	var stage_lethal: Node = (load("res://src/levels/daytime_stage.tscn") as PackedScene).instantiate()
+	root.add_child(stage_lethal)
+	_finish_tutorial_intro()
+	var tut_lethal: Node = stage_lethal.get_node(^"Tutorial")
+	var overlay_lethal: DialogueOverlay = stage_lethal.get_node(^"Tutorial/TutorialDialogue") as DialogueOverlay
+	tut_lethal.call(&"finish_first_wave_practice")
+	overlay_lethal.sequence.advance()
+	await _frames(2)
+	var player_lethal: Node = stage_lethal.get_node(^"Player")
+	player_lethal.call(&"take_damage", 200)
+	await _frames(2)
+	_expect(not overlay_lethal.sequence.is_active() and not bool(tut_lethal.get(&"_heal_prompted")),
+		"BATCH-DIALOGUE-02: Lethal first damage does not trigger contextual healing guidance")
+	stage_lethal.queue_free()
 	await _frames(3)
 
 
@@ -946,6 +1338,7 @@ func _finish_tutorial_intro() -> void:
 
 
 func _test_configured_music(source: PackedScene, audio: AUDIO_SCRIPT) -> void:
+	# 1. Verify full BGM transition lifecycle with explicit custom track overrides + Web activation gate.
 	var session: Node = source.instantiate()
 	var music: Node = session.get_node(^"DaytimeAudio")
 	var menu_track: AudioStream = audio.get_stream(&"main_menu_bgm")
@@ -954,21 +1347,57 @@ func _test_configured_music(source: PackedScene, audio: AUDIO_SCRIPT) -> void:
 	music.set(&"gameplay_music", stage_track)
 	root.add_child(session)
 	await _frames(3)
-	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == menu_track,
-		"An explicitly configured test session starts its menu track")
+	var player_count: int = audio.get_child_count()
+	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == menu_track
+		and audio.get_current_music_id() == &"configured_menu_music",
+		"An explicitly configured test session starts Adventure on Main Menu")
 	_screen(session).emit_signal(&"play_requested")
 	await _finish_opening(session, true)
 	await _frames(4)
-	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == stage_track,
-		"The optional gameplay track replaces menu music on the same player")
+	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == menu_track
+		and audio.get_current_music_id() == &"configured_menu_music",
+		"Safe tutorial keeps Adventure playing seamlessly from Opening")
 	_finish_tutorial_intro()
+	_key(KEY_T)
+	await create_timer(0.65).timeout
+	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == stage_track
+		and audio.get_current_music_id() == &"configured_gameplay_music"
+		and audio.get_child_count() == player_count,
+		"Leaving safe tutorial transitions smoothly into River Dance on the same single music player")
 	_key(KEY_H)
-	_expect(paused, "The active session can open its guide before an outcome")
+	_expect(paused and audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"configured_gameplay_music",
+		"Controls Guide pause preserves continuous battle music")
 	_bus.stage_cleared.emit()
-	await _frames(4)
-	_expect(not paused and not audio._music_player.has_stream_playback() and _has_effect(audio, &"victory"),
-		"An outcome stops configured music and plays a stinger through SFX")
+	await create_timer(0.45).timeout
+	_expect(not paused and not audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"" and _has_effect(audio, &"victory"),
+		"Victory fades out battle music completely while playing the Victory SFX stinger")
 	session.queue_free()
+	await _frames(3)
+
+	# 2. Verify simulated Web audio startup gate: silent until genuine user input, then plays Adventure.
+	var web_session: Node = source.instantiate()
+	var web_audio: Node = web_session.get_node(^"DaytimeAudio")
+	audio._playback_enabled = false
+	root.add_child(web_session)
+	web_audio.set(&"_activated", false)
+	web_audio.set_process_input(true)
+	audio.stop_music()
+	await _frames(3)
+	_expect(not audio._music_player.has_stream_playback(),
+		"BATCH-BGM-01: Simulated Web session stays silent before genuine user input")
+	_key(KEY_SPACE, true)
+	await _frames(2)
+	_expect(not audio._music_player.has_stream_playback(),
+		"BATCH-BGM-01: Echoed key cannot activate Web audio")
+	_key(KEY_SPACE, false, true)
+	_key(KEY_SPACE, false, false)
+	await _frames(2)
+	_expect(audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"configured_menu_music",
+		"BATCH-BGM-01: Genuine player input unlocks Web audio and starts Adventure")
+	web_session.queue_free()
 	await _frames(3)
 
 
@@ -1005,23 +1434,31 @@ func _finish_opening(session: Node, skip: bool) -> void:
 	var casts_before: int = _cast_count
 	_mouse(false)
 	_key(KEY_SPACE, true)
-	_expect(not world.visible and speaker.text == "???" and body.text == "Okayo...",
+	_expect(not world.visible and speaker.text == "???" and body.text == "Felice...",
 		"Opening starts dark and ignores an inherited release and a held-key echo")
 	_mouse(true)
 	_extend()
-	_expect(body.text == "Okayo...", "A held click does not advance until released")
+	_expect(body.text == "Felice...", "A held click does not advance until released")
 	_mouse(false)
-	_expect(not world.visible and body.text == "Okayo, wake up!", "Left click advances one dark-screen line")
+	_expect(not world.visible and body.text == "FELICE, WAKE UP!", "Left click advances one dark-screen line")
 	_key(KEY_SPACE)
 	_key(KEY_SPACE, true)
 	_key(KEY_SPACE, false, false)
-	_expect(world.visible and body.text == "Okayo, finally, you woke up!" and speaker.text == "???",
-		"Space advances exactly once and reveals the painted world")
-	for index: int in range(6):
+	_expect(world.visible and body.text == "Who... Are you?" and speaker.text == "Felice",
+		"Space advances exactly once and reveals the painted world on Opening - 4")
+	_key(KEY_SPACE)
+	_key(KEY_SPACE, false, false)
+	_expect(speaker.text == "Kuroneko" and "AI World" in body.text,
+		"STORY-FINAL-01: Opening - 5 introduces Kuroneko and the AI World lore")
+	_key(KEY_SPACE)
+	_key(KEY_SPACE, false, false)
+	_expect(speaker.text == "Felice" and body.text == "AI... WORLD???",
+		"STORY-FINAL-01: Opening - 6 advances to dual-portrait AI World reaction")
+	for index: int in range(3):
 		_key(KEY_SPACE)
 		_key(KEY_SPACE, false, false)
 	_expect(not opening.sequence.is_active() and _cast_count == casts_before,
-		"Finishing the sequence consumes dialogue input instead of drawing spells")
+		"Finishing the 7-line sequence consumes dialogue input instead of drawing spells")
 
 
 func _skip_dialogue() -> void:

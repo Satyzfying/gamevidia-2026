@@ -5,7 +5,8 @@ extends CanvasLayer
 ## Pure view layer aligned with Codex's SYS-03 HudBinding contract:
 ##   - Connects to a child HudBinding node's state_changed() signal in _ready().
 ##   - Reads read-only presentation fields (current_hp, max_hp, current_ult_points,
-##     max_ult_points, phase, target) without owning combat state or duplicating EventBus listeners.
+##     max_ult_points, phase, target, target_current_hp, target_max_hp) without owning
+##     combat state or duplicating EventBus listeners.
 ##   - Renders Akbar's approved top-left HP hearts, bottom-center Ultimate brush gauge + ready emblem,
 ##     and non-overlapping target indicator (legacy phase badge retained as opt-in, hidden by default
 ##     for real-time phase-based combat).
@@ -121,6 +122,7 @@ const COLOR_SPELL_CANCELED: Color = Color(0.98, 0.48, 0.48, 1.0)
 @export var phase_label: Label = null
 @export var target_panel: PanelContainer = null
 @export var target_value_label: Label = null
+@export var target_hp_label: Label = null
 @export var spell_feedback_label: Label = null
 
 var _binding: Node = null
@@ -139,10 +141,14 @@ var _phase_label: Label = null
 var _target_panel: PanelContainer = null
 var _target_title_label: Label = null
 var _target_value_label: Label = null
+var _target_hp_label: Label = null
 var _spell_feedback_label: Label = null
 var _feedback_tween: Tween = null
 var _filled_heart_count: int = 0
 var _is_ult_ready: bool = false
+var _last_ult_current: int = 0
+var _last_ult_max: int = 0
+var _has_ult_state: bool = false
 
 
 func _ready() -> void:
@@ -180,6 +186,11 @@ func _exit_tree() -> void:
 	if _feedback_tween != null and _feedback_tween.is_valid():
 		_feedback_tween.kill()
 	_feedback_tween = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and _has_ult_state:
+		set_ult_display(_last_ult_current, _last_ult_max)
 
 
 ## Connects to a SYS-03 HudBinding node (or compatible controller exposing state_changed())
@@ -230,12 +241,14 @@ func apply_presentation_state(
 	current_ult: int,
 	max_ult: int,
 	phase_value: int,
-	target_node: Node2D
+	target_node: Node2D,
+	target_current_hp: int = 0,
+	target_max_hp: int = 0
 ) -> void:
 	set_hp_display(current_hp, max_hp)
 	set_ult_display(current_ult, max_ult)
 	set_phase_display(phase_value)
-	set_target_display(target_node)
+	set_target_display(target_node, target_current_hp, target_max_hp)
 
 
 func set_hp_display(current_hp: int, max_hp: int) -> void:
@@ -273,6 +286,9 @@ func set_hp_display(current_hp: int, max_hp: int) -> void:
 
 
 func set_ult_display(current_ult: int, max_ult: int) -> void:
+	_last_ult_current = current_ult
+	_last_ult_max = max_ult
+	_has_ult_state = true
 	if _ult_value_label == null:
 		return
 
@@ -318,7 +334,7 @@ func set_ult_display(current_ult: int, max_ult: int) -> void:
 		_set_bar_fill_color(_ult_bar, COLOR_ULT_READY if ready else COLOR_ULT_CHARGING)
 
 	if ready:
-		_ult_value_label.text = "%d / %d READY!" % [clamped, max_ult]
+		_ult_value_label.text = tr("%d / %d READY!") % [clamped, max_ult]
 		_set_label_color(_ult_value_label, COLOR_ULT_READY)
 	else:
 		_ult_value_label.text = "%d / %d" % [clamped, max_ult]
@@ -358,11 +374,11 @@ func set_phase_display(phase_value: int) -> void:
 		)
 
 
-func set_target_display(target_node: Node2D) -> void:
+func set_target_display(target_node: Node2D, target_current_hp: int = 0, target_max_hp: int = 0) -> void:
 	if target_node != null and is_instance_valid(target_node) and target_node.is_inside_tree():
-		_set_target_text(String(target_node.name))
+		_set_target_text(String(target_node.name), target_current_hp, target_max_hp)
 	else:
-		_set_target_text("")
+		_set_target_text("", 0, 0)
 
 
 func show_spell_feedback(spell_type: StringName, was_canceled: bool = false) -> void:
@@ -411,8 +427,10 @@ func _on_binding_state_changed() -> void:
 	var max_ult_val: int = _read_int_field(_binding, &"max_ult_points", 0)
 	var phase_val: int = _read_int_field(_binding, &"phase", PHASE_UNKNOWN)
 	var target_val: Node2D = _read_target_field(_binding, &"target")
+	var target_hp_val: int = _read_int_field(_binding, &"target_current_hp", 0)
+	var target_max_hp_val: int = _read_int_field(_binding, &"target_max_hp", 0)
 
-	apply_presentation_state(hp, max_hp_val, ult, max_ult_val, phase_val, target_val)
+	apply_presentation_state(hp, max_hp_val, ult, max_ult_val, phase_val, target_val, target_hp_val, target_max_hp_val)
 
 
 func _disconnect_binding() -> void:
@@ -435,12 +453,21 @@ func _find_binding_node() -> Node:
 	return null
 
 
-func _set_target_text(raw_name: String) -> void:
+func _set_target_text(raw_name: String, target_current_hp: int = 0, target_max_hp: int = 0) -> void:
 	var cleaned: String = raw_name.strip_edges()
 	var has_target: bool = not cleaned.is_empty() and cleaned.to_lower() != "none"
 
 	if _target_value_label != null:
 		_target_value_label.text = cleaned if has_target else "None"
+
+	if _target_hp_label != null:
+		var show_hp: bool = has_target and target_max_hp > 0
+		_target_hp_label.visible = show_hp
+		if show_hp:
+			var clamped_hp: int = clampi(target_current_hp, 0, target_max_hp)
+			_target_hp_label.text = "HP %d / %d" % [clamped_hp, target_max_hp]
+		else:
+			_target_hp_label.text = ""
 
 	if _target_panel != null:
 		_target_panel.visible = true if not hide_target_when_none else has_target
@@ -467,6 +494,7 @@ func _resolve_or_create_nodes() -> void:
 	_target_panel = _resolve_panel(target_panel, "TargetPanel")
 	_target_title_label = _resolve_label(null, "TargetTitleLabel")
 	_target_value_label = _resolve_label(target_value_label, "TargetValueLabel")
+	_target_hp_label = _resolve_label(target_hp_label, "TargetHpLabel")
 	_spell_feedback_label = _resolve_label(spell_feedback_label, "SpellFeedbackLabel")
 
 	if _hp_value_label == null or _ult_value_label == null or _phase_label == null:
@@ -578,21 +606,21 @@ func _build_artist_hud_layout() -> void:
 	_target_panel.anchor_bottom = 0.0
 	_target_panel.offset_left = -252.0
 	_target_panel.offset_right = -24.0
-	_target_panel.offset_top = 20.0
+	_target_panel.offset_top = 14.0
 	_target_panel.offset_bottom = 86.0
 	_hud_root.add_child(_target_panel)
 
 	var target_margin: MarginContainer = MarginContainer.new()
 	target_margin.name = "TargetMargin"
 	target_margin.add_theme_constant_override(&"margin_left", 14)
-	target_margin.add_theme_constant_override(&"margin_top", 9)
+	target_margin.add_theme_constant_override(&"margin_top", 6)
 	target_margin.add_theme_constant_override(&"margin_right", 14)
-	target_margin.add_theme_constant_override(&"margin_bottom", 9)
+	target_margin.add_theme_constant_override(&"margin_bottom", 6)
 	_target_panel.add_child(target_margin)
 
 	var target_vbox: VBoxContainer = VBoxContainer.new()
 	target_vbox.name = "TargetVBox"
-	target_vbox.add_theme_constant_override(&"separation", 3)
+	target_vbox.add_theme_constant_override(&"separation", 1)
 	target_margin.add_child(target_vbox)
 
 	_target_title_label = Label.new()
@@ -608,6 +636,14 @@ func _build_artist_hud_layout() -> void:
 	_target_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_target_value_label.add_theme_font_size_override(&"font_size", 18)
 	target_vbox.add_child(_target_value_label)
+
+	_target_hp_label = Label.new()
+	_target_hp_label.name = "TargetHpLabel"
+	_target_hp_label.text = ""
+	_target_hp_label.visible = false
+	_target_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_target_hp_label.add_theme_font_size_override(&"font_size", 14)
+	target_vbox.add_child(_target_hp_label)
 
 	# --- Bottom-Center: Akbar Ultimate Brush Gauge + Full-Gauge Heart Emblem ---
 	# Figma 82:229 -> 1280x720: gauge (409, 580, 458x81), ready icon (771, 563, 121x115).
@@ -744,6 +780,8 @@ func _apply_hud_styling() -> void:
 			_target_title_label.add_theme_color_override(&"font_color", COLOR_LABEL_MUTED)
 		if _target_value_label != null:
 			_target_value_label.add_theme_color_override(&"font_color", COLOR_LABEL_BRIGHT)
+		if _target_hp_label != null:
+			_target_hp_label.add_theme_color_override(&"font_color", COLOR_LABEL_MUTED)
 
 	if _hp_bar != null:
 		_hp_bar.add_theme_stylebox_override(&"background", _make_style_box(COLOR_BAR_BG, COLOR_CARD_BORDER, 1, 4))

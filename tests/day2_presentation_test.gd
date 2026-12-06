@@ -355,6 +355,45 @@ func _test_vis11_controls_guide() -> void:
 	guide.set_guide_visible(false)
 	_assert(not guide.is_guide_visible() and guide.get_guide_rect() == Rect2(), "VIS-11: set_guide_visible(false) hides guide")
 
+	# BATCH-GUIDE: Verify Quinta's 4 imported transparent spell diagrams and untouched gesture contracts.
+	var diagram_paths: Array[String] = [
+		"res://assets/sprites/ui/spells/spell_diagram_horizontal.png",
+		"res://assets/sprites/ui/spells/spell_diagram_vertical.png",
+		"res://assets/sprites/ui/spells/spell_diagram_lightning.png",
+		"res://assets/sprites/ui/spells/spell_diagram_heart.png",
+	]
+	for diag_path: String in diagram_paths:
+		var diag_tex: Texture2D = ResourceLoader.load(diag_path) as Texture2D
+		var diag_img: Image = diag_tex.get_image() if diag_tex != null else null
+		_assert(diag_tex != null and diag_tex.get_size().is_equal_approx(Vector2(256.0, 256.0))
+			and diag_img != null and is_zero_approx(diag_img.get_pixel(0, 0).a),
+			"BATCH-GUIDE: Imported spell diagram is 256x256 transparent RGBA: %s" % diag_path.get_file())
+
+	var recognizer: PatternRecognizer = PatternRecognizer.new()
+	_assert(recognizer.recognize(PackedVector2Array([Vector2(20, 128), Vector2(236, 128)])) == &"horizontal"
+		and recognizer.recognize(PackedVector2Array([Vector2(236, 128), Vector2(20, 128)])) == &"horizontal",
+		"BATCH-GUIDE: Horizontal diagram stroke recognized in either direction")
+	_assert(recognizer.recognize(PackedVector2Array([Vector2(128, 20), Vector2(128, 236)])) == &"vertical"
+		and recognizer.recognize(PackedVector2Array([Vector2(128, 236), Vector2(128, 20)])) == &"vertical",
+		"BATCH-GUIDE: Vertical diagram stroke recognized in either direction")
+	var lightning_top: PackedVector2Array = PackedVector2Array([
+		Vector2(170, 20), Vector2(74, 118), Vector2(190, 118), Vector2(82, 236),
+	])
+	var lightning_bottom: PackedVector2Array = PackedVector2Array([
+		Vector2(82, 236), Vector2(190, 118), Vector2(74, 118), Vector2(170, 20),
+	])
+	_assert(recognizer.recognize(lightning_top) == &"lightning"
+		and recognizer.recognize(lightning_bottom) == &"lightning",
+		"BATCH-GUIDE: Lightning 3-segment diagram stroke recognized from either start")
+	var heart_bottom_start: PackedVector2Array = PackedVector2Array([
+		Vector2(114, 212), Vector2(52, 160), Vector2(26, 106), Vector2(36, 62),
+		Vector2(76, 44), Vector2(112, 66), Vector2(128, 96), Vector2(144, 66),
+		Vector2(180, 44), Vector2(220, 62), Vector2(230, 106), Vector2(204, 160),
+		Vector2(142, 212),
+	])
+	_assert(recognizer.recognize(heart_bottom_start) == &"love",
+		"BATCH-GUIDE: Heart diagram outline with inward top notch recognized as love")
+
 	guide.queue_free()
 	pause_menu.queue_free()
 	hud.queue_free()
@@ -431,7 +470,9 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(emblem != null and not emblem.visible, "ASSET-13: Legacy temporary emblem hidden while artist easel is active")
 	_assert(title_lbl != null and title_lbl.text == "Victory", "VIS-12: victory title preserved")
 	_assert(screen.is_intro_playing(), "ASSET-12: Victory storyboard intro plays on enter")
-	_assert(is_equal_approx(screen.get_victory_intro_duration(), 6.30), "ASSET-12 Amendment: Victory default timing matches Akbar preview (6.30s active)")
+	_assert(highlight_rect_main != null and not highlight_rect_main.visible, "MOTION-FIX-01 MT-05: Brush highlight hidden during Victory intro animation")
+	_assert(is_equal_approx(screen.get_victory_intro_duration(), 6.30), "ASSET-12 Amendment: Standalone Victory default timing preserved (6.30s active)")
+	_assert(is_equal_approx(screen.get_victory_celebration_duration(), 4.00) and is_equal_approx(screen.get_victory_post_ending_duration(), 2.30), "MOTION-FIX-01 Option B: Victory splits into 4.00s celebration + 2.30s post-ending")
 	_assert(is_equal_approx(screen.victory_hold_duration, 3.00) and is_equal_approx(screen.victory_panel_rise_duration, 1.30), "ASSET-12 Amendment: Victory celebration hold (3.00s) and rise (1.30s) match reference")
 	_assert(is_equal_approx(screen.get_defeat_intro_duration(), 3.20), "ASSET-12 Amendment: Defeat default timing matches Akbar preview (3.20s active)")
 	_assert(is_equal_approx(screen.defeat_collapse_duration + screen.defeat_hold_duration, 1.90) and is_equal_approx(screen.defeat_settle_duration, 1.30), "ASSET-12 Amendment: Defeat collapse (1.90s) and settle (1.30s) match reference")
@@ -453,6 +494,9 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(restart_btn.has_focus() and restart_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "ASSET-12: RestartButton focused and clickable after skip")
 	await process_frame
 	_assert(highlight_rect_main != null and highlight_rect_main.visible, "ASSET-13: Brush highlight visible behind focused RestartButton on Victory easel")
+	var restart_center_y: float = restart_btn.get_global_rect().get_center().y
+	var hl_center_y_restart: float = highlight_rect_main.position.y + highlight_rect_main.size.y * 0.5 if highlight_rect_main != null else -999.0
+	_assert(absf(hl_center_y_restart - restart_center_y) < 4.0, "MOTION-FIX-01 MT-05: Brush highlight aligns immediately behind RestartButton after reveal")
 	var hl_y_restart: float = highlight_rect_main.position.y if highlight_rect_main != null else 0.0
 	menu_btn.grab_focus()
 	await create_timer(0.16).timeout
@@ -470,6 +514,7 @@ func _test_vis12_outcome_screen() -> void:
 	screen.set_outcome(false)
 	await process_frame
 	_assert(screen.is_intro_playing(), "ASSET-12: Repeated set_outcome(false) restarts Defeat storyboard")
+	_assert(highlight_rect_main != null and not highlight_rect_main.visible, "MOTION-FIX-01 MT-05: Brush highlight hidden during Defeat intro animation")
 	_assert(easel_layer_main != null and easel_layer_main.visible and easel_rect_main != null and easel_rect_main.texture == screen.outcome_panel_texture, "ASSET-13: EaselLayer uses Quinta's easel on Defeat as well")
 	_assert(title_lbl != null and title_lbl.text == "Defeat", "ASSET-13: Final artist Defeat label displays 'Defeat'")
 	_assert(hero_actor != null and hero_actor.texture == screen.defeat_player_texture and screen.defeat_player_texture.resource_path == "res://assets/sprites/player/player_idle.png", "ASSET-12 Amendment: Defeat reuses existing player_idle.png per Quinta direction")
@@ -560,6 +605,55 @@ func _test_vis12_outcome_screen() -> void:
 	timed_screen.queue_free()
 	await process_frame
 
+	# MOTION-FIX-01 Option B: Verify split narrative Victory lifecycle, MT-01..MT-05, and idempotent unblock.
+	var split_screen: OutcomeScreen = scene.instantiate() as OutcomeScreen
+	split_screen.victory_zoom_duration = 0.05
+	split_screen.victory_letter_delay = 0.0
+	split_screen.victory_letter_stagger = 0.005
+	split_screen.victory_letter_bounce_duration = 0.03
+	split_screen.victory_hold_duration = 0.05
+	split_screen.victory_exit_duration = 0.06
+	split_screen.victory_panel_rise_duration = 0.06
+	split_screen.set_outcome(true)
+	split_screen.set_navigation_blocked(true)
+	var split_counts: Dictionary = {"intro": 0}
+	split_screen.intro_completed.connect(func() -> void: split_counts["intro"] = int(split_counts["intro"]) + 1)
+	root.add_child(split_screen)
+	await process_frame
+	var split_panel: Control = split_screen.find_child("PanelStage", true, false) as Control
+	var split_hero: TextureRect = split_screen.find_child("OutcomeHeroActor", true, false) as TextureRect
+	var split_mascot: TextureRect = split_screen.find_child("OutcomeMascotActor", true, false) as TextureRect
+	var split_hl: TextureRect = split_screen.find_child("OutcomeButtonHighlight", true, false) as TextureRect
+	_assert(split_screen.is_intro_playing() and split_panel != null and not split_panel.visible
+		and split_hl != null and not split_hl.visible,
+		"MOTION-FIX-01 MT-01/MT-05: Split Victory hides easel and highlight during celebration")
+	await create_timer(0.18).timeout
+	_assert(not split_screen.is_intro_playing() and int(split_counts["intro"]) == 1
+		and not split_screen.is_post_ending_playing() and not split_screen.is_navigation_ready(),
+		"MOTION-FIX-01 Option B: Beats 1-2 complete and emit intro_completed once while holding for Ending")
+	_assert(split_hero != null and split_hero.is_visible_in_tree()
+		and split_mascot != null and split_mascot.is_visible_in_tree()
+		and split_panel != null and not split_panel.visible,
+		"MOTION-FIX-01 MT-01/MT-03: Felice and Kuroneko remain visible with easel hidden during Ending hold")
+	split_screen.set_navigation_blocked(false)
+	await process_frame
+	_assert(split_screen.is_post_ending_playing() and not split_screen.is_navigation_ready()
+		and split_hl != null and not split_hl.visible,
+		"MOTION-FIX-01 Option B: Unblocking after Ending triggers Beat 3 exit + Beat 4 easel rise once")
+	await create_timer(0.06).timeout
+	_assert(split_mascot != null and split_mascot.position.x >= root.get_visible_rect().size.x,
+		"MOTION-FIX-01 MT-02: Kuroneko exits completely past right viewport edge")
+	await create_timer(0.14).timeout
+	_assert(not split_screen.is_post_ending_playing() and split_screen.is_navigation_ready()
+		and split_panel != null and split_panel.visible and split_hl != null and split_hl.visible,
+		"MOTION-FIX-01 Option B: Post-ending finishes cleanly with easel and highlight enabled")
+	split_screen.set_navigation_blocked(false)
+	await process_frame
+	_assert(not split_screen.is_post_ending_playing() and int(split_counts["intro"]) == 1,
+		"MOTION-FIX-01: Repeated unblock is idempotent and never replays post-ending or duplicates callbacks")
+	split_screen.queue_free()
+	await process_frame
+
 
 func _test_rel_asset_01() -> void:
 	var menu_bg_path: String = "res://assets/sprites/ui/main_menu_bg.png"
@@ -571,18 +665,26 @@ func _test_rel_asset_01() -> void:
 	var icon_path: String = "res://assets/sprites/ui/game_icon.png"
 	var icon_tex: Texture2D = ResourceLoader.load(icon_path) as Texture2D
 	var uid_id: int = ResourceLoader.get_resource_uid(icon_path)
-	_assert(icon_tex != null and icon_tex.get_size() == Vector2(256.0, 256.0), "REL-ASSET-01: game_icon.png is 256x256")
-	_assert(uid_id != ResourceUID.INVALID_ID and ResourceUID.get_id_path(uid_id) == icon_path, "REL-ASSET-01: game_icon.png UID valid")
+	_assert(icon_tex != null and icon_tex.get_size() == Vector2(512.0, 512.0), "BATCH-ICON: game_icon.png is 512x512 square")
+	_assert(uid_id != ResourceUID.INVALID_ID and ResourceUID.get_id_path(uid_id) == icon_path and ResourceUID.id_to_text(uid_id) == "uid://olf54irvxhf4",
+		"BATCH-ICON: game_icon.png UID preserved (uid://olf54irvxhf4)")
+	if icon_tex != null:
+		var icon_img: Image = icon_tex.get_image()
+		_assert(icon_img != null and icon_img.get_pixel(0, 0).a <= 0.01 and icon_img.get_pixel(256, 256).a >= 0.95,
+			"BATCH-ICON: game_icon.png preserves transparent background with opaque centered Kuroneko head")
+	_assert(String(ProjectSettings.get_setting("application/config/icon", "")) == icon_path,
+		"BATCH-ICON: project.godot application/config/icon points to game_icon.png")
 
 	var release_files: Array[String] = [
 		"res://docs/release/RELEASE_PRESENTATION.md",
 		"res://docs/release/assets/itch_cover_630x500.png",
 		"res://docs/release/assets/itch_banner_960x240.png",
 		"res://docs/release/assets/game_logo.png",
-		"res://docs/release/assets/main_menu_promo_1280x720.png",
 	]
 	for rel_path: String in release_files:
 		_assert(FileAccess.file_exists(rel_path), "REL-ASSET-01: exists %s" % rel_path)
+	_assert(not FileAccess.file_exists("res://docs/release/assets/main_menu_promo_1280x720.png"),
+		"BATCH-ICON: obsolete temporary main_menu_promo_1280x720.png composite removed (RA-02)")
 
 
 func _start_preview() -> void:

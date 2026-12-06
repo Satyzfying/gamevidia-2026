@@ -41,6 +41,20 @@ const MAIN_MENU_BUTTON_TEXT: String = "Main Menu"
 const HINT_TEXT: String = "Up / Down or Tab to Navigate • Enter / Space to Select"
 
 const FIGMA_SIZE: Vector2 = Vector2(1920.0, 1080.0)
+const VICTORY_HERO_CELEBRATE_FIGMA_POS: Vector2 = Vector2(591.0, 348.0)
+const VICTORY_HERO_CELEBRATE_FIGMA_SIZE: Vector2 = Vector2(717.0, 1043.0)
+const VICTORY_MASCOT_CELEBRATE_FIGMA_POS: Vector2 = Vector2(312.0, 36.0)
+const VICTORY_MASCOT_CELEBRATE_FIGMA_SIZE: Vector2 = Vector2(602.0, 602.0)
+# Akbar's Figma Dialogue - Closing (160:1417 -> Closing - 2..4) dual-stage character framing.
+const VICTORY_HERO_CLOSING_FIGMA_POS: Vector2 = Vector2(986.0, 155.0)
+const VICTORY_HERO_CLOSING_FIGMA_SIZE: Vector2 = Vector2(820.0, 1193.0)
+const VICTORY_MASCOT_CLOSING_FIGMA_POS: Vector2 = Vector2(100.0, 124.0)
+const VICTORY_MASCOT_CLOSING_FIGMA_SIZE: Vector2 = Vector2(568.0, 568.0)
+const CLOSING_WARM_EXPRESSION_LINE_INDEX: int = 2
+const CLOSING_STAGE_TRANSITION_DURATION: float = 0.32
+const VICTORY_HERO_EXIT_FIGMA_POS: Vector2 = Vector2(2069.0, 348.0)
+## Clears the full 1920px Figma right edge (MT-02; legacy 1790.0 left Kuroneko clipped 86.7px at 1280x720).
+const VICTORY_MASCOT_EXIT_FIGMA_POS: Vector2 = Vector2(2020.0, 36.0)
 
 # Official open-source Google Fonts bundled with license files under assets/fonts/.
 const FONT_PERMANENT_MARKER: FontFile = preload("res://assets/fonts/PermanentMarker-Regular.ttf")
@@ -51,6 +65,9 @@ const DEFAULT_BACKDROP_TEXTURE: Texture2D = preload("res://assets/sprites/backgr
 const DEFAULT_CLOUDS_TEXTURE: Texture2D = preload("res://assets/sprites/backgrounds/daytime_clouds.png")
 const DEFAULT_VICTORY_PLAYER_TEXTURE: Texture2D = preload("res://assets/sprites/ui/outcome_player_victory.png")
 const DEFAULT_VICTORY_MASCOT_TEXTURE: Texture2D = preload("res://assets/sprites/ui/outcome_mascot_victory.png")
+## Warm Closing dialogue expressions matching Akbar's Figma Closing - 2..4 (160:1648..160:1725).
+const DEFAULT_CLOSING_PLAYER_TEXTURE: Texture2D = preload("res://assets/sprites/ui/main_menu_character.png")
+const DEFAULT_CLOSING_MASCOT_TEXTURE: Texture2D = preload("res://assets/sprites/ui/dialogue/dialogue_mascot_idle.png")
 ## Reuses existing human-authored Player idle sprite (Quinta 82:222) paired with a gentle Defeat opacity flicker.
 const DEFAULT_DEFEAT_PLAYER_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_idle.png")
 const DEFAULT_DEFEAT_MASCOT_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_idle.png")
@@ -172,6 +189,8 @@ const FOCUS_RECOVERY_ACTIONS: Array[StringName] = [
 @export var clouds_texture: Texture2D = DEFAULT_CLOUDS_TEXTURE
 @export var victory_player_texture: Texture2D = DEFAULT_VICTORY_PLAYER_TEXTURE
 @export var victory_mascot_texture: Texture2D = DEFAULT_VICTORY_MASCOT_TEXTURE
+@export var closing_player_texture: Texture2D = DEFAULT_CLOSING_PLAYER_TEXTURE
+@export var closing_mascot_texture: Texture2D = DEFAULT_CLOSING_MASCOT_TEXTURE
 ## Reuses existing Player idle sprite (Quinta 82:222) per Quinta's final Defeat direction.
 @export var defeat_player_texture: Texture2D = DEFAULT_DEFEAT_PLAYER_TEXTURE
 @export var defeat_mascot_texture: Texture2D = DEFAULT_DEFEAT_MASCOT_TEXTURE
@@ -232,6 +251,15 @@ var _intro_playing: bool = false
 var _intro_escape_held: bool = false
 var _intro_mouse_held: bool = false
 var _intro_completed: bool = false
+var _split_victory_mode: bool = false
+var _split_victory_pending: bool = false
+var _ending_dialogue_active: bool = false
+var _closing_actors_staged: bool = false
+var _ending_dialogue_line_index: int = -1
+var _outro_playing: bool = false
+var _outro_completed: bool = false
+var _outro_escape_held: bool = false
+var _outro_mouse_held: bool = false
 var _navigation_blocked: bool = false
 var _navigation_emitted: bool = false
 
@@ -267,7 +295,9 @@ var _easel_highlight_rect: TextureRect = null
 var _emblem_rect: TextureRect = null
 
 var _active_tweens: Array[Tween] = []
+var _closing_stage_tween: Tween = null
 var _highlight_tween: Tween = null
+var _highlight_layout_sync_queued: bool = false
 
 
 func set_outcome(is_victory: bool) -> void:
@@ -283,13 +313,33 @@ func is_intro_playing() -> bool:
 	return _intro_playing
 
 
-func get_victory_intro_duration() -> float:
+func is_post_ending_playing() -> bool:
+	return _outro_playing
+
+
+func is_animating() -> bool:
+	return _intro_playing or _outro_playing
+
+
+func is_navigation_ready() -> bool:
+	return _intro_completed and not _navigation_blocked and not _outro_playing and not _split_victory_pending
+
+
+func get_victory_celebration_duration() -> float:
 	var letter_count: int = VICTORY_ARC_LETTERS.size()
 	var entrance_end: float = maxf(
 		victory_zoom_duration,
 		victory_letter_delay + float(maxi(letter_count - 1, 0)) * victory_letter_stagger + victory_letter_bounce_duration
 	)
-	return entrance_end + victory_hold_duration + victory_exit_duration + victory_panel_rise_duration
+	return entrance_end + victory_hold_duration
+
+
+func get_victory_post_ending_duration() -> float:
+	return victory_exit_duration + victory_panel_rise_duration
+
+
+func get_victory_intro_duration() -> float:
+	return get_victory_celebration_duration() + get_victory_post_ending_duration()
 
 
 func get_defeat_intro_duration() -> float:
@@ -302,7 +352,7 @@ func apply_panel_layout() -> void:
 	_refresh_outcome_display()
 	_layout_easel_rect(_is_victory)
 	_apply_configurable_panel_layout()
-	if not _intro_playing:
+	if is_navigation_ready():
 		_apply_final_resting_state()
 		_update_easel_highlight(false)
 
@@ -310,14 +360,31 @@ func apply_panel_layout() -> void:
 func skip_intro_animation() -> void:
 	if not is_node_ready():
 		return
+	if _intro_playing or not _intro_completed:
+		_kill_animation_tweens()
+		_on_intro_finished()
+	elif _outro_playing:
+		skip_post_ending_animation()
+
+
+func skip_post_ending_animation() -> void:
+	if not is_node_ready() or not _outro_playing:
+		return
 	_kill_animation_tweens()
-	_on_intro_finished()
+	_on_outro_finished()
 
 
-## Keeps the storyboard intact. The final easel is hidden while ending dialogue runs.
+## Keeps the authored celebration intact around Ending dialogue (MOTION-FIX-01 Option B).
+## While blocked, Beats 1-2 hold joyful actors visible and keep the easel hidden; unblocking
+## once triggers Beat 3 character exit and Beat 4 easel rise before enabling navigation.
 func set_navigation_blocked(blocked: bool) -> void:
 	_navigation_blocked = blocked
-	if is_node_ready() and _intro_completed:
+	if not is_node_ready():
+		return
+	if not blocked and _intro_completed and _split_victory_pending:
+		_start_victory_post_ending()
+		return
+	if _intro_completed and not _outro_playing:
 		_update_final_navigation()
 
 
@@ -341,10 +408,17 @@ func _exit_tree() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
-		if is_node_ready() and is_inside_tree() and is_visible_in_tree() and not _intro_playing:
+		if is_node_ready() and is_inside_tree() and is_visible_in_tree() and is_navigation_ready():
 			call_deferred(&"_focus_default_control")
 	elif what == NOTIFICATION_RESIZED:
-		if is_node_ready() and not _intro_playing:
+		if not is_node_ready() or is_animating():
+			return
+		if _ending_dialogue_active or (_split_victory_pending and _navigation_blocked and _closing_actors_staged):
+			_kill_closing_stage_tween()
+			_apply_victory_closing_stage_state()
+		elif _split_victory_pending and _navigation_blocked:
+			_apply_victory_dialogue_hold_state()
+		elif is_navigation_ready():
 			_apply_final_resting_state()
 			call_deferred(&"_update_easel_highlight", false)
 
@@ -352,28 +426,39 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
+	var animating: bool = is_animating()
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if _intro_playing:
-			_intro_mouse_held = event.pressed
-		elif _intro_mouse_held:
+		if animating:
+			if _intro_playing:
+				_intro_mouse_held = event.pressed
+			if _outro_playing:
+				_outro_mouse_held = event.pressed
+		elif _intro_mouse_held or _outro_mouse_held:
 			_intro_mouse_held = false
+			_outro_mouse_held = false
 			if not event.pressed:
 				get_viewport().set_input_as_handled()
-	if not _intro_playing:
+	if not animating:
 		return
 
-	# Input that arrives during the storyboard cannot reach GUI buttons.
+	# Input that arrives during intro or post-ending choreography cannot reach GUI buttons.
 	get_viewport().set_input_as_handled()
 	if event is InputEventKey and not event.echo:
 		if event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE:
-			if not event.pressed:
-				_intro_escape_held = false
-			elif allow_skip_intro and not _intro_escape_held:
-				skip_intro_animation()
+			if _intro_playing:
+				if not event.pressed:
+					_intro_escape_held = false
+				elif allow_skip_intro and not _intro_escape_held:
+					skip_intro_animation()
+			elif _outro_playing:
+				if not event.pressed:
+					_outro_escape_held = false
+				elif allow_skip_intro and not _outro_escape_held:
+					skip_post_ending_animation()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _intro_playing:
+	if not is_navigation_ready():
 		return
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
@@ -712,6 +797,22 @@ func _connect_signals() -> void:
 			_main_menu_button.focus_entered.connect(_on_button_highlight_changed)
 		if not _main_menu_button.mouse_entered.is_connected(_on_button_mouse_entered.bind(_main_menu_button)):
 			_main_menu_button.mouse_entered.connect(_on_button_mouse_entered.bind(_main_menu_button))
+	if not child_entered_tree.is_connected(_on_child_entered_tree):
+		child_entered_tree.connect(_on_child_entered_tree)
+	for btn: Button in [_restart_button, _main_menu_button]:
+		if btn != null and not btn.item_rect_changed.is_connected(_on_panel_layout_changed):
+			btn.item_rect_changed.connect(_on_panel_layout_changed)
+	var ancestor: Node = _button_group
+	while ancestor != null and ancestor != _panel_stage:
+		if ancestor is Control:
+			var ctrl: Control = ancestor as Control
+			if not ctrl.item_rect_changed.is_connected(_on_panel_layout_changed):
+				ctrl.item_rect_changed.connect(_on_panel_layout_changed)
+		if ancestor is Container:
+			var cont: Container = ancestor as Container
+			if not cont.sort_children.is_connected(_on_panel_layout_changed):
+				cont.sort_children.connect(_on_panel_layout_changed)
+		ancestor = ancestor.get_parent()
 
 
 func _refresh_outcome_display() -> void:
@@ -807,9 +908,21 @@ func _sync_panel_mode(has_approved_easel: bool) -> void:
 
 func _start_or_snap_intro() -> void:
 	_kill_animation_tweens()
+	_kill_highlight_tween()
 	_intro_completed = false
+	_ending_dialogue_active = false
+	_closing_actors_staged = false
+	_ending_dialogue_line_index = -1
+	_outro_playing = false
+	_outro_escape_held = false
+	_outro_mouse_held = false
+	_split_victory_mode = _is_victory and _navigation_blocked
+	_split_victory_pending = _split_victory_mode
+	_outro_completed = not _split_victory_mode
+	if _easel_highlight_rect != null:
+		_easel_highlight_rect.visible = false
 	if _panel_stage != null:
-		_panel_stage.show()
+		_panel_stage.visible = false
 	if not play_intro_animation or not is_inside_tree():
 		_on_intro_finished()
 		return
@@ -818,13 +931,10 @@ func _start_or_snap_intro() -> void:
 	_intro_escape_held = Input.is_key_pressed(KEY_ESCAPE) or Input.is_physical_key_pressed(KEY_ESCAPE)
 	_intro_mouse_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	_set_action_buttons_interactive(false)
-	_focus_default_control()
-	call_deferred(&"_ensure_focus_if_unowned")
 	if _is_victory:
 		_play_victory_storyboard()
 	else:
 		_play_defeat_storyboard()
-	call_deferred(&"_update_easel_highlight", false)
 
 
 func _viewport_dim() -> Vector2:
@@ -956,11 +1066,11 @@ func _play_victory_storyboard() -> void:
 	var zoom_tween: Tween = _spawn_tween()
 	zoom_tween.set_parallel(true)
 	if _hero_actor != null:
-		zoom_tween.tween_property(_hero_actor, "position", _from_figma_pos(Vector2(591.0, 348.0)), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		zoom_tween.tween_property(_hero_actor, "size", _from_figma_size(Vector2(717.0, 1043.0)), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		zoom_tween.tween_property(_hero_actor, "position", _from_figma_pos(VICTORY_HERO_CELEBRATE_FIGMA_POS), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		zoom_tween.tween_property(_hero_actor, "size", _from_figma_size(VICTORY_HERO_CELEBRATE_FIGMA_SIZE), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if _mascot_actor != null:
-		zoom_tween.tween_property(_mascot_actor, "position", _from_figma_pos(Vector2(312.0, 36.0)), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		zoom_tween.tween_property(_mascot_actor, "size", _from_figma_size(Vector2(602.0, 602.0)), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		zoom_tween.tween_property(_mascot_actor, "position", _from_figma_pos(VICTORY_MASCOT_CELEBRATE_FIGMA_POS), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		zoom_tween.tween_property(_mascot_actor, "size", _from_figma_size(VICTORY_MASCOT_CELEBRATE_FIGMA_SIZE), victory_zoom_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	# Beat 2 (125:97): Sequential "Bounce In untuk tiap huruf satu2" across V-I-C-T-O-R-Y-!
 	for i: int in range(_arc_labels.size()):
@@ -974,20 +1084,39 @@ func _play_victory_storyboard() -> void:
 		victory_zoom_duration,
 		victory_letter_delay + float(maxi(_arc_labels.size() - 1, 0)) * victory_letter_stagger + victory_letter_bounce_duration
 	)
+	var celebration_end: float = letters_end + victory_hold_duration
 
-	# Beat 3 & 4 (125:97 -> 128:173 -> 129:217): Actors exit right, arc fades, panel rises & scales in
+	if _split_victory_mode:
+		# MOTION-FIX-01 Option B: Complete Beats 1-2 (4.00s), fade the "VICTORY!" arc softly at
+		# the end of the hold, keep Felice & Kuroneko visible during Ending dialogue (MT-03),
+		# and defer Beat 3 exit + Beat 4 easel rise until Ending completes/skips (MT-01).
+		var arc_fade_dur: float = minf(0.30, maxf(victory_hold_duration * 0.25, 0.01))
+		var wait_before_fade: float = maxf(0.0, celebration_end - arc_fade_dur)
+		var split_seq: Tween = _spawn_tween()
+		if wait_before_fade > 0.0:
+			split_seq.tween_interval(wait_before_fade)
+		if _victory_arc_layer != null:
+			split_seq.tween_property(_victory_arc_layer, "modulate:a", 0.0, arc_fade_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		elif arc_fade_dur > 0.0:
+			split_seq.tween_interval(arc_fade_dur)
+		split_seq.tween_callback(_on_intro_finished)
+		return
+
+	# Standalone OutcomeScreen contract (6.30s): Beats 3 & 4 follow immediately after Beat 2.
 	var seq: Tween = _spawn_tween()
-	seq.tween_interval(letters_end + victory_hold_duration)
+	seq.tween_interval(celebration_end)
 
-	# Slide Hero & Mascot off right edge + fade out arc (128:173; matches preview 6.30-7.30s)
+	# Beat 3 (125:97 -> 128:173): Hero & Mascot exit cleanly past right viewport edge (MT-02 fixed).
 	if _hero_actor != null:
-		seq.tween_property(_hero_actor, "position", _from_figma_pos(Vector2(2069.0, 348.0)), victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		seq.tween_property(_hero_actor, "position", _from_figma_pos(VICTORY_HERO_EXIT_FIGMA_POS), victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	if _mascot_actor != null:
-		seq.parallel().tween_property(_mascot_actor, "position", _from_figma_pos(Vector2(1790.0, 36.0)), victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		seq.parallel().tween_property(_mascot_actor, "position", _from_figma_pos(VICTORY_MASCOT_EXIT_FIGMA_POS), victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	if _victory_arc_layer != null:
 		seq.parallel().tween_property(_victory_arc_layer, "modulate:a", 0.0, victory_exit_duration * 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
-	# Rise & scale panel from off-bottom to resting center (129:217)
+	seq.tween_callback(_begin_victory_easel_rise)
+
+	# Beat 4 (129:217): Rise & scale panel from off-bottom to resting center (MT-05 highlight stays hidden).
 	var first_panel: bool = true
 	for panel_node: Control in _get_panel_anim_nodes():
 		if first_panel:
@@ -999,6 +1128,93 @@ func _play_victory_storyboard() -> void:
 		seq.parallel().tween_property(panel_node, "modulate:a", 1.0, minf(0.18, victory_panel_rise_duration * 0.25)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	seq.tween_callback(_on_intro_finished)
+
+
+func _start_victory_post_ending() -> void:
+	if not _split_victory_pending or _outro_playing or _outro_completed:
+		return
+	_split_victory_pending = false
+	_kill_animation_tweens()
+	_kill_highlight_tween()
+	if _easel_highlight_rect != null:
+		_easel_highlight_rect.visible = false
+	if not play_intro_animation or not is_inside_tree():
+		_on_outro_finished()
+		return
+
+	_outro_playing = true
+	_outro_escape_held = Input.is_key_pressed(KEY_ESCAPE) or Input.is_physical_key_pressed(KEY_ESCAPE)
+	_outro_mouse_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	_set_action_buttons_interactive(false)
+
+	var vp: Vector2 = _viewport_dim()
+	_prepare_victory_actors_for_exit()
+	_layout_easel_rect(true)
+
+	var resting_scale_vec: Vector2 = Vector2(panel_resting_scale, panel_resting_scale)
+	for panel_node: Control in _get_panel_anim_nodes():
+		panel_node.visible = false
+		panel_node.pivot_offset = vp * 0.5
+		panel_node.position = panel_resting_offset + Vector2(0.0, vp.y * victory_panel_start_offset_y_ratio)
+		panel_node.scale = Vector2(victory_panel_start_scale, victory_panel_start_scale)
+		panel_node.modulate = Color(1.0, 1.0, 1.0, 0.0)
+
+	var hero_exit_target: Vector2 = _from_figma_pos(VICTORY_HERO_EXIT_FIGMA_POS)
+	var mascot_exit_target: Vector2 = _from_figma_pos(VICTORY_MASCOT_EXIT_FIGMA_POS)
+	if _closing_actors_staged:
+		if _hero_actor != null:
+			hero_exit_target.y = _hero_actor.position.y
+		if _mascot_actor != null:
+			mascot_exit_target.y = _mascot_actor.position.y
+
+	var seq: Tween = _spawn_tween()
+
+	# Beat 3 (1.00s): Felice & Kuroneko depart cleanly past right viewport edge (MT-02 fixed).
+	var started_exit: bool = false
+	if _hero_actor != null:
+		seq.tween_property(_hero_actor, "position", hero_exit_target, victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		started_exit = true
+	if _mascot_actor != null:
+		if started_exit:
+			seq.parallel().tween_property(_mascot_actor, "position", mascot_exit_target, victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		else:
+			seq.tween_property(_mascot_actor, "position", mascot_exit_target, victory_exit_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+			started_exit = true
+	if not started_exit:
+		seq.tween_interval(victory_exit_duration)
+
+	seq.tween_callback(_begin_victory_easel_rise)
+
+	# Beat 4 (1.30s): Victory Easel rises & scales into resting center (MT-01 & MT-05 fixed).
+	var first_panel: bool = true
+	for panel_node: Control in _get_panel_anim_nodes():
+		if first_panel:
+			seq.tween_property(panel_node, "position", panel_resting_offset, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			first_panel = false
+		else:
+			seq.parallel().tween_property(panel_node, "position", panel_resting_offset, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(panel_node, "scale", resting_scale_vec, victory_panel_rise_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		seq.parallel().tween_property(panel_node, "modulate:a", 1.0, minf(0.18, victory_panel_rise_duration * 0.25)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	seq.tween_callback(_on_outro_finished)
+
+
+func _begin_victory_easel_rise() -> void:
+	if _actor_stage != null:
+		_actor_stage.visible = false
+	if _victory_arc_layer != null:
+		_victory_arc_layer.visible = false
+	if _easel_highlight_rect != null:
+		_easel_highlight_rect.visible = false
+	if _panel_stage != null:
+		_panel_stage.visible = true
+
+
+func _show_panel_stage_for_rise() -> void:
+	if _easel_highlight_rect != null:
+		_easel_highlight_rect.visible = false
+	if _panel_stage != null:
+		_panel_stage.visible = true
 
 
 func _play_defeat_storyboard() -> void:
@@ -1083,6 +1299,8 @@ func _play_defeat_storyboard() -> void:
 	if defeat_hold_duration > 0.0:
 		seq.tween_interval(defeat_hold_duration)
 
+	seq.tween_callback(_show_panel_stage_for_rise)
+
 	# Beat 2 (125:153 -> 129:245; matches preview 16.40-17.70s):
 	# Black inner vignette fades in briskly at Beat 2 onset while backdrop zooms ~1.17x,
 	# actors drop off-bottom, and result panel rises & settles 1.43x -> 1.0x.
@@ -1115,18 +1333,211 @@ func _on_intro_finished() -> void:
 		return
 	_intro_playing = false
 	_intro_completed = true
-	_apply_final_resting_state()
-	_update_final_navigation()
+	if _split_victory_mode and _navigation_blocked:
+		_apply_victory_dialogue_hold_state()
+		_update_final_navigation()
+	else:
+		_split_victory_pending = false
+		_outro_completed = true
+		_apply_final_resting_state()
+		_update_final_navigation()
 	intro_completed.emit()
 
 
-func _update_final_navigation() -> void:
+func _on_outro_finished() -> void:
+	if _outro_completed:
+		return
+	_outro_playing = false
+	_outro_completed = true
+	_split_victory_pending = false
+	_apply_final_resting_state()
+	_update_final_navigation()
+
+
+func _apply_victory_dialogue_hold_state() -> void:
+	_layout_backdrop_default()
+	_set_vignette_strength(0.0)
+	if _actor_stage != null:
+		_actor_stage.visible = true
+	if _hero_actor != null:
+		_hero_actor.visible = true
+		_hero_actor.modulate = Color.WHITE
+		_hero_actor.rotation_degrees = 0.0
+		_hero_actor.scale = Vector2.ONE
+		_hero_actor.position = _from_figma_pos(VICTORY_HERO_CELEBRATE_FIGMA_POS)
+		_hero_actor.size = _from_figma_size(VICTORY_HERO_CELEBRATE_FIGMA_SIZE)
+		_hero_actor.pivot_offset = _hero_actor.size * 0.5
+	if _mascot_actor != null:
+		_mascot_actor.visible = true
+		_mascot_actor.modulate = Color.WHITE
+		_mascot_actor.rotation_degrees = 0.0
+		_mascot_actor.scale = Vector2.ONE
+		_mascot_actor.position = _from_figma_pos(VICTORY_MASCOT_CELEBRATE_FIGMA_POS)
+		_mascot_actor.size = _from_figma_size(VICTORY_MASCOT_CELEBRATE_FIGMA_SIZE)
+		_mascot_actor.pivot_offset = _mascot_actor.size * 0.5
+	if _victory_arc_layer != null:
+		_victory_arc_layer.visible = false
+		_victory_arc_layer.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	if _panel_stage != null:
-		_panel_stage.visible = not _navigation_blocked
-	_set_action_buttons_interactive(not _navigation_blocked)
-	_focus_default_control()
-	_update_easel_highlight(false)
-	call_deferred(&"_update_easel_highlight", false)
+		_panel_stage.visible = false
+	if _easel_highlight_rect != null:
+		_easel_highlight_rect.visible = false
+
+
+func _on_child_entered_tree(node: Node) -> void:
+	if not _is_victory or node == null or node.name != &"EndingDialogue":
+		return
+	if not (node is DialogueOverlay):
+		return
+	var ending: DialogueOverlay = node as DialogueOverlay
+	if ending.sequence == null:
+		return
+	if not ending.sequence.line_changed.is_connected(_on_ending_dialogue_line_changed):
+		ending.sequence.line_changed.connect(_on_ending_dialogue_line_changed)
+	if not ending.sequence.sequence_completed.is_connected(_on_ending_dialogue_completed):
+		ending.sequence.sequence_completed.connect(_on_ending_dialogue_completed, CONNECT_ONE_SHOT)
+
+
+func _on_ending_dialogue_line_changed(_line: DialogueLine, index: int) -> void:
+	if not _is_victory or not is_node_ready():
+		return
+	var first_line: bool = not _ending_dialogue_active
+	_ending_dialogue_active = true
+	_closing_actors_staged = true
+	_ending_dialogue_line_index = index
+	_apply_closing_actor_expressions(index)
+	if first_line:
+		_stage_victory_actors_for_closing(play_intro_animation and is_inside_tree())
+	elif _closing_stage_tween == null or not _closing_stage_tween.is_valid() or not _closing_stage_tween.is_running():
+		_apply_victory_closing_stage_state()
+
+
+func _on_ending_dialogue_completed(_skipped: bool) -> void:
+	_ending_dialogue_active = false
+	_kill_closing_stage_tween()
+
+
+func _apply_closing_actor_expressions(line_index: int) -> void:
+	var use_warm_closing: bool = line_index >= CLOSING_WARM_EXPRESSION_LINE_INDEX
+	if _hero_actor != null:
+		var hero_tex: Texture2D = closing_player_texture if (use_warm_closing and closing_player_texture != null) else victory_player_texture
+		_hero_actor.texture = hero_tex
+	if _mascot_actor != null:
+		var mascot_tex: Texture2D = closing_mascot_texture if (use_warm_closing and closing_mascot_texture != null) else victory_mascot_texture
+		_mascot_actor.texture = mascot_tex
+
+
+func _stage_victory_actors_for_closing(animate: bool) -> void:
+	_kill_closing_stage_tween()
+	_layout_backdrop_default()
+	_set_vignette_strength(0.0)
+	if _actor_stage != null:
+		_actor_stage.visible = true
+	if _victory_arc_layer != null:
+		_victory_arc_layer.visible = false
+		_victory_arc_layer.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	if _panel_stage != null:
+		_panel_stage.visible = false
+	if _easel_highlight_rect != null:
+		_easel_highlight_rect.visible = false
+	if not animate:
+		_apply_victory_closing_stage_state()
+		return
+
+	var hero_pos: Vector2 = _from_figma_pos(VICTORY_HERO_CLOSING_FIGMA_POS)
+	var hero_size: Vector2 = _from_figma_size(VICTORY_HERO_CLOSING_FIGMA_SIZE)
+	var mascot_pos: Vector2 = _from_figma_pos(VICTORY_MASCOT_CLOSING_FIGMA_POS)
+	var mascot_size: Vector2 = _from_figma_size(VICTORY_MASCOT_CLOSING_FIGMA_SIZE)
+	_closing_stage_tween = create_tween().set_parallel(true)
+	if _hero_actor != null:
+		_hero_actor.visible = true
+		_hero_actor.modulate = Color.WHITE
+		_hero_actor.rotation_degrees = 0.0
+		_hero_actor.scale = Vector2.ONE
+		_closing_stage_tween.tween_property(_hero_actor, "position", hero_pos, CLOSING_STAGE_TRANSITION_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_closing_stage_tween.tween_property(_hero_actor, "size", hero_size, CLOSING_STAGE_TRANSITION_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if _mascot_actor != null:
+		_mascot_actor.visible = true
+		_mascot_actor.modulate = Color.WHITE
+		_mascot_actor.rotation_degrees = 0.0
+		_mascot_actor.scale = Vector2.ONE
+		_closing_stage_tween.tween_property(_mascot_actor, "position", mascot_pos, CLOSING_STAGE_TRANSITION_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_closing_stage_tween.tween_property(_mascot_actor, "size", mascot_size, CLOSING_STAGE_TRANSITION_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _apply_victory_closing_stage_state() -> void:
+	_layout_backdrop_default()
+	_set_vignette_strength(0.0)
+	if _actor_stage != null:
+		_actor_stage.visible = true
+	if _hero_actor != null:
+		_hero_actor.visible = true
+		_hero_actor.modulate = Color.WHITE
+		_hero_actor.rotation_degrees = 0.0
+		_hero_actor.scale = Vector2.ONE
+		_hero_actor.position = _from_figma_pos(VICTORY_HERO_CLOSING_FIGMA_POS)
+		_hero_actor.size = _from_figma_size(VICTORY_HERO_CLOSING_FIGMA_SIZE)
+		_hero_actor.pivot_offset = _hero_actor.size * 0.5
+	if _mascot_actor != null:
+		_mascot_actor.visible = true
+		_mascot_actor.modulate = Color.WHITE
+		_mascot_actor.rotation_degrees = 0.0
+		_mascot_actor.scale = Vector2.ONE
+		_mascot_actor.position = _from_figma_pos(VICTORY_MASCOT_CLOSING_FIGMA_POS)
+		_mascot_actor.size = _from_figma_size(VICTORY_MASCOT_CLOSING_FIGMA_SIZE)
+		_mascot_actor.pivot_offset = _mascot_actor.size * 0.5
+	if _victory_arc_layer != null:
+		_victory_arc_layer.visible = false
+		_victory_arc_layer.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	if _panel_stage != null:
+		_panel_stage.visible = false
+	if _easel_highlight_rect != null:
+		_easel_highlight_rect.visible = false
+	if _ending_dialogue_line_index >= 0:
+		_apply_closing_actor_expressions(_ending_dialogue_line_index)
+
+
+func _prepare_victory_actors_for_exit() -> void:
+	if not _closing_actors_staged:
+		_apply_victory_dialogue_hold_state()
+		return
+	_layout_backdrop_default()
+	_set_vignette_strength(0.0)
+	if _actor_stage != null:
+		_actor_stage.visible = true
+	if _hero_actor != null:
+		_hero_actor.visible = true
+		_hero_actor.modulate = Color.WHITE
+		_hero_actor.rotation_degrees = 0.0
+		_hero_actor.scale = Vector2.ONE
+		_hero_actor.pivot_offset = _hero_actor.size * 0.5
+	if _mascot_actor != null:
+		_mascot_actor.visible = true
+		_mascot_actor.modulate = Color.WHITE
+		_mascot_actor.rotation_degrees = 0.0
+		_mascot_actor.scale = Vector2.ONE
+		_mascot_actor.pivot_offset = _mascot_actor.size * 0.5
+	if _victory_arc_layer != null:
+		_victory_arc_layer.visible = false
+		_victory_arc_layer.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	if _panel_stage != null:
+		_panel_stage.visible = false
+	if _easel_highlight_rect != null:
+		_easel_highlight_rect.visible = false
+
+
+func _update_final_navigation() -> void:
+	var ready: bool = is_navigation_ready()
+	if _panel_stage != null and not _outro_playing:
+		_panel_stage.visible = ready
+	_set_action_buttons_interactive(ready)
+	if ready:
+		_focus_default_control()
+		_update_easel_highlight(false)
+		call_deferred(&"_update_easel_highlight", false)
+	elif _easel_highlight_rect != null:
+		_kill_highlight_tween()
+		_easel_highlight_rect.visible = false
 
 
 func _apply_final_resting_state() -> void:
@@ -1182,6 +1593,7 @@ func _spawn_tween() -> Tween:
 
 
 func _kill_animation_tweens() -> void:
+	_kill_closing_stage_tween()
 	for tw: Tween in _active_tweens:
 		if tw != null and tw.is_valid():
 			tw.kill()
@@ -1192,6 +1604,12 @@ func _kill_animation_tweens() -> void:
 		_mascot_actor.modulate = Color.WHITE
 
 
+func _kill_closing_stage_tween() -> void:
+	if _closing_stage_tween != null and _closing_stage_tween.is_valid():
+		_closing_stage_tween.kill()
+	_closing_stage_tween = null
+
+
 func _kill_highlight_tween() -> void:
 	if _highlight_tween != null and _highlight_tween.is_valid():
 		_highlight_tween.kill()
@@ -1199,11 +1617,32 @@ func _kill_highlight_tween() -> void:
 
 
 func _on_button_highlight_changed() -> void:
+	if not is_navigation_ready():
+		return
 	_update_easel_highlight(true)
 
 
+func _on_panel_layout_changed() -> void:
+	if not is_navigation_ready():
+		return
+	if _highlight_tween != null and _highlight_tween.is_valid() and _highlight_tween.is_running():
+		return
+	if not _highlight_layout_sync_queued:
+		_highlight_layout_sync_queued = true
+		call_deferred(&"_sync_easel_highlight_after_layout")
+
+
+func _sync_easel_highlight_after_layout() -> void:
+	_highlight_layout_sync_queued = false
+	if not is_navigation_ready():
+		return
+	if _highlight_tween != null and _highlight_tween.is_valid() and _highlight_tween.is_running():
+		return
+	_update_easel_highlight(false)
+
+
 func _on_button_mouse_entered(button: Button) -> void:
-	if _intro_playing or button == null or button.disabled or not button.is_visible_in_tree():
+	if not is_navigation_ready() or button == null or button.disabled or not button.is_visible_in_tree():
 		return
 	button.grab_focus()
 	_update_easel_highlight(true)
@@ -1212,7 +1651,8 @@ func _on_button_mouse_entered(button: Button) -> void:
 func _update_easel_highlight(animate: bool) -> void:
 	if _easel_highlight_rect == null:
 		return
-	if outcome_panel_texture == null or _easel_highlight_rect.texture == null:
+	if outcome_panel_texture == null or _easel_highlight_rect.texture == null or not is_navigation_ready():
+		_kill_highlight_tween()
 		_easel_highlight_rect.visible = false
 		return
 
@@ -1262,29 +1702,23 @@ func _ensure_focus_if_unowned() -> void:
 
 
 func _on_restart_button_pressed() -> void:
-	if _navigation_emitted or _navigation_blocked:
+	if _navigation_emitted or not is_navigation_ready():
 		return
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
 	if _restart_button == null or _restart_button.disabled:
 		return
-	if _intro_playing:
-		_kill_animation_tweens()
-		_intro_playing = false
 	_navigation_emitted = true
 	restart_requested.emit()
 
 
 func _on_main_menu_button_pressed() -> void:
-	if _navigation_emitted or _navigation_blocked:
+	if _navigation_emitted or not is_navigation_ready():
 		return
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
 	if _main_menu_button == null or _main_menu_button.disabled:
 		return
-	if _intro_playing:
-		_kill_animation_tweens()
-		_intro_playing = false
 	_navigation_emitted = true
 	main_menu_requested.emit()
 

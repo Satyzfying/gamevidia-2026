@@ -38,6 +38,7 @@ func _run() -> void:
 		"EventBus gains one connection")
 	_test_volumes(music_bus)
 	await _test_playback(effect)
+	await _test_music_transitions(effect)
 	await _test_reentry(starting_connections)
 	_manager.queue_free()
 	# Give the audio driver time to retire stopped playbacks before engine shutdown.
@@ -136,6 +137,49 @@ func _test_playback(effect: AudioStreamWAV) -> void:
 	_expect(not music_player.has_stream_playback(), "One-shot music finishes")
 	_expect(_manager.play_sfx(OTHER_EFFECT_ID), "An effect can play again after the pool drains")
 	_expect(is_zero_approx(_manager._sfx_players[0].volume_db), "A reused voice resets gain for a different cue")
+
+
+func _test_music_transitions(effect: AudioStreamWAV) -> void:
+	var second_track: AudioStreamWAV = _make_silent_stream()
+	_expect(_manager.register_stream(&"fixture_music_b", second_track), "Second music track registers")
+	var bus_count_before: int = AudioServer.bus_count
+	var child_count_before: int = _manager.get_child_count()
+	_manager.set_volume(&"Music", 0.42)
+
+	_expect(_manager.transition_music(MUSIC_ID, true, 0.05, 0.08, 0.0),
+		"transition_music starts first looped track smoothly")
+	_expect(_manager.get_current_music_id() == MUSIC_ID and not _manager.is_music_fading_out(),
+		"Active music ID tracks the current stream")
+	await create_timer(0.12).timeout
+	_expect(is_equal_approx(_manager._music_player.volume_db, 0.0)
+		and is_equal_approx(_manager.get_volume(&"Music"), 0.42),
+		"Fade-in settles at 0 dB without mutating Music bus volume")
+	var stream_before_same: AudioStream = _manager._music_player.stream
+	_expect(_manager.transition_music(MUSIC_ID, true, 0.08, 0.08, -4.0),
+		"Same-track transition adjusts gain without restarting")
+	await create_timer(0.12).timeout
+	_expect(_manager._music_player.stream == stream_before_same
+		and is_equal_approx(_manager._music_player.volume_db, -4.0)
+		and is_equal_approx(_manager.get_volume(&"Music"), 0.42),
+		"Same-track volume trim preserves stream continuity and Music bus preference")
+
+	_expect(_manager.transition_music(&"fixture_music_b", true, 0.08, 0.08, 0.0),
+		"Cross-transition starts from first track to second track")
+	await create_timer(0.24).timeout
+	_expect(_manager.get_current_music_id() == &"fixture_music_b"
+		and _manager._music_player.has_stream_playback()
+		and is_equal_approx(_manager._music_player.volume_db, 0.0),
+		"Cross-transition swaps stream cleanly and restores 0 dB")
+
+	_manager.fade_out_music(0.10)
+	_expect(_manager.is_music_fading_out() and _manager.get_current_music_id() == &"",
+		"fade_out_music marks fade-out state immediately")
+	await create_timer(0.18).timeout
+	_expect(not _manager.is_music_fading_out() and not _manager._music_player.has_stream_playback()
+		and is_zero_approx(_manager._music_player.volume_db),
+		"fade_out_music stops playback cleanly and resets player gain")
+	_expect(_manager.get_child_count() == child_count_before and AudioServer.bus_count == bus_count_before,
+		"Music transitions reuse the single music player and existing buses without duplicates")
 
 
 func _test_reentry(starting_connections: int) -> void:

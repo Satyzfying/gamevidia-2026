@@ -323,23 +323,33 @@ func _test_player_and_mascot_presentation() -> void:
 		"EventBus.spell_casted does not automatically change PlayerVisual pose")
 
 	var ps: Sprite2D = pv.get_sprite()
+	var plat: Sprite2D = pv.get_platform_sprite()
 	var ms: Sprite2D = mv.get_sprite()
 	_expect(ps != null and ps.centered and ps.texture.get_size().is_equal_approx(Vector2(256.0, 256.0)),
 		"PlayerVisual starts with centered 256x256 idle sprite")
+	_expect(plat != null and plat.visible and plat.centered
+		and plat.texture.resource_path.ends_with("mascot_canvas_pad.png")
+		and plat.get_index() < ps.get_index()
+		and is_equal_approx(plat.position.x, ps.position.x) and plat.position.y > ps.position.y,
+		"BATCH-PLATFORM: Artist flying platform renders behind PlayerSprite beneath Felice's boots")
 	_expect(ms != null and ms.centered and ms.texture.get_size().is_equal_approx(Vector2(128.0, 128.0)),
 		"MascotVisual starts with centered 128x128 idle sprite")
 
 	# Stable alignment & scale across all pose switches
 	var base_p_pos: Vector2 = ps.position
 	var base_p_scale: Vector2 = ps.scale
+	var base_plat_pos: Vector2 = plat.position
+	var base_plat_scale: Vector2 = plat.scale
 	pv.set_pose(PlayerVisual.Pose.ATTACK)
 	_expect(ps.position.is_equal_approx(base_p_pos) and ps.scale.is_equal_approx(base_p_scale)
+		and plat.position.is_equal_approx(base_plat_pos) and plat.scale.is_equal_approx(base_plat_scale)
 		and ps.texture.resource_path.ends_with("player_attack.png"),
-		"Player Attack pose preserves exact position and scale")
+		"Player Attack pose preserves exact sprite and platform alignment")
 	pv.set_pose(PlayerVisual.Pose.ULTIMATE_READY)
 	_expect(ps.position.is_equal_approx(base_p_pos) and ps.scale.is_equal_approx(base_p_scale)
+		and plat.position.is_equal_approx(base_plat_pos) and plat.scale.is_equal_approx(base_plat_scale)
 		and ps.texture.resource_path.ends_with("player_ult_ready.png"),
-		"Player Ultimate Ready pose preserves exact position and scale")
+		"Player Ultimate Ready pose preserves exact sprite and platform alignment")
 	pv.set_pose(PlayerVisual.Pose.IDLE)
 	_expect(ps.texture.resource_path.ends_with("player_idle.png"), "Player returns cleanly to Idle")
 
@@ -375,8 +385,13 @@ func _test_player_and_mascot_presentation() -> void:
 	# Horizontal flip preserves uprightness
 	pv.set_facing_left(true)
 	mv.set_facing_left(true)
-	_expect(ps.flip_h and ms.flip_h and is_zero_approx(pv.global_rotation),
-		"Facing flip toggles flip_h while staying upright")
+	_expect(ps.flip_h and ms.flip_h and not plat.flip_h and is_zero_approx(pv.global_rotation)
+		and is_zero_approx(plat.global_rotation),
+		"Facing flip toggles flip_h while keeping character and platform upright")
+	pv.set_platform_visible(false)
+	_expect(not plat.visible, "BATCH-PLATFORM: set_platform_visible(false) hides platform cleanly")
+	pv.set_platform_visible(true)
+	_expect(plat.visible, "BATCH-PLATFORM: set_platform_visible(true) restores platform visibility")
 
 	# Mascot floating tween animates and cleans up cleanly
 	await create_timer(0.07).timeout

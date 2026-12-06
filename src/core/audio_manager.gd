@@ -6,6 +6,7 @@ const MASTER_BUS: StringName = &"Master"
 const MUSIC_BUS: StringName = &"Music"
 const SFX_BUS: StringName = &"SFX"
 const MAX_SFX_VOICES: int = 8
+const MUSIC_SILENT_DB: float = -40.0
 
 var _streams: Dictionary[StringName, AudioStream] = {}
 var _sfx_gains_db: Dictionary[StringName, float] = {}
@@ -13,6 +14,12 @@ var _music_player: AudioStreamPlayer
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _event_bus: EVENT_BUS_SCRIPT
 var _playback_enabled: bool = not OS.has_feature("web")
+var _music_tween: Tween
+var _current_music_id: StringName = &""
+var _current_music_loop: bool = false
+var _current_music_target_db: float = 0.0
+var _music_fading_out: bool = false
+var _music_swap_pending: bool = false
 
 
 func _enter_tree() -> void:
@@ -61,21 +68,138 @@ func enable_audio() -> void:
 	_playback_enabled = true
 
 
-## Start or replace the background track. An unavailable request leaves current music alone.
+## Start or replace the background track immediately. An unavailable request leaves current music alone.
 ## Returns whether the player accepted the request.
 func play_music(music_name: StringName, loop: bool = false) -> bool:
 	var stream: AudioStream = _get_playable_stream(music_name)
 	if stream == null:
 		return false
+	_kill_music_tween()
+	_music_fading_out = false
+	_music_swap_pending = false
+	_current_music_id = music_name
+	_current_music_loop = loop
+	_current_music_target_db = 0.0
+	_music_player.volume_db = 0.0
 	_music_player.stream = _with_music_loop(stream, loop)
 	_music_player.play()
 	return _music_player.has_stream_playback()
 
 
-## Stop the current background track. Safe to call repeatedly.
+## Return the currently active (non-fading-out) music ID, or empty StringName if silent.
+func get_current_music_id() -> StringName:
+	if _music_player != null and _music_player.has_stream_playback() and not _music_fading_out:
+		return _current_music_id
+	return &""
+
+
+## Return whether the background music player is currently fading out toward silence.
+func is_music_fading_out() -> bool:
+	return _music_fading_out
+
+
+## Return the target per-player gain offset (dB) of the active background track.
+func get_music_target_volume_db() -> float:
+	return _current_music_target_db
+
+
+## Smoothly transition to a registered music track on the single music player.
+## If the same track and loop mode are already playing, preserves continuity without restarting
+## and smoothly adjusts the per-player volume offset (without mutating the Music bus volume).
+func transition_music(
+	music_name: StringName,
+	loop: bool = true,
+	fade_out_seconds: float = 0.40,
+	fade_in_seconds: float = 0.40,
+	target_volume_db: float = 0.0,
+) -> bool:
+	if not is_finite(fade_out_seconds) or not is_finite(fade_in_seconds) or not is_finite(target_volume_db):
+		return false
+	var stream: AudioStream = _get_playable_stream(music_name)
+	if stream == null:
+		return false
+	var target_db: float = clampf(target_volume_db, MUSIC_SILENT_DB, 6.0)
+	var fade_out: float = maxf(fade_out_seconds, 0.0)
+	var fade_in: float = maxf(fade_in_seconds, 0.0)
+	var playing_now: bool = _music_player.has_stream_playback()
+
+	if playing_now and _music_swap_pending and _current_music_id == music_name \
+			and _current_music_loop == loop and is_equal_approx(_current_music_target_db, target_db):
+		return true
+
+	if playing_now and not _music_swap_pending and _current_music_id == music_name and _current_music_loop == loop:
+		if _music_fading_out or not is_equal_approx(_current_music_target_db, target_db) \
+				or not is_equal_approx(_music_player.volume_db, target_db):
+			_kill_music_tween()
+			_music_fading_out = false
+			_current_music_target_db = target_db
+			if fade_in > 0.01:
+				_music_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+				_music_tween.tween_property(_music_player, "volume_db", target_db, fade_in) \
+					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			else:
+				_music_player.volume_db = target_db
+		return true
+
+	_kill_music_tween()
+	_music_fading_out = false
+	_music_swap_pending = false
+	_current_music_id = music_name
+	_current_music_loop = loop
+	_current_music_target_db = target_db
+	var next_stream: AudioStream = _with_music_loop(stream, loop)
+
+	if playing_now and fade_out > 0.01:
+		var start_db: float = MUSIC_SILENT_DB if fade_in > 0.01 else target_db
+		_music_swap_pending = true
+		_music_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		_music_tween.tween_property(_music_player, "volume_db", MUSIC_SILENT_DB, fade_out) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_music_tween.tween_callback(_swap_music_stream.bind(next_stream, start_db))
+		if fade_in > 0.01:
+			_music_tween.tween_property(_music_player, "volume_db", target_db, fade_in) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		return true
+
+	_music_player.stream = next_stream
+	_music_player.volume_db = MUSIC_SILENT_DB if fade_in > 0.01 else target_db
+	_music_player.play()
+	if fade_in > 0.01 and _music_player.has_stream_playback():
+		_music_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		_music_tween.tween_property(_music_player, "volume_db", target_db, fade_in) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	return _music_player.has_stream_playback()
+
+
+## Smoothly fade out and stop the current background track without mutating the Music bus volume.
+func fade_out_music(duration: float = 0.35) -> void:
+	if _music_player == null or not _music_player.has_stream_playback():
+		stop_music()
+		return
+	if not is_finite(duration) or duration <= 0.01 or not is_inside_tree():
+		stop_music()
+		return
+	_kill_music_tween()
+	_music_fading_out = true
+	_music_swap_pending = false
+	_current_music_target_db = MUSIC_SILENT_DB
+	_music_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_music_tween.tween_property(_music_player, "volume_db", MUSIC_SILENT_DB, duration) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_music_tween.tween_callback(_finish_music_fade_out)
+
+
+## Stop the current background track immediately. Safe to call repeatedly.
 func stop_music() -> void:
+	_kill_music_tween()
+	_music_fading_out = false
+	_music_swap_pending = false
+	_current_music_id = &""
+	_current_music_loop = false
+	_current_music_target_db = 0.0
 	if _music_player != null:
 		_music_player.stop()
+		_music_player.volume_db = 0.0
 
 
 ## Play a registered one-shot effect. Unknown, looping, and excess requests are dropped.
@@ -120,6 +244,33 @@ func get_volume(bus_name: StringName) -> float:
 
 func _on_play_sfx(sfx_name: StringName) -> void:
 	play_sfx(sfx_name)
+
+
+func _kill_music_tween() -> void:
+	if _music_tween != null and _music_tween.is_valid():
+		_music_tween.kill()
+	_music_tween = null
+
+
+func _swap_music_stream(next_stream: AudioStream, start_db: float) -> void:
+	_music_swap_pending = false
+	if _music_player == null or next_stream == null or not _playback_enabled:
+		return
+	_music_player.stream = next_stream
+	_music_player.volume_db = start_db
+	_music_player.play()
+
+
+func _finish_music_fade_out() -> void:
+	_music_tween = null
+	_music_fading_out = false
+	_music_swap_pending = false
+	_current_music_id = &""
+	_current_music_loop = false
+	_current_music_target_db = 0.0
+	if _music_player != null:
+		_music_player.stop()
+		_music_player.volume_db = 0.0
 
 
 func _get_playable_stream(audio_name: StringName) -> AudioStream:

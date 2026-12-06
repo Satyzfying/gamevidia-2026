@@ -123,12 +123,21 @@ func _test_live_session(preference: LanguagePreference) -> void:
 		await process_frame
 		return
 	var dialogue_text: Label = opening.find_child("DialogueText", true, false) as Label
+	var opening_controls: Label = opening.find_child("DialogueControls", true, false) as Label
 	opening.sequence.advance()
-	_expect(dialogue_text != null and dialogue_text.text == "Okayo, wake up!"
-		and preference.get_language() == &"en", "The authored English opening uses the saved preference")
+	_expect(dialogue_text != null and dialogue_text.text == "FELICE, WAKE UP!"
+		and preference.get_language() == &"en", "The finalized English opening uses the saved preference")
+	_check_label(opening_controls, "Left Click / Space   ·   Esc to skip")
 	preference.set_language(&"id")
-	_expect(dialogue_text != null and dialogue_text.text == "Okayo, bangun!",
+	_expect(dialogue_text != null and dialogue_text.text == "Felice, bangun!",
 		"Changing locale refreshes the current line with the original Indonesian")
+	_check_label(opening_controls, "Klik Kiri / Spasi   ·   Esc lewati")
+	opening.sequence.advance()
+	_expect(dialogue_text != null and dialogue_text.text == "Kamu...siapa...?",
+		"Opening Line 2 displays human-authored Indonesian")
+	opening.sequence.advance()
+	_expect(dialogue_text != null and dialogue_text.text == "Who am I? I am Kuroneko! I'm here to help you get out of this AI World!",
+		"STORY-FINAL-01: English-only finalized Opening line falls back cleanly to English in ID mode without stale painting-world text")
 	preference.set_language(&"en")
 	opening.sequence.skip()
 	await process_frame
@@ -138,26 +147,68 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	_expect(tutorial_dialogue != null and tutorial_dialogue.sequence.is_active(), "Opening skip still enters eligible onboarding")
 	if tutorial_dialogue != null:
 		var tutorial_text: Label = tutorial_dialogue.find_child("DialogueText", true, false) as Label
+		var tutorial_controls: Label = tutorial_dialogue.find_child("DialogueControls", true, false) as Label
 		_expect(tutorial_text != null and tutorial_text.text == "You can ride this platform to fly!",
 			"The authored English tutorial uses the saved preference")
+		_check_label(tutorial_controls, "Left Click / Space   ·   Esc to skip   ·   T dismisses tutorial")
+		preference.set_language(&"id")
+		_check_label(tutorial_controls, "Klik Kiri / Spasi   ·   Esc lewati   ·   T lewati tutorial")
+		preference.set_language(&"en")
 		tutorial_dialogue.sequence.skip()
 	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
 	var guide: ControlsGuide = stage.get_node(^"ControlsGuide") as ControlsGuide
 	var heading: Label = _find_label(guide, "Controls ([H] Resume)")
-	var reward: Label = _find_label(guide, "Basic hits: +15 charge each")
-	_expect(hint != null and heading != null and reward != null, "The saved gameplay stage loads the real guide and tutorial")
-	if hint == null or heading == null or reward == null:
+	var reward: Label = _find_label(guide, "Basic hits: +15 POWER each")
+	var heal_line: Label = _find_label(guide, "Heart Outline (top notch): Heal (25 POWER)")
+	var ult_line: Label = _find_label(guide, "Continuous 3-Segment Zigzag (top/bottom): Lightning Ult (full POWER)")
+	_expect(hint != null and heading != null and reward != null and heal_line != null and ult_line != null,
+		"The saved gameplay stage loads the real guide and tutorial")
+	if hint == null or heading == null or reward == null or heal_line == null or ult_line == null:
 		session.queue_free()
 		await process_frame
 		return
 
 	_check_label(hint, "Move with WASD.  •  T skips the tutorial.")
 	_check_label(heading, "Controls ([H] Resume)")
+	var hud: GameplayHud = stage.get_node(^"GameplayHud") as GameplayHud
+	var ult_label: Label = stage.find_child("UltValueLabel", true, false) as Label
+	hud.set_ult_display(100, 100)
+	_expect(ult_label != null and ult_label.text == "100 / 100 READY!",
+		"Full POWER shows READY! in English")
 	preference.set_language(&"id")
 	await process_frame
+	_expect(ult_label != null and ult_label.text == "100 / 100 SIAP!",
+		"Switching to Indonesian refreshes the full POWER READY indicator to SIAP!")
 	_check_label(hint, "Gunakan WASD untuk bergerak.  •  T lewati tutorial.")
 	_check_label(heading, "Kontrol ([H] Lanjutkan)")
-	_check_label(reward, "Serangan dasar: +15 poin per serangan")
+	_check_label(reward, "Serangan dasar: +15 POWER per serangan")
+	_check_label(heal_line, "Garis Hati (lekukan atas): Pulihkan HP (25 POWER)")
+	_check_label(ult_line, "Zigzag 3 Ruas Menyambung (atas/bawah): Lightning (POWER penuh)")
+	var previous_hint_text: String = hint.text
+	var hint_variants: Array[String] = [
+		GameplayTranslation.TUTORIAL_POWER_HINT % [15, 100],
+		GameplayTranslation.TUTORIAL_HEAL_HINT % [15, 25],
+		GameplayTranslation.TUTORIAL_LIGHTNING_ONLY_HINT % [15],
+		GameplayTranslation.TUTORIAL_LIGHTNING_HINT % [15, 25],
+	]
+	var viewport_center_x: float = root.get_visible_rect().size.x * 0.5
+	for variant_text: String in hint_variants:
+		preference.set_language(&"id")
+		hint.text = variant_text
+		await process_frame
+		var id_hint_rect: Rect2 = hint.get_global_rect()
+		_expect(absf(id_hint_rect.get_center().x - viewport_center_x) <= 1.0
+			and id_hint_rect.size.x <= 720.0 and id_hint_rect.end.y <= 130.0,
+			"Indonesian TutorialHint stays centered within bounds: %s" % variant_text)
+		preference.set_language(&"en")
+		await process_frame
+		var en_hint_rect: Rect2 = hint.get_global_rect()
+		_expect(absf(en_hint_rect.get_center().x - viewport_center_x) <= 1.0
+			and en_hint_rect.size.x <= 720.0 and en_hint_rect.end.y <= 130.0,
+			"English TutorialHint stays centered within bounds: %s" % variant_text)
+	preference.set_language(&"id")
+	hint.text = previous_hint_text
+	await process_frame
 	var encounter: Label = stage.find_child("EncounterNotice", true, false) as Label
 	_expect(encounter != null and encounter.text.begins_with("Gelombang 1 / 3"),
 		"The current encounter refreshes in Indonesian")
@@ -182,9 +233,10 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	var collapsed: Label = _find_label(guide, "[H] Controls")
 	_check_label(collapsed, "[H] Kontrol")
 	preference.prepare_stage_text(42, 100, 15)
-	_expect(TranslationServer.translate(&"Heart Loop: Heal (15 charge)") == &"Heart Loop: Pulihkan HP (15 poin)"
-		and TranslationServer.translate(&"Basic hit +42 charge  •  Lightning 100  •  Love 15  •  T dismisses")
-			== &"Serangan dasar +42 poin  •  Lightning 100  •  Love 15  •  T tutup",
+	_expect(TranslationServer.translate(&"Heart Outline (top notch): Heal (15 POWER)") == &"Garis Hati (lekukan atas): Pulihkan HP (15 POWER)"
+		and TranslationServer.translate(&"Heart Loop: Heal (15 POWER)") == &"Heart Loop: Pulihkan HP (15 POWER)"
+		and TranslationServer.translate(&"Basic hit +42 POWER  •  Lightning 100  •  Love 15  •  T dismisses")
+			== &"Serangan dasar +42 POWER  •  Lightning 100  •  Love 15  •  T tutup",
 		"Localized gameplay copy uses the stage's configured values and fixed spell names")
 	_expect(TranslationServer.translate(&"Victory") == &"Victory"
 		and TranslationServer.translate(&"Game Over") == &"Game Over", "Outcome labels retain their MVP text")
@@ -216,6 +268,60 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	# Let the headless audio driver release stopped menu and outcome cues.
 	await create_timer(0.25).timeout
 	_expect(not paused, "Session exit releases the guide-owned pause")
+	await _test_ending_dialogue_localization(preference)
+
+
+func _test_ending_dialogue_localization(preference: LanguagePreference) -> void:
+	var ending: DialogueOverlay = DialogueOverlay.new()
+	ending.name = &"EndingDialogue"
+	root.add_child(ending)
+	await process_frame
+	preference.set_language(&"en")
+	ending.start(DaytimeStory.ending_lines())
+	await process_frame
+	var box: Control = ending.find_child("DialogueBox", true, false) as Control
+	var frame: Control = ending.find_child("DialogueFrame", true, false) as Control
+	var nameplate: Control = ending.find_child("Nameplate", true, false) as Control
+	var skip_btn: Control = ending.find_child("SkipButton", true, false) as Control
+	var speaker: Label = ending.find_child("Speaker", true, false) as Label
+	var body: Label = ending.find_child("DialogueText", true, false) as Label
+	var controls: Label = ending.find_child("DialogueControls", true, false) as Label
+	_expect(box != null and frame != null and nameplate != null and skip_btn != null
+		and ending.get_node_or_null(^"PortraitLayer") == null and ending.get_node_or_null(^"PaintedWorld") == null,
+		"BATCH-DIALOGUE-03: Ending reuses Opening artist UI without duplicate portraits or opaque backdrop")
+	_expect(speaker != null and speaker.text == "Kuroneko" and body != null and body.text == "WE DID IT!",
+		"Ending starts on Kuroneko's finalized English celebration line")
+	var left_nameplate_x: float = nameplate.get_global_rect().position.x if nameplate != null else 0.0
+	_check_label(controls, "Left Click / Space   ·   Esc to skip")
+	ending.sequence.advance()
+	await process_frame
+	_expect(speaker != null and speaker.text == "Felice" and body != null and body.text == "YEAH WE DID IT!",
+		"BATCH-DIALOGUE-03: Ending speaker uses official name Felice")
+	var right_nameplate_x: float = nameplate.get_global_rect().position.x if nameplate != null else 0.0
+	_expect(right_nameplate_x > left_nameplate_x + 400.0,
+		"BATCH-DIALOGUE-03: Felice nameplate moves cleanly to the right side under Felice")
+	ending.sequence.advance()
+	await process_frame
+	_expect(body != null and "Felice" in body.text and not ("Okayo" in body.text),
+		"BATCH-DIALOGUE-03: English Ending body references Felice")
+	preference.set_language(&"id")
+	await process_frame
+	_expect(body != null and "Felice" in body.text and not ("Okayo" in body.text)
+		and body.get_visible_line_count() >= body.get_line_count(),
+		"BATCH-DIALOGUE-03: Indonesian Ending body references Felice and wraps without clipping")
+	_check_label(controls, "Klik Kiri / Spasi   ·   Esc lewati")
+	ending.sequence.advance()
+	ending.sequence.advance()
+	await process_frame
+	_expect(body != null and body.get_visible_line_count() >= body.get_line_count(),
+		"BATCH-DIALOGUE-03: Longest Indonesian Ending line wraps cleanly inside Opening box")
+	preference.set_language(&"en")
+	await process_frame
+	_expect(body != null and body.get_visible_line_count() >= body.get_line_count(),
+		"BATCH-DIALOGUE-03: Longest English Ending line wraps cleanly inside Opening box")
+	ending.sequence.skip()
+	ending.queue_free()
+	await process_frame
 
 
 func _find_label(parent: Node, text: String) -> Label:

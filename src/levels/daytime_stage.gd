@@ -435,6 +435,8 @@ func _on_player_damaged(amount: int) -> void:
 	_feedback.play_hit(_player_visual.get_sprite())
 	_feedback.show_damage(_player.global_position + Vector2(0, -38), amount)
 	_feedback.play_impact(_player.global_position)
+	if _tutorial != null and not _stage_ended and not _result_pending:
+		_tutorial.observe_damage(amount)
 
 
 func _build_arena() -> void:
@@ -480,8 +482,17 @@ func _build_interface() -> void:
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.hide()
 	if _intro_tutorial_enabled:
-		_tutorial_hint = _make_label(guide_layer, Vector2(285, 104), Vector2(710, 26), 18)
+		_tutorial_hint = _make_label(guide_layer, Vector2(285, 104), Vector2(710, 24), 16)
 		_tutorial_hint.name = &"TutorialHint"
+		_tutorial_hint.anchor_left = 0.5
+		_tutorial_hint.anchor_right = 0.5
+		_tutorial_hint.anchor_top = 0.0
+		_tutorial_hint.anchor_bottom = 0.0
+		_tutorial_hint.offset_left = -355.0
+		_tutorial_hint.offset_right = 355.0
+		_tutorial_hint.offset_top = 104.0
+		_tutorial_hint.offset_bottom = 128.0
+		_tutorial_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		_tutorial_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_tutorial_hint.hide()
 	_controls_guide = ControlsGuide.new()

@@ -58,9 +58,14 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 | Pose maskot saat Ultimate siap (`mascot_ult_ready.png`) | Quinta | `82:309` |
 | Potret Victory pemain & maskot (`outcome_player_victory.png`, `outcome_mascot_victory.png`) | Quinta | `105:26`, `56:8` |
 | Panel kanvas/easel layar hasil (`outcome_easel.png`) | Quinta | Kiriman orisinal `Untitled88_20261205223204.png` |
-| Alas maskot (`mascot_canvas_pad.png`) | Quinta | `96:2` |
+| Platform terbang pemain (`mascot_canvas_pad.png`) | Quinta | `96:2` |
 | Tombol jeda (`pause_button.png`) | Akbar | `82:258`, `82:344` |
 | Sorotan menu jeda (`pause_menu_highlight.png`) | Akbar | `82:359` |
+| UI dialog pembuka (`dialogue_box_border.png`, `dialogue_nameplate_bg.png`, `dialogue_skip_button.png`, `dialogue_advance_arrow.png`) | Akbar | `150:187`, `150:288`, `150:280`, `150:286` |
+| UI dialog tutorial (`tutorial_bubble_border.png`, `tutorial_bubble_tail.png`) | Akbar | `150:716`, `160:737`, `160:721` (`Dialogue - Tutorial` `150:487`) |
+| Potret dialog pembuka (`dialogue_mascot_idle.png`, `dialogue_okayo_surprised.png`) | Quinta | `56:9` (`150:238`), `105:29` (`150:290`) |
+| Ikon game (`game_icon.png`) | Quinta | `164:233` (`Logo`), `164:232` (`Untitled89_20261206152024 1`) |
+| Diagram pola mantra (`spell_diagram_horizontal.png`, `spell_diagram_vertical.png`, `spell_diagram_lightning.png`, `spell_diagram_heart.png`) | Quinta | `153:224` (`148:219`), `153:223` (`148:218`), `153:225` (`148:220`), `153:222` (`148:217`) (`Moodboard > Additional` & `Dialogue - Tutorial`) |
 
 ---
 
@@ -82,8 +87,8 @@ The release graphics use crops, scaling, and layouts of the original team artwor
 
 | File | Source artwork by |
 | --- | --- |
-| Game icon | Ivy and Quinta |
-| itch.io cover, banner, and key art | Ivy, Akbar, and Quinta |
+| Game icon (`assets/sprites/ui/game_icon.png`) | Quinta (`Moodboard > Additional > Logo`, `164:233` / `164:232`) |
+| itch.io cover and banner | Ivy, Akbar, and Quinta |
 | Standalone title logo | Akbar |
 
 See [Release Presentation](docs/release/RELEASE_PRESENTATION.md) for the source asset mapping.
@@ -92,12 +97,24 @@ See [Release Presentation](docs/release/RELEASE_PRESENTATION.md) for the source 
 
 ## Audio & Sound Effects
 
-The game includes the original Ogg files below, made available under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+### Background Music (CC BY 4.0 & CC BY 3.0 — Human-Authored)
+
+The background music tracks below are used under Creative Commons Attribution licenses with full attribution, source links, license links, and a record of technical format/loudness modifications:
+
+- **Adventure** by **Alexander Nakarada** (`https://creatorchords.com/music/adventure/`) — Licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+- **River Dance** by **Keys of Moon** (`https://www.youtube.com/c/keysofmoonmusic`) — Music promoted by BreakingCopyright (`https://breakingcopyright.com`). Licensed under [Creative Commons Attribution 3.0 Unported (CC BY 3.0)](https://creativecommons.org/licenses/by/3.0/).
 
 | Audio ID | Game path | Original asset and file | Creator | Source | License | Modifications |
 | --- | --- | --- | --- | --- | --- | --- |
-| `main_menu_bgm` | `assets/audio/music/main_menu_bgm.ogg` | *Feel good island* (`island_0.ogg`) | Brandon75689 (submitted by HaelDB) | `https://opengameart.org/content/feel-good-island` | CC0 1.0 | None |
-| `gameplay_bgm` | `assets/audio/music/gameplay_bgm.ogg` | *Boss Battle Theme* (`CleytonRX - Battle RPG Theme Var_0.ogg`) | CleytonKauffman | `https://opengameart.org/content/boss-battle-theme` | CC0 1.0 | None |
+| `main_menu_bgm` | `assets/audio/music/main_menu_bgm.ogg` | *Adventure* (`Adventure.mp3`) | Alexander Nakarada (`https://creatorchords.com`) | `https://creatorchords.com/music/adventure/` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Converted MP3 to Ogg Vorbis (44.1 kHz stereo), trimmed leading/trailing silence with short anti-click edge fades for seamless looping, and applied uniform `-1.4 dB` loudness leveling (`-18.1 LUFS`) |
+| `gameplay_bgm` | `assets/audio/music/gameplay_bgm.ogg` | *River Dance* (`River Dance - Folk Fantasy Music.mp3`) | Keys of Moon (`https://www.youtube.com/c/keysofmoonmusic`) | `https://www.youtube.com/c/keysofmoonmusic` (distributed via `https://breakingcopyright.com`) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Converted MP3 to Ogg Vorbis (44.1 kHz stereo), stripped embedded cover metadata, trimmed leading/trailing silence with short anti-click edge fades for seamless looping, and applied uniform `-5.5 dB` loudness leveling (`-18.1 LUFS`) |
+
+### Sound Effects (CC0 1.0 Universal — Unmodified)
+
+The game includes the original Ogg sound effect files below, made available under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Audio ID | Game path | Original asset and file | Creator | Source | License | Modifications |
+| --- | --- | --- | --- | --- | --- | --- |
 | `ui_click` | `assets/audio/sfx/ui_click.ogg` | *Interface Sounds* (`Audio/select_002.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
 | `target_switch` | `assets/audio/sfx/target_switch.ogg` | *Interface Sounds* (`Audio/pluck_001.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
 | `invalid_gesture` | `assets/audio/sfx/invalid_gesture.ogg` | *Interface Sounds* (`Audio/error_004.ogg`) | Kenney (`www.kenney.nl`) | `https://opengameart.org/content/interface-sounds` | CC0 1.0 | None |
@@ -122,6 +139,7 @@ Font berikut diunduh langsung dari repositori resmi [Google Fonts](https://githu
 | --- | --- | --- | --- | --- |
 | **Permanent Marker** | `assets/fonts/PermanentMarker-Regular.ttf` | Font Diner — `Copyright (c) 2010 by Font Diner, Inc. All rights reserved.` | `https://github.com/google/fonts/tree/main/apache/permanentmarker` | [Apache License, Version 2.0](assets/fonts/PermanentMarker-LICENSE.txt) |
 | **Kavoon** | `assets/fonts/Kavoon-Regular.ttf` | Viktoriya Grabowska / Sorkin Type Co — `Copyright (c) 2011-2012, Sorkin Type Co (www.sorkintype.com) with Reserved Font Name 'Kavoon'` | `https://github.com/google/fonts/tree/main/ofl/kavoon` | [SIL Open Font License, Version 1.1](assets/fonts/Kavoon-OFL.txt) |
+| **Lexend** | `assets/fonts/Lexend-SemiBold.ttf` | The Lexend Project Authors — `Copyright 2018 The Lexend Project Authors (https://github.com/googlefonts/lexend), with Reserved Font Name "RevReading Lexend"` | `https://github.com/googlefonts/lexend` / `https://github.com/google/fonts/tree/main/ofl/lexend` | [SIL Open Font License, Version 1.1](assets/fonts/Lexend-OFL.txt) |
 
 ---
 
