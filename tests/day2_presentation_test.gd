@@ -161,6 +161,18 @@ func _test_vis09_enemy_visual() -> void:
 	await process_frame
 	_assert(boss.get_archetype() == EnemyVisual.Archetype.BOSS, "VIS-09: BOSS archetype set")
 	_assert(is_equal_approx(boss.display_height, EnemyVisual.DEFAULT_BOSS_HEIGHT), "VIS-09: default BOSS height")
+	boss.set_hp_display(450, 450)
+	boss.set_targeted(true)
+	boss.play_boss_defeat_effect(0.20)
+	_assert(boss.get_visual_state() == EnemyVisual.VisualState.DEFEATED
+		and not boss.is_targeted()
+		and not boss.get_hp_bar_node().visible,
+		"QA-09: play_boss_defeat_effect clears lock-on and overhead HP bar immediately")
+	await create_timer(0.26).timeout
+	await process_frame
+	_assert(boss.get_visual_target().modulate.a <= 0.05,
+		"QA-09: play_boss_defeat_effect smoothly fades boss visual to transparent")
+	boss.reset_visual()
 
 	# Verify confirmed ASSET-09 preset role/scale defaults (ROBOT & STRAWBERRY = normal enemy, SUITED = final boss)
 	var robot_default: EnemyVisual = EnemyVisual.new()

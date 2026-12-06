@@ -396,17 +396,24 @@ func _run() -> void:
 	_expect(_cast_count == lethal_cast_count, "The terminal latch immediately blocks more combat strokes")
 	_expect(player.get(&"ultimate_points") == 45 and binding.get(&"current_ult_points") == 45,
 		"Boss hits still earn on-hit charge while the defeat itself adds no kill bonus")
-	await _frames(3)
+	# QA-09: Boss death presentation holds Victory for 1.00s while immediately shutting down combat & projectiles.
+	_expect(_wins == 0 and _losses == 0 and _screen(session) == stage
+		and stage.get_node(^"Projectiles").process_mode == Node.PROCESS_MODE_DISABLED
+		and stage.get_node(^"Opponents").process_mode == Node.PROCESS_MODE_DISABLED
+		and _cues.get(&"enemy_defeat", 0) == 21 and _cues.get(&"victory", 0) == 0,
+		"QA-09: Boss lethal hit immediately locks combat, clears projectiles, plays defeat cue, and holds Victory during 1.00s animation")
+	await _frames(30)
+	_expect(_wins == 0 and _losses == 0 and _cues.get(&"victory", 0) == 0,
+		"QA-09: Victory has not fired prematurely at 0.50s into boss death presentation")
+	await _frames(34)
 	_expect(_wins == 1 and _losses == 0 and _screen(session).scene_file_path == "res://src/ui/menus/outcome_screen.tscn",
-		"Boss defeat publishes one Victory and swaps to the saved outcome")
+		"QA-09: Boss defeat publishes one Victory after the 1.00s presentation and swaps to the saved outcome")
 	_expect(_cues.get(&"enemy_defeat", 0) == 21 and _cues.get(&"ultimate_attack", 0) == 1,
 		"Defeats and the applied ultimate request their own effects")
 	_expect(_cues.get(&"ult_ready", 0) > 0, "A full gauge requests its effect")
 	_expect(_cues.get(&"victory", 0) == 1 and _has_effect(audio, &"victory")
 		and audio.get_current_music_id() == &"",
 		"Victory plays one SFX stinger and immediately fades out battle BGM")
-	_expect(_has_effect(audio, &"ultimate_attack") and _has_effect(audio, &"enemy_defeat"),
-		"Victory lets Lightning and the defeat cue finish")
 	var victory: Node = _screen(session)
 	_expect(bool(victory.call(&"is_intro_playing")) and is_equal_approx(victory.call(&"get_victory_intro_duration"), 6.30),
 		"Defeating Suited enters the animated Victory screen")
@@ -568,6 +575,7 @@ func _run() -> void:
 	await _test_projectile_lifecycle()
 	await _test_distributed_lightning()
 	await _test_basic_attack_cooldown(source)
+	await _test_boss_death_presentation(source)
 	await _test_wave_four_pressure()
 	await _test_contact_damage(source)
 	await _test_tutorial_skip()
@@ -637,9 +645,10 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 				"A native Lightning stroke defeats Suited")
 			_repeat_combat_stroke()
 			_expect(_cast_count == casts_before + 1, "A second drag after lethal Lightning cannot cast")
+			await _frames(64)
 		else:
 			_bus.game_over.emit()
-		await _frames(3)
+			await _frames(3)
 		var outcome: Node = _screen(session)
 		var voice: AudioStreamPlayer = _playing_effect(audio, cue)
 		_expect(outcome.scene_file_path.ends_with("/outcome_screen.tscn") and bool(outcome.call(&"is_intro_playing"))
@@ -1249,6 +1258,82 @@ func _test_basic_attack_cooldown(source: PackedScene) -> void:
 		"QA-17: Restart resets Basic Attack cooldown state to 0.0s")
 	session.queue_free()
 	await _frames(4)
+
+
+func _test_boss_death_presentation(source: PackedScene) -> void:
+	# 1. Verify delayed 1.00s Victory, boss shutdown, projectile clearing, duplicate-event safety, and pause freeze.
+	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var stage: Node = scene.instantiate()
+	var one_wave: Array[DaytimeWave] = [DaytimeWave.new(1, 30)]
+	stage.set(&"waves", one_wave)
+	stage.call(&"set_intro_tutorial_enabled", false)
+	root.add_child(stage)
+	var opponents: Node = stage.get_node(^"Opponents")
+	var projectiles: Node = stage.get_node(^"Projectiles")
+	var player: Node = stage.get_node(^"Player")
+	var wins_before: int = _wins
+	var losses_before: int = _losses
+
+	# Clear single scout wave to spawn Boss (ordinary scout defeat remains immediate 0.24s).
+	opponents.get_child(0).call(&"die")
+	await _frames(44)
+	var boss: Node = opponents.get_node_or_null(^"Boss")
+	_expect(is_instance_valid(boss), "QA-09 fixture spawns Suited boss cleanly")
+	if not is_instance_valid(boss):
+		stage.queue_free()
+		await _frames(3)
+		return
+	# Inject an active hostile projectile before lethal damage to verify terminal cleanup.
+	var live_shot: Node2D = (load("res://src/components/enemy_shot.gd") as GDScript).new() as Node2D
+	live_shot.position = Vector2(700, 360)
+	projectiles.add_child(live_shot)
+	boss.call(&"take_damage", 450)
+	var boss_timer: Timer = stage.get_node(^"BossDeathPresentation") as Timer
+	_expect(_wins == wins_before and _losses == losses_before
+		and not boss_timer.is_stopped()
+		and projectiles.process_mode == Node.PROCESS_MODE_DISABLED
+		and opponents.process_mode == Node.PROCESS_MODE_DISABLED,
+		"QA-09: Lethal boss hit starts 1.00s timer and disables boss & projectiles immediately")
+	await _frames(2)
+	_expect(projectiles.get_child_count() == 0, "QA-09: Remaining hostile projectiles are cleared on boss defeat")
+	# Duplicate defeat notifications & posthumous damage cannot fire duplicate outcomes or Defeat.
+	_bus.enemy_defeated.emit(boss)
+	player.call(&"take_damage", 5)
+	_expect(_wins == wins_before and _losses == losses_before,
+		"QA-09: Duplicate defeat or posthumous damage during animation cannot trigger premature Victory or Defeat")
+	# Pausing freezes the pending boss death timer cleanly.
+	var remaining_before_pause: float = boss_timer.time_left
+	paused = true
+	await _frames(10)
+	_expect(is_equal_approx(boss_timer.time_left, remaining_before_pause),
+		"QA-09: Pause freezes the pending BossDeathPresentation timer")
+	paused = false
+	await _frames(64)
+	_expect(_wins == wins_before + 1 and _losses == losses_before,
+		"QA-09: Unpaused boss death presentation emits exactly one stage_cleared after 1.00s")
+	stage.queue_free()
+	await _frames(3)
+
+	# 2. Verify Restart / scene exit during pending boss death presentation safely cancels callbacks.
+	var stage2: Node = scene.instantiate()
+	var one_wave2: Array[DaytimeWave] = [DaytimeWave.new(1, 30)]
+	stage2.set(&"waves", one_wave2)
+	stage2.call(&"set_intro_tutorial_enabled", false)
+	root.add_child(stage2)
+	stage2.get_node(^"Opponents").get_child(0).call(&"die")
+	await _frames(44)
+	var boss2: Node = stage2.get_node(^"Opponents").get_node_or_null(^"Boss")
+	var wins_before_cancel: int = _wins
+	if is_instance_valid(boss2):
+		boss2.call(&"take_damage", 450)
+		await _frames(15)
+		stage2.queue_free()
+		await _frames(60)
+		_expect(_wins == wins_before_cancel,
+			"QA-09: Exiting/restarting stage during pending boss death animation cancels Victory safely")
+	else:
+		stage2.queue_free()
+		await _frames(3)
 
 
 func _test_wave_four_pressure() -> void:

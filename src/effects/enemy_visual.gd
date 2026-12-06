@@ -430,6 +430,36 @@ func play_defeat_effect(duration: float = 0.24) -> void:
 		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
+## QA-09: Readable 1.00s Boss defeat presentation (0.00-0.60s gentle opacity pulse,
+## 0.60-1.00s smooth fade-out) using existing boss sprite. Never frees parent gameplay node.
+func play_boss_defeat_effect(duration: float = 1.0) -> void:
+	_kill_all_tweens()
+	_state = VisualState.DEFEATED
+	_targeted = false
+	_silhouette_enabled = false
+	_silhouette_alternate = false
+	_refresh_visuals()
+	_refresh_hp_bar()
+	_sync_process_state()
+
+	var safe_duration: float = maxf(duration, 0.2)
+	if is_inside_tree() and _visual_root != null:
+		_visual_root.modulate = Color.WHITE
+		var pulse_step: float = safe_duration * 0.10
+		var fade_duration: float = safe_duration * 0.40
+		_state_tween = create_tween()
+		# 0.00s - 0.60s: Gentle non-strobing opacity flicker
+		_state_tween.tween_property(_visual_root, "modulate:a", 0.52, pulse_step).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_state_tween.tween_property(_visual_root, "modulate:a", 0.94, pulse_step).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_state_tween.tween_property(_visual_root, "modulate:a", 0.48, pulse_step).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_state_tween.tween_property(_visual_root, "modulate:a", 0.88, pulse_step).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_state_tween.tween_property(_visual_root, "modulate:a", 0.44, pulse_step).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_state_tween.tween_property(_visual_root, "modulate:a", 0.82, pulse_step).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		# 0.60s - 1.00s: Smooth fade-out with gentle settle
+		_state_tween.tween_property(_visual_root, "modulate:a", 0.0, fade_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_state_tween.parallel().tween_property(_visual_root, "scale", Vector2(0.92, 0.92), fade_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
 ## Restores scale, modulate, normal Pose 1, non-silhouette state, and IDLE visual cleanly.
 func reset_visual() -> void:
 	_kill_all_tweens()

@@ -16,6 +16,7 @@ const STARTING_HEARTS: int = 5
 const HOSTILE_HIT_HEARTS: int = 1
 const CONTACT_PROTECTION_SECONDS: float = 1.0
 const WAVE_INTERMISSION_SECONDS: float = 0.65
+const BOSS_DEATH_DELAY_SECONDS: float = 1.0
 const SCOUT_DISPLAY_HEIGHT: float = 116.0
 const BOSS_DISPLAY_HEIGHT: float = 160.0
 const SCOUT_COLLIDER_RADIUS: float = 23.0
@@ -57,6 +58,8 @@ var _boss_defeated: bool = false
 var _scouts: Array[Enemy] = []
 var _wave_index: int = -1
 var _wave_timer: Timer
+var _boss_death_timer: Timer
+var _boss_death_visual: EnemyVisual
 var _result_pending: bool = false
 var _stage_ended: bool = false
 var _target_visual: EnemyVisual
@@ -109,6 +112,12 @@ func _ready() -> void:
 	_wave_timer.process_callback = Timer.TIMER_PROCESS_PHYSICS
 	_wave_timer.timeout.connect(_advance_wave)
 	add_child(_wave_timer)
+	_boss_death_timer = Timer.new()
+	_boss_death_timer.name = &"BossDeathPresentation"
+	_boss_death_timer.one_shot = true
+	_boss_death_timer.process_callback = Timer.TIMER_PROCESS_PHYSICS
+	_boss_death_timer.timeout.connect(_finish_boss_death_presentation)
+	add_child(_boss_death_timer)
 	if waves.is_empty():
 		waves = [DaytimeWave.new()]
 	if _intro_tutorial_enabled:
@@ -128,6 +137,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_boss_death_timer):
+		_boss_death_timer.stop()
+	_boss_death_visual = null
 	EventBus.spell_casted.disconnect(_on_spell_casted)
 	EventBus.ult_bar_changed.disconnect(_on_ultimate_changed)
 	Localization.language_changed.disconnect(_on_stage_language_changed)
@@ -337,10 +349,11 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	if _stage_ended or not is_instance_valid(enemy) or enemy.is_alive:
 		return
 	if enemy == _boss:
-		if _boss_defeated:
+		if _boss_defeated or _result_pending or not _player.is_alive():
 			return
 		_boss_defeated = true
-		_queue_result()
+		_begin_boss_death_presentation(enemy)
+		return
 	else:
 		if not _scouts.has(enemy):
 			return
@@ -351,6 +364,38 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	visual.reparent(self)
 	visual.play_defeat_effect()
 	get_tree().create_timer(0.24, false).timeout.connect(visual.queue_free)
+
+
+func _begin_boss_death_presentation(boss: Enemy) -> void:
+	# QA-09: Lock terminal victory state immediately at 0.00s; delay Victory transition by 1.00s.
+	_result_pending = true
+	_wave_timer.stop()
+	_enemy_group.process_mode = Node.PROCESS_MODE_DISABLED
+	_projectiles.process_mode = Node.PROCESS_MODE_DISABLED
+	_clear_projectiles()
+	_disable_combat_input()
+	EventBus.play_sfx.emit(&"enemy_defeat")
+	var visual: EnemyVisual = boss.get_node_or_null(^"EnemyVisual") as EnemyVisual
+	if visual != null:
+		visual.reparent(self)
+		_boss_death_visual = visual
+		visual.play_boss_defeat_effect(BOSS_DEATH_DELAY_SECONDS)
+	_boss_death_timer.start(BOSS_DEATH_DELAY_SECONDS)
+
+
+func _finish_boss_death_presentation() -> void:
+	if is_instance_valid(_boss_death_visual):
+		_boss_death_visual.queue_free()
+	_boss_death_visual = null
+	if not is_inside_tree() or is_queued_for_deletion() or _stage_ended:
+		return
+	_stage_ended = true
+	if _tutorial != null:
+		_tutorial.dismiss()
+	_wave_timer.stop()
+	_disable_combat_input()
+	_enemy_group.process_mode = Node.PROCESS_MODE_DISABLED
+	EventBus.stage_cleared.emit()
 
 
 func _on_scout_exiting(scout: Enemy) -> void:
@@ -532,6 +577,8 @@ func _on_ultimate_changed(points: int, maximum: int) -> void:
 
 
 func _on_player_damaged(amount: int) -> void:
+	if _stage_ended or _result_pending:
+		return
 	EventBus.play_sfx.emit(&"player_hit")
 	_feedback.play_hit(_player_visual.get_sprite())
 	_feedback.show_damage(_player.global_position + Vector2(0, -38), amount)
