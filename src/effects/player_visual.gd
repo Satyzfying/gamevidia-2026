@@ -7,6 +7,9 @@ extends Node2D
 ##   - Pure visual presentation layer for Quinta's three static Player poses
 ##     (Idle 82:222, Attack 82:263, Ultimate Ready 82:307) normalized onto identical
 ##     256x256 body-centered RGBA canvases so pose swaps never snap or drift.
+##   - Renders Quinta's human-authored flying platform (`mascot_canvas_pad.png`,
+##     Figma 96:2 / Tutorial 160:723) directly behind Felice's boots so it tracks
+##     movement and stays upright without altering collision or movement mechanics.
 ##   - Does NOT modify player movement, collision shapes, targeting, HP/Ult state,
 ##     or subscribe to EventBus.spell_casted (a spell cast does not prove a hit).
 ##   - Preserves upright character orientation (`keep_upright = true`) even when
@@ -19,9 +22,11 @@ extends Node2D
 ##   - play_spell_pose(pattern: StringName, duration: float = default_attack_pose_duration) -> void
 ##   - cancel_attack_pose() -> void
 ##   - set_facing_left(facing_left: bool) -> void
+##   - set_platform_visible(visible_flag: bool) -> void
 ##   - get_current_pose() -> Pose
 ##   - is_ultimate_ready() -> bool
 ##   - get_sprite() -> Sprite2D
+##   - get_platform_sprite() -> Sprite2D
 
 enum Pose {
 	IDLE,
@@ -38,9 +43,16 @@ const DEFAULT_ULT_READY_TEXTURE: Texture2D = preload("res://assets/sprites/playe
 const DEFAULT_ATTACK_HORIZONTAL_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_attack_horizontal.png")
 const DEFAULT_ATTACK_LIGHTNING_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_attack_lightning.png")
 const DEFAULT_HEAL_JOY_TEXTURE: Texture2D = preload("res://assets/sprites/player/player_pose_joy_clean.png")
+const DEFAULT_PLATFORM_TEXTURE: Texture2D = preload("res://assets/sprites/mascot/mascot_canvas_pad.png")
 
 ## Vertical character body span inside the shared aligned canvas (hair top to boot soles).
 const CHARACTER_CANVAS_BODY_HEIGHT: float = 228.0
+## Distance from the 256x256 aligned canvas center to Felice's boot soles (identical across all 6 poses).
+const PLAYER_BOOT_SOLES_FROM_CENTER_PX: float = 104.0
+## Opaque horizontal span inside mascot_canvas_pad.png (256x86 RGBA, used_rect width = 244 px).
+const PLATFORM_OPAQUE_WIDTH_PX: float = 244.0
+## Vertical overlap ratio matching Figma Tutorial - 4 (160:723): boots rest on the center star.
+const PLATFORM_FOOT_OVERLAP_RATIO: float = 0.06
 
 @export_group("Artist Assets (Quinta)")
 @export var idle_texture: Texture2D = DEFAULT_IDLE_TEXTURE
@@ -49,6 +61,10 @@ const CHARACTER_CANVAS_BODY_HEIGHT: float = 228.0
 @export var horizontal_attack_texture: Texture2D = DEFAULT_ATTACK_HORIZONTAL_TEXTURE
 @export var lightning_attack_texture: Texture2D = DEFAULT_ATTACK_LIGHTNING_TEXTURE
 @export var heal_joy_texture: Texture2D = DEFAULT_HEAL_JOY_TEXTURE
+@export var platform_texture: Texture2D = DEFAULT_PLATFORM_TEXTURE:
+	set(value):
+		platform_texture = value
+		_apply_platform_state()
 
 @export_group("Scale & Alignment")
 ## Desired visible character height in world pixels (ASSET-05 starting point; fully tunable).
@@ -75,10 +91,31 @@ const CHARACTER_CANVAS_BODY_HEIGHT: float = 228.0
 ## Default display duration for temporary attack poses triggered via play_attack_pose().
 @export_range(0.08, 1.5, 0.02, "suffix:s") var default_attack_pose_duration: float = 0.28
 
+@export_group("Platform Presentation")
+## Displays Quinta's flying platform directly beneath Felice's boots during gameplay.
+@export var show_platform: bool = true:
+	set(value):
+		show_platform = value
+		_apply_platform_state()
+
+## Opaque platform width relative to display_height (derived from Figma Tutorial - 4, 160:723).
+@export_range(0.5, 2.5, 0.02) var platform_width_ratio: float = 1.26:
+	set(value):
+		platform_width_ratio = maxf(value, 0.2)
+		_apply_visual_transform()
+
+## Optional fine offset for the platform sprite in PlayerVisual local coordinates.
+@export var platform_offset: Vector2 = Vector2.ZERO:
+	set(value):
+		platform_offset = value
+		_apply_visual_transform()
+
 @export_group("Optional Node Override")
 @export var player_sprite: Sprite2D = null
+@export var platform_sprite: Sprite2D = null
 
 var _sprite: Sprite2D = null
+var _platform_sprite: Sprite2D = null
 var _current_pose: Pose = Pose.IDLE
 var _ultimate_ready: bool = false
 var _facing_left: bool = false
@@ -93,6 +130,7 @@ func _ready() -> void:
 	set_process(keep_upright)
 
 	_resolve_or_create_sprite()
+	_apply_platform_state()
 	_apply_visual_transform()
 	_apply_pose_texture(_current_pose)
 	if keep_upright:
@@ -197,6 +235,16 @@ func get_sprite() -> Sprite2D:
 	return _sprite
 
 
+## Returns the platform Sprite2D rendered beneath Felice's boots.
+func get_platform_sprite() -> Sprite2D:
+	return _platform_sprite
+
+
+## Toggles visibility of the artist flying platform beneath Felice.
+func set_platform_visible(visible_flag: bool) -> void:
+	show_platform = visible_flag
+
+
 func _finish_attack_pose() -> void:
 	_attack_tween = null
 	_current_pose = Pose.ULTIMATE_READY if _ultimate_ready else Pose.IDLE
@@ -210,6 +258,21 @@ func _kill_attack_tween() -> void:
 
 
 func _resolve_or_create_sprite() -> void:
+	if platform_sprite != null:
+		_platform_sprite = platform_sprite
+	else:
+		var found_platform: Node = find_child("PlatformSprite", true, false)
+		if found_platform is Sprite2D:
+			_platform_sprite = found_platform as Sprite2D
+
+	if _platform_sprite == null:
+		_platform_sprite = Sprite2D.new()
+		_platform_sprite.name = &"PlatformSprite"
+		_platform_sprite.centered = true
+		add_child(_platform_sprite)
+
+	_platform_sprite.centered = true
+
 	if player_sprite != null:
 		_sprite = player_sprite
 	else:
@@ -219,20 +282,37 @@ func _resolve_or_create_sprite() -> void:
 
 	if _sprite == null:
 		_sprite = Sprite2D.new()
-		_sprite.name = "PlayerSprite"
+		_sprite.name = &"PlayerSprite"
 		_sprite.centered = true
 		add_child(_sprite)
+
+	if _platform_sprite.get_parent() == self:
+		move_child(_platform_sprite, 0)
 
 	_sprite.centered = true
 	_sprite.flip_h = _facing_left
 
 
-func _apply_visual_transform() -> void:
-	if _sprite == null:
+func _apply_platform_state() -> void:
+	if _platform_sprite == null:
 		return
+	_platform_sprite.texture = platform_texture
+	_platform_sprite.visible = show_platform and platform_texture != null
+
+
+func _apply_visual_transform() -> void:
 	var uniform_scale: float = display_height / CHARACTER_CANVAS_BODY_HEIGHT
-	_sprite.position = visual_offset
-	_sprite.scale = Vector2(uniform_scale, uniform_scale)
+	if _sprite != null:
+		_sprite.position = visual_offset
+		_sprite.scale = Vector2(uniform_scale, uniform_scale)
+	if _platform_sprite != null:
+		var boot_soles_y: float = visual_offset.y + PLAYER_BOOT_SOLES_FROM_CENTER_PX * uniform_scale
+		var platform_scale: float = (display_height * platform_width_ratio) / PLATFORM_OPAQUE_WIDTH_PX
+		_platform_sprite.scale = Vector2(platform_scale, platform_scale)
+		_platform_sprite.position = Vector2(
+			visual_offset.x + platform_offset.x,
+			boot_soles_y - display_height * PLATFORM_FOOT_OVERLAP_RATIO + platform_offset.y
+		)
 
 
 func _apply_pose_texture(pose: Pose) -> void:

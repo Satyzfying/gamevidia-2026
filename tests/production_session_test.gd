@@ -94,11 +94,23 @@ func _run() -> void:
 		"TargetPanel with reactive HP readout clears the top-right PauseButton")
 	_expect(not bool(stage.get_node(^"GameplayHud").get(&"show_phase_indicator")), "Legacy turn indicator remains hidden")
 
+	var platform_sprite: Sprite2D = player_visual.get_platform_sprite()
+	var player_collider: CollisionShape2D = player.get_node(^"CollisionShape2D") as CollisionShape2D
+	_expect(platform_sprite != null and platform_sprite.visible
+		and platform_sprite.texture.resource_path.ends_with("mascot_canvas_pad.png")
+		and platform_sprite.get_index() < player_visual.get_sprite().get_index()
+		and player_collider != null and player_collider.shape is CircleShape2D
+		and is_equal_approx((player_collider.shape as CircleShape2D).radius, 16.0),
+		"BATCH-PLATFORM: Artist platform renders behind Felice in DaytimeStage without altering collider radius")
+	var platform_start_global: Vector2 = platform_sprite.global_position
 	var starting_position: Vector2 = player.position
 	Input.action_press(&"move_right")
 	await _frames(12)
 	Input.action_release(&"move_right")
 	_expect(player.position.x > starting_position.x + 10.0, "Actual WASD action moves the assembled player")
+	_expect(platform_sprite.global_position.is_equal_approx(platform_start_global + (player.position - starting_position))
+		and is_zero_approx(platform_sprite.global_rotation),
+		"BATCH-PLATFORM: Flying platform tracks Felice's movement 1:1 while staying upright")
 	_expect(tutorial.text.begins_with("Press E"), "Actual displacement advances the intro to manual targeting")
 	_expect(scout.position == scout_spawn and second_scout.position == second_spawn,
 		"Scouts remain stationary through the movement lesson")
