@@ -363,9 +363,9 @@ func _run() -> void:
 	_bus.spell_casted.emit(&"lightning")
 	_expect(encounter_notice.visible and encounter_notice.text.begins_with("Final Boss"),
 		"A successful attack updates rather than hides the boss notice")
-	_expect(boss.get(&"current_hp") == 360 and player.get(&"ultimate_points") == 0,
-		"Lightning spends the full gauge and damages the boss")
-	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 360 / 450",
+	_expect(boss.get(&"current_hp") == 270 and player.get(&"ultimate_points") == 0,
+		"Lightning spends the full gauge and deals full 180 HP budget to solo boss")
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 270 / 450",
 		"Boss damage updates the reactive target HP readout")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_LIGHTNING
 		and not mascot.is_ultimate_ready(), "Lightning plays its dedicated pose and clears readiness")
@@ -375,7 +375,7 @@ func _run() -> void:
 		and _cues.get(&"enemy_hit", 0) == cues_before_lightning.get(&"enemy_hit", 0),
 		"Applied Lightning requests only its dedicated cast cue")
 	_expect(_has_effect(audio, &"ultimate_attack"), "Applied Lightning has a playing voice")
-	boss.call(&"take_damage", 270)
+	boss.call(&"take_damage", 180)
 	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
 	_key(KEY_W, false, true, true)
@@ -555,6 +555,7 @@ func _run() -> void:
 	await _test_two_wave_configuration()
 	await _test_enemy_contact_and_spacing()
 	await _test_projectile_lifecycle()
+	await _test_distributed_lightning()
 	await _test_wave_four_pressure()
 	await _test_contact_damage(source)
 	await _test_tutorial_skip()
@@ -1111,6 +1112,38 @@ func _test_projectile_lifecycle() -> void:
 	await _frames(3)
 
 
+func _test_distributed_lightning() -> void:
+	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var stage: Node = scene.instantiate()
+	stage.call(&"set_intro_tutorial_enabled", false)
+	root.add_child(stage)
+	var player: Node = stage.get_node(^"Player")
+	var selector: Node = stage.get_node(^"Player/TargetSelector")
+	var opponents: Node = stage.get_node(^"Opponents")
+	for enemy: Node in opponents.get_children():
+		enemy.call(&"die")
+	await _frames(44)
+	_expect(opponents.get_child_count() == 4, "Wave 2 spawns 4 scouts for distributed Lightning check")
+	# Move player out of lock-on range to verify Lightning does not require lock-on.
+	selector.set(&"current_target", null)
+	player.call(&"add_ultimate", 100)
+	_bus.spell_casted.emit(&"lightning")
+	_expect(player.get(&"ultimate_points") == 0, "Distributed Lightning spends 100 POWER once and awards 0 POWER")
+	var all_split_ok: bool = opponents.get_child_count() == 4
+	for enemy: Node in opponents.get_children():
+		if enemy.get(&"current_hp") != 30:
+			all_split_ok = false
+	_expect(all_split_ok, "180 HP Lightning splits evenly (45 each) across all 4 living 75-HP scouts without lock-on")
+	# Verify simultaneous Lightning kills advance cleanly to Wave 3 without stalling.
+	player.call(&"add_ultimate", 100)
+	_bus.spell_casted.emit(&"lightning")
+	await _frames(44)
+	_expect(opponents.get_child_count() == 5 and player.get(&"ultimate_points") == 0,
+		"Simultaneous multi-enemy Lightning kills advance cleanly to Wave 3 with zero bonus POWER")
+	stage.queue_free()
+	await _frames(3)
+
+
 func _test_wave_four_pressure() -> void:
 	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
 	var stage: Node = scene.instantiate()
@@ -1305,9 +1338,9 @@ func _test_optional_advanced() -> void:
 		Vector2(550, 565), Vector2(605, 465), Vector2(545, 465), Vector2(600, 365),
 	]))
 	var tutorial_speaker: Label = overlay.find_child("Speaker", true, false) as Label
-	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 60
+	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 0
 		and caption.text == "...!!" and tutorial_speaker != null and tutorial_speaker.text == "Felice",
-		"A real bottom-to-top Lightning gesture during the non-blocking caption resolves and shows Felice's reaction")
+		"A real bottom-to-top Lightning gesture during the non-blocking caption deals full 180 HP to the solo scout and shows Felice's reaction")
 	overlay.sequence.advance()
 	_expect(caption.text.begins_with("That's ULTIMATE") and not ("HEART" in caption.text),
 		"Kuroneko celebrates Ultimate without prematurely triggering healing guidance while undamaged")
@@ -1578,9 +1611,9 @@ func _test_late_tutorial_cutoff() -> void:
 	_bus.spell_casted.emit(&"lightning")
 	var notice: Label = stage.find_child("SpellNotice", true, false) as Label
 	var encounter: Label = stage.find_child("EncounterNotice", true, false) as Label
-	_expect(boss.get(&"current_hp") == 96 and not overlay.sequence.is_active() and not overlay.visible
+	_expect(boss.get(&"current_hp") == 6 and not overlay.sequence.is_active() and not overlay.visible
 		and not hint.visible and tutorial.call(&"get_active_diagram") == &"" and timer.is_stopped(),
-		"At Suited 96/450, damage and Lightning cannot reopen tutorial guidance")
+		"At Suited 6/450, damage and Lightning cannot reopen tutorial guidance")
 	_expect(notice.visible and notice.text == "Fill the gauge to cast Lightning."
 		and encounter.text.begins_with("Final Boss"), "Spell rejection and encounter notices still work at Suited")
 	stage.queue_free()

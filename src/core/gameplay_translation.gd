@@ -40,6 +40,7 @@ const INDONESIAN_TEXT: Dictionary[StringName, StringName] = {
 	&"Heart Loop": &"Bentuk Hati",
 	&"Gesture not recognized.": &"Gerakan tidak dikenali.",
 	&"Fill the gauge to cast Lightning.": &"Isi penuh POWER untuk Lightning.",
+	&"No enemies to hit.": &"Tidak ada musuh untuk diserang.",
 	&"No target in range.": &"Tidak ada target dalam jangkauan.",
 	&"Health is already full.": &"Hati sudah penuh.",
 	&"Wave %d / %d   •   %d left": &"Gelombang %d / %d   •   %d tersisa",

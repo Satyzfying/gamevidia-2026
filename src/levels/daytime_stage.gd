@@ -91,6 +91,8 @@ func _ready() -> void:
 	_combat.player = _player
 	_combat.selector = _selector
 	_combat.feedback = _feedback
+	_combat.enemy_roster = _enemy_group
+	_combat.lightning_enabled = not _intro_tutorial_enabled
 	_combat.basic_hit_charge = basic_hit_charge
 	_combat.heal_amount = 1
 	_combat.action_resolved.connect(_on_action_resolved)
@@ -385,6 +387,7 @@ func _on_tutorial_safety_changed() -> void:
 	if not _training_active or not _can_advance_wave() or _tutorial.blocks_aggression():
 		return
 	_training_active = false
+	_combat.lightning_enabled = true
 	_clear_projectiles()
 	_drawer.cancel_current_stroke()
 	for scout: Enemy in _scouts:
