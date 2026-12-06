@@ -545,6 +545,7 @@ func _run() -> void:
 	await _test_two_wave_configuration()
 	await _test_enemy_contact_and_spacing()
 	await _test_wave_four_pressure()
+	await _test_contact_damage(source)
 	await _test_tutorial_skip()
 	await _test_optional_advanced()
 	await _test_contextual_healing_tutorial(source)
@@ -1101,6 +1102,61 @@ func _test_wave_four_pressure() -> void:
 		"Felice can escape the corner along the wall while Wave 4 fires")
 	_expect(peak_shots >= 3 and peak_shots <= 12, "Three scouts maintain bounded projectile pressure")
 	stage.queue_free()
+	await _frames(3)
+
+
+func _test_contact_damage(source: PackedScene) -> void:
+	var session: Node = source.instantiate()
+	root.add_child(session)
+	await _frames(3)
+	_screen(session).emit_signal(&"play_requested")
+	await _finish_opening(session, true)
+	await _frames(4)
+	var stage: Node = _screen(session)
+	var player: Node2D = stage.get_node(^"Player") as Node2D
+	var opponents: Node = stage.get_node(^"Opponents")
+	var tutorial: Node = stage.get_node(^"Tutorial")
+	for scout: Node2D in opponents.get_children():
+		scout.position = player.position
+	await _frames(3)
+	_expect(player.get(&"current_hp") == 100, "Overlapping training bodies deal no contact damage during intro dialogue")
+	_finish_tutorial_intro()
+	await _frames(3)
+	_expect(player.get(&"current_hp") == 100, "Overlapping training bodies deal no damage during practice")
+	tutorial.call(&"finish_training_practice")
+	await _frames(44)
+	for scout: Node2D in opponents.get_children():
+		scout.set(&"attacks_enabled", false)
+		scout.set_physics_process(false)
+	var first: Node2D = opponents.get_child(0) as Node2D
+	var second: Node2D = opponents.get_child(1) as Node2D
+	first.position = player.position + Vector2(40.0, 0.0)
+	await _frames(2)
+	_expect(player.get(&"current_hp") == 100, "Contact uses the two circle radii even when rendered artwork overlaps")
+	first.position = player.position
+	second.position = player.position
+	await _frames(2)
+	_expect(player.get(&"current_hp") == 90 and bool(tutorial.get(&"_heal_prompted")),
+		"Two overlapping combat enemies apply one 10 HP hit and trigger first-damage Healing")
+	_key(KEY_H)
+	var protection: float = stage.get(&"_contact_protection_left")
+	await _frames(65)
+	_expect(paused and is_equal_approx(stage.get(&"_contact_protection_left"), protection) and player.get(&"current_hp") == 90,
+		"Guide pause freezes both contact damage and its protection timer")
+	_key(KEY_H)
+	var shot_script: GDScript = load("res://src/components/enemy_shot.gd") as GDScript
+	var shot: CharacterBody2D = shot_script.new() as CharacterBody2D
+	shot.position = player.position - Vector2(70, 0)
+	shot.velocity = Vector2(240, 0)
+	shot.set(&"damage", 5)
+	stage.add_child(shot)
+	await _frames(18)
+	_expect(player.get(&"current_hp") == 85, "A real projectile still damages the player during contact protection")
+	await _frames(34)
+	_expect(player.get(&"current_hp") == 85, "Continuous overlap cannot drain HP inside the shared one-second window")
+	await _frames(14)
+	_expect(player.get(&"current_hp") == 75, "Continuous overlap deals one new contact hit after protection expires")
+	session.queue_free()
 	await _frames(3)
 
 

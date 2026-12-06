@@ -12,6 +12,8 @@ const WALL_LAYER: int = 4
 const MAX_NORMAL_ATTACKERS: int = 3
 const ATTACK_INTERVAL_MULTIPLIER: float = 0.85
 const PROJECTILE_SPEED_MULTIPLIER: float = 1.10
+const CONTACT_DAMAGE: int = 10
+const CONTACT_PROTECTION_SECONDS: float = 1.0
 const WAVE_INTERMISSION_SECONDS: float = 0.65
 const SCOUT_DISPLAY_HEIGHT: float = 116.0
 const BOSS_DISPLAY_HEIGHT: float = 160.0
@@ -36,6 +38,8 @@ const SCOUT_SPAWNS: Array[Vector2] = [
 @export_range(100.0, 700.0, 5.0) var boss_attack_range: float = 380.0
 
 var _player: Player
+var _player_collider_radius: float = 0.0
+var _contact_protection_left: float = 0.0
 var _drawer: SpellDrawer
 var _selector: TargetSelector
 var _player_visual: PlayerVisual
@@ -152,6 +156,30 @@ func _process(_delta: float) -> void:
 		_mascot.set_facing_left(_left_facing)
 
 
+func _physics_process(delta: float) -> void:
+	if _training_active or _wave_index < 0 or _stage_ended or _result_pending or not _player.is_alive():
+		return
+	_contact_protection_left = maxf(0.0, _contact_protection_left - delta)
+	if _contact_protection_left > 0.0:
+		return
+	for scout: Enemy in _scouts:
+		if _try_contact_damage(scout, SCOUT_COLLIDER_RADIUS):
+			return
+	_try_contact_damage(_boss, BOSS_COLLIDER_RADIUS)
+
+
+func _try_contact_damage(enemy: Enemy, radius: float) -> bool:
+	if not is_instance_valid(enemy) or not enemy.is_alive or not enemy.is_active or enemy.is_queued_for_deletion():
+		return false
+	var contact_distance: float = _player_collider_radius + radius
+	if _player.global_position.distance_squared_to(enemy.global_position) >= contact_distance * contact_distance:
+		return false
+	# One grace period covers the entire roster. Projectiles still use their usual damage path.
+	_contact_protection_left = CONTACT_PROTECTION_SECONDS
+	_player.take_damage(CONTACT_DAMAGE)
+	return true
+
+
 func _on_stage_language_changed(_language: StringName) -> void:
 	_refresh_encounter_notice()
 
@@ -183,6 +211,8 @@ func _spawn_player() -> void:
 	_player.name = &"Player"
 	_player.position = Vector2(305, 370)
 	_player.collision_mask = WALL_LAYER
+	var player_shape: CircleShape2D = (_player.get_node(^"CollisionShape2D") as CollisionShape2D).shape as CircleShape2D
+	_player_collider_radius = player_shape.radius
 	_player.face_velocity = false
 	(_player.get_node(^"Body") as CanvasItem).hide()
 	(_player.get_node(^"FacingMark") as CanvasItem).hide()
@@ -222,8 +252,7 @@ func _spawn_enemy(
 	var body_shape: CircleShape2D = CircleShape2D.new()
 	body_shape.radius = BOSS_COLLIDER_RADIUS if boss else SCOUT_COLLIDER_RADIUS
 	(enemy.get_node(^"CollisionShape2D") as CollisionShape2D).shape = body_shape
-	var player_shape: CircleShape2D = (_player.get_node(^"CollisionShape2D") as CollisionShape2D).shape as CircleShape2D
-	enemy.contact_clearance = body_shape.radius + player_shape.radius + PLAYER_CONTACT_BUFFER
+	enemy.contact_clearance = body_shape.radius + _player_collider_radius + PLAYER_CONTACT_BUFFER
 	# Clear the body by the projectile radius (7 px) plus 2 px.
 	enemy.projectile_muzzle_distance = body_shape.radius + 9.0
 	enemy.telegraph_radius = body_shape.radius + 8.0
