@@ -229,11 +229,14 @@ func _run() -> void:
 		"Another landed basic hit earns its on-hit charge")
 	_expect(target_hp_label != null and not target_hp_label.visible and target_hp_label.text == "",
 		"Retiring the practice roster clears its reactive target HP readout")
-	_expect("+15 POWER" in tutorial.text and not ("heart" in tutorial.text.to_lower()) and not bool(scout.get(&"attacks_enabled")),
-		"A successful vertical hit completes the safe lesson without showing healing guidance before damage")
+	_expect(not tutorial.visible and not tutorial_dialogue.visible and not bool(scout.get(&"attacks_enabled")),
+		"A successful vertical hit ends the safe lesson and clears guidance during the transition")
 	_expect(stage_tutorial.call(&"get_active_diagram") == &""
 		and (stage_tutorial.call(&"get_diagram_rect") as Rect2) == Rect2(),
 		"BATCH-GUIDE: Completing safe practice clears the basic spell diagram cleanly")
+	await _pause_intermission(session, stage, 3, 30, 1)
+	_expect("+15 POWER" in tutorial.text and not ("heart" in tutorial.text.to_lower()),
+		"Combat starts with POWER guidance and waits for first damage before offering Healing")
 	_expect(tutorial_dialogue.visible and not bool(guide.call(&"is_expanded")),
 		"The optional caption starts with a collapsed guide")
 	_key(KEY_H)
@@ -260,7 +263,6 @@ func _run() -> void:
 	await _frames(2)
 	_expect(not paused and tutorial_dialogue.visible and stage_pause != null and stage_pause.get_pause_button().visible,
 		"Resuming from pause preserves both the active tutorial caption and corner pause button")
-	await _pause_intermission(session, stage, 3, 30, 1)
 	_expect(not is_instance_valid(scout) and not is_instance_valid(second_scout), "Combat starts with a fresh roster")
 	scout = selector.get(&"current_target") as Node2D
 	second_scout = opponents.get_child(1) as Node2D
@@ -337,7 +339,8 @@ func _run() -> void:
 		and audio._music_player.stream == audio.get_stream(&"gameplay_bgm")
 		and audio.get_child_count() == music_child_count_before,
 		"BATCH-BGM-01: River Dance continues across all waves into the Final Boss with zero duplicate players")
-	_expect("Full POWER" in tutorial.text, "Actual earned full POWER activates optional Lightning guidance")
+	_expect(not tutorial.visible and tutorial.text.is_empty() and not tutorial_dialogue.sequence.is_active()
+		and stage_tutorial.call(&"get_active_diagram") == &"", "Earned full POWER cannot resurrect tutorial guidance at Suited")
 	var encounter_notice: Label = stage.find_child("EncounterNotice", true, false) as Label
 	_expect(encounter_notice.text.begins_with("Final Boss"), "The final boss is announced after the last wave")
 	_expect(_cues.get(&"attack_impact", 0) > 0, "An applied vertical attack requests its impact sound")
@@ -549,6 +552,7 @@ func _run() -> void:
 	await _test_tutorial_skip()
 	await _test_optional_advanced()
 	await _test_contextual_healing_tutorial(source)
+	await _test_late_tutorial_cutoff()
 	await _test_natural_outcome_playback(source, audio)
 	await _test_configured_music(source, audio)
 	# Let the headless audio driver retire canceled playbacks before its shutdown.
@@ -1239,13 +1243,14 @@ func _test_optional_advanced() -> void:
 	combat.set(&"horizontal_damage", 24)
 	_bus.spell_casted.emit(&"horizontal")
 	_expect(player.get(&"ultimate_points") == 30 and scout.is_queued_for_deletion()
-		and "+15 POWER" in hint.text and not ("heart" in hint.text.to_lower())
-		and not overlay.blocks_input, "Both basics release aggression and keep healing contextual until first damage")
+		and not hint.visible and not overlay.sequence.is_active(), "Both basics release aggression without guidance during the transition")
+	await _frames(44)
+	_expect("+15 POWER" in hint.text and not ("heart" in hint.text.to_lower()) and not overlay.blocks_input,
+		"Wave 1 begins non-blocking POWER guidance and keeps Healing contextual")
 	var caption: Label = overlay.find_child("DialogueText", true, false) as Label
 	_bus.spell_casted.emit(&"lightning")
 	_expect(player.get(&"ultimate_points") == 30 and caption.text.begins_with("That's BASIC ATTACK"),
 		"Rejected Lightning cannot trigger the narrative reaction")
-	await _frames(44)
 	scout = opponents.get_child(0)
 	for index: int in range(5):
 		_bus.spell_casted.emit(&"vertical")
@@ -1327,9 +1332,12 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 		_draw_stroke(vertical_stroke)
 		await _frames(2)
 	await _frames(2)
+	_expect(not tutorial_overlay.sequence.is_active() and not hint.visible,
+		"The completion transition has no contextual caption or hint")
+	await _frames(44)
 	_expect(not bool(tutorial_node.call(&"blocks_aggression")) and tutorial_overlay.sequence.is_active()
 		and not tutorial_overlay.blocks_input,
-		"BATCH-DIALOGUE-02: Training transitions cleanly into the non-blocking Step.ADVANCED caption")
+		"Combat Wave 1 starts the non-blocking contextual caption")
 	var caption_label: Label = tutorial_overlay.find_child("DialogueText", true, false) as Label
 	var caption_rect: Rect2 = tutorial_box.get_global_rect() if tutorial_box != null else Rect2()
 	var hint_rect: Rect2 = hint.get_global_rect() if hint != null else Rect2()
@@ -1340,7 +1348,9 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 		"BATCH-DIALOGUE-02 RA-03: Non-blocking Tutorial caption clears Hearts, EncounterNotice, TutorialHint, and POWER gauge")
 
 	# 3. Simultaneous milestone test: First damage arrives while tutorial_power caption is still active!
-	await _frames(44)
+	for enemy: Node in stage.get_node(^"Opponents").get_children():
+		enemy.set(&"attacks_enabled", false)
+		enemy.set_physics_process(false)
 	# Spend/reset POWER to 0 to verify insufficient POWER still shows guidance without granting artificial POWER.
 	player.set(&"ultimate_points", 0)
 	var hp_before: int = int(player.get(&"current_hp"))
@@ -1373,30 +1383,40 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 		"BATCH-GUIDE: Contextual Healing displays Quinta's heart diagram cleanly between speech bubble and POWER gauge")
 
 	# Modal Controls Guide (H) & Pause (Esc) respect active contextual Healing caption.
+	var timer: Timer = tutorial_node.get(&"_caption_timer") as Timer
 	_key(KEY_H)
+	var guide_remaining: float = timer.time_left
+	await _frames(15)
 	_expect(paused and not tutorial_overlay.visible
-		and (tutorial_node.call(&"get_diagram_rect") as Rect2) == Rect2(),
-		"BATCH-DIALOGUE-02: Modal Controls Guide hides active Healing caption and diagram cleanly")
+		and (tutorial_node.call(&"get_diagram_rect") as Rect2) == Rect2()
+		and is_equal_approx(timer.time_left, guide_remaining),
+		"Modal Controls Guide hides Healing and freezes the caption's remaining time")
 	_key(KEY_H)
 	_expect(not paused and tutorial_overlay.visible
 		and (tutorial_node.call(&"get_diagram_rect") as Rect2).size.is_equal_approx(Vector2(144.0, 144.0)),
 		"BATCH-DIALOGUE-02: Closing Modal Controls Guide restores active Healing caption and diagram")
 	_key(KEY_ESCAPE)
 	await _frames(3)
-	_expect(paused and tutorial_overlay.layer == DialogueOverlay.CAPTION_LAYER,
-		"BATCH-DIALOGUE-02: Pause dims Healing caption below PauseOverlay layer")
+	var paused_remaining: float = timer.time_left
+	await _frames(15)
+	_expect(paused and tutorial_overlay.layer == DialogueOverlay.CAPTION_LAYER
+		and is_equal_approx(timer.time_left, paused_remaining),
+		"Pause Menu freezes the caption countdown below the PauseOverlay layer")
 	_key(KEY_ESCAPE)
 	await _frames(2)
 	_expect(not paused and tutorial_overlay.visible,
 		"BATCH-DIALOGUE-02: Resuming from Pause preserves active Healing caption")
 
-	# Repeated damage must NOT replay contextual Healing once shown.
-	tutorial_overlay.sequence.advance()
-	await _frames(2)
+	_draw_stroke(heart_from_notch)
+	_expect(tutorial_overlay.sequence.is_active() and tutorial_node.call(&"get_active_diagram") == &"love",
+		"A Heart rejected for insufficient POWER leaves the Healing caption active")
+	player.call(&"add_ultimate", 25)
+	_draw_stroke(heart_from_notch)
 	_expect(not tutorial_overlay.sequence.is_active()
+		and player.get(&"current_hp") == hp_before and player.get(&"ultimate_points") == 0
 		and tutorial_node.call(&"get_active_diagram") == &""
 		and (tutorial_node.call(&"get_diagram_rect") as Rect2) == Rect2(),
-		"BATCH-DIALOGUE-02: Contextual Healing finishes without requiring a successful heal and clears its diagram")
+		"A successful Heart closes the Healing caption and clears its diagram immediately")
 	player.call(&"take_damage", 20)
 	await _frames(2)
 	_expect(not tutorial_overlay.sequence.is_active() and int(player.get(&"ultimate_points")) == 0,
@@ -1413,11 +1433,14 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 		and ult_diag_rect.position.y > ult_caption_rect.end.y
 		and ult_diag_rect.end.y < ult_container.get_global_rect().position.y,
 		"BATCH-GUIDE: Earned full POWER displays Quinta's lightning diagram cleanly between speech bubble and POWER gauge")
-	tutorial_overlay.sequence.advance()
-	await _frames(2)
-	_expect(tutorial_node.call(&"get_active_diagram") == &""
+	_expect(is_equal_approx(timer.wait_time, 8.0) and timer.time_left > 7.5,
+		"A contextual prompt is given eight seconds of gameplay time")
+	await create_timer(7.1, false).timeout
+	_expect(tutorial_overlay.sequence.is_active(), "The prompt remains visible before the timeout without a cast")
+	await create_timer(1.05, false).timeout
+	_expect(not tutorial_overlay.sequence.is_active() and tutorial_node.call(&"get_active_diagram") == &""
 		and (tutorial_node.call(&"get_diagram_rect") as Rect2) == Rect2(),
-		"BATCH-GUIDE: Finishing Ultimate caption clears the lightning diagram cleanly")
+		"The Ultimate caption and its diagram clear on timeout without casting")
 
 	# Lethal damage enters terminal outcome cleanly and Restart bypasses tutorial completely.
 	player.call(&"take_damage", 200)
@@ -1445,6 +1468,7 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	_key(KEY_T)
 	var player_t: Node = stage_t.get_node(^"Player")
 	var overlay_t: DialogueOverlay = stage_t.get_node(^"Tutorial/TutorialDialogue") as DialogueOverlay
+	await _frames(44)
 	player_t.call(&"take_damage", 20)
 	await _frames(2)
 	_expect(not overlay_t.sequence.is_active() and not overlay_t.visible
@@ -1459,6 +1483,7 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	var tut_lethal: Node = stage_lethal.get_node(^"Tutorial")
 	var overlay_lethal: DialogueOverlay = stage_lethal.get_node(^"Tutorial/TutorialDialogue") as DialogueOverlay
 	tut_lethal.call(&"finish_training_practice")
+	await _frames(44)
 	overlay_lethal.sequence.advance()
 	await _frames(2)
 	var player_lethal: Node = stage_lethal.get_node(^"Player")
@@ -1467,6 +1492,56 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	_expect(not overlay_lethal.sequence.is_active() and not bool(tut_lethal.get(&"_heal_prompted")),
 		"BATCH-DIALOGUE-02: Lethal first damage does not trigger contextual healing guidance")
 	stage_lethal.queue_free()
+	await _frames(3)
+
+
+func _test_late_tutorial_cutoff() -> void:
+	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var stage: Node = scene.instantiate()
+	root.add_child(stage)
+	_finish_tutorial_intro()
+	var tutorial: Node = stage.get_node(^"Tutorial")
+	var overlay: DialogueOverlay = tutorial.get_node(^"TutorialDialogue") as DialogueOverlay
+	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
+	var player: Node = stage.get_node(^"Player")
+	var opponents: Node = stage.get_node(^"Opponents")
+	tutorial.call(&"finish_training_practice")
+	await _frames(44)
+	for enemy: Node in opponents.get_children():
+		enemy.call(&"die")
+	await _frames(44)
+	player.call(&"add_ultimate", 100)
+	overlay.sequence.advance()
+	player.call(&"take_damage", 16)
+	_expect(stage.get(&"_wave_index") == 1 and overlay.visible and hint.visible
+		and tutorial.call(&"get_active_diagram") == &"lightning" and bool(tutorial.get(&"_heal_caption_pending")),
+		"Wave 2 can show Lightning while first-damage Healing is queued")
+	for enemy: Node in opponents.get_children():
+		enemy.call(&"die")
+	await _frames(44)
+	var timer: Timer = tutorial.get(&"_caption_timer") as Timer
+	_expect(stage.get(&"_wave_index") == 2 and not overlay.sequence.is_active() and not overlay.visible
+		and not hint.visible and hint.text.is_empty() and timer.is_stopped()
+		and not bool(tutorial.get(&"_heal_caption_pending")) and tutorial.call(&"get_active_diagram") == &""
+		and (tutorial.call(&"get_diagram_rect") as Rect2) == Rect2(),
+		"Wave 3 entry retires captions, hints, timers, diagrams and queued guidance")
+	for wave: int in range(2):
+		for enemy: Node in opponents.get_children():
+			enemy.call(&"die")
+		await _frames(44)
+	var boss: Node = opponents.get_node(^"Boss")
+	boss.call(&"take_damage", 264)
+	_bus.spell_casted.emit(&"lightning")
+	player.call(&"take_damage", 16)
+	_bus.spell_casted.emit(&"lightning")
+	var notice: Label = stage.find_child("SpellNotice", true, false) as Label
+	var encounter: Label = stage.find_child("EncounterNotice", true, false) as Label
+	_expect(boss.get(&"current_hp") == 96 and not overlay.sequence.is_active() and not overlay.visible
+		and not hint.visible and tutorial.call(&"get_active_diagram") == &"" and timer.is_stopped(),
+		"At Suited 96/450, damage and Lightning cannot reopen tutorial guidance")
+	_expect(notice.visible and notice.text == "Fill the gauge to cast Lightning."
+		and encounter.text.begins_with("Final Boss"), "Spell rejection and encounter notices still work at Suited")
+	stage.queue_free()
 	await _frames(3)
 
 

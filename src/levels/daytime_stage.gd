@@ -23,6 +23,7 @@ const PLAYER_CONTACT_BUFFER: float = 16.0
 const BOSS_STOP_DISTANCE: float = 100.0
 const TRAINING_ENEMY_COUNT: int = 2
 const TRAINING_ENEMY_HP: int = 60
+const GUIDANCE_COMBAT_WAVES: int = 2
 const SCOUT_SPAWNS: Array[Vector2] = [
 	Vector2(870, 255), Vector2(1030, 485), Vector2(1110, 235), Vector2(805, 510),
 	Vector2(1120, 370), Vector2(965, 350),
@@ -383,6 +384,8 @@ func _advance_wave() -> void:
 	if not _can_advance_wave() or not _scouts.is_empty():
 		return
 	_wave_index += 1
+	if _tutorial != null and (_wave_index >= GUIDANCE_COMBAT_WAVES or _wave_index == waves.size()):
+		_tutorial.retire_guidance()
 	if _wave_index == waves.size():
 		_spawn_boss()
 		return
@@ -391,6 +394,8 @@ func _advance_wave() -> void:
 	if wave == null:
 		wave = DaytimeWave.new()
 	_spawn_scouts(clampi(wave.enemy_count, 1, SCOUT_SPAWNS.size()), clampi(wave.enemy_hp, 1, 300))
+	if _wave_index == 0 and _tutorial != null:
+		_tutorial.begin_combat_guidance()
 
 
 func _spawn_scouts(count: int, hp: int) -> void:

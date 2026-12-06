@@ -4,7 +4,7 @@ extends Node
 
 signal safety_changed()
 
-enum Step { INACTIVE, INTRO, BASICS, ADVANCED }
+enum Step { INACTIVE, INTRO, BASICS, TRANSITION, ADVANCED }
 
 const MOVE_DISTANCE: float = 24.0
 const MOVE_HINT: String = "Move with WASD.  •  T skips the tutorial."
@@ -12,6 +12,8 @@ const TARGET_HINT: String = "Press E to switch targets.  •  T skips."
 const FIND_HINT: String = "Move near an enemy or wait for the next wave.  •  T skips."
 const HORIZONTAL_HINT: String = "Hold Left Click and draw a horizontal line to hit.  •  T skips."
 const VERTICAL_HINT: String = "Hold Left Click and draw a vertical line to hit.  •  T skips."
+const CAPTION_SECONDS: float = 8.0
+const LIGHTNING_REACTION_BEAT_SECONDS: float = 2.5
 
 ## Quinta's human-authored spell diagrams (Figma 153:222-153:225 / Tutorial 150:487).
 const SPELL_DIAGRAM_HORIZONTAL: Texture2D = preload("res://assets/sprites/ui/spells/spell_diagram_horizontal.png")
@@ -160,12 +162,18 @@ func observe_action(spell: StringName) -> void:
 			EventBus.SPELL_VERTICAL:
 				_vertical_hit = true
 		refresh_targets()
-	if _step != Step.INACTIVE and spell == EventBus.SPELL_LIGHTNING:
+	if _step != Step.ADVANCED:
+		return
+	if spell == EventBus.SPELL_LIGHTNING:
 		_lightning_resolved = true
 		if _showing_lightning_prompt:
 			_overlay.sequence.advance()
 		else:
 			refresh_power()
+	elif spell == EventBus.SPELL_LOVE:
+		_heal_caption_pending = false
+		if _showing_heal_prompt:
+			_overlay.sequence.advance()
 
 
 func observe_damage(amount: int) -> void:
@@ -191,9 +199,6 @@ func refresh_power() -> void:
 		hint.text = GameplayTranslation.TUTORIAL_HEAL_HINT % [combat.basic_hit_charge, combat.heal_cost]
 	else:
 		hint.text = GameplayTranslation.TUTORIAL_POWER_HINT % [combat.basic_hit_charge, player.max_ultimate]
-	if not full and _showing_lightning_prompt:
-		_overlay.sequence.advance()
-		return
 	if _overlay.sequence.is_active():
 		return
 	if _lightning_resolved and not _reaction_shown:
@@ -220,6 +225,15 @@ func refresh_power() -> void:
 func dismiss() -> void:
 	if _step == Step.INACTIVE:
 		return
+	retire_guidance()
+	_set_gameplay_input(true)
+	safety_changed.emit()
+
+
+## Ends guidance without interrupting live combat input at the wave cutoff.
+func retire_guidance() -> void:
+	if _step == Step.INACTIVE:
+		return
 	_step = Step.INACTIVE
 	_heal_caption_pending = false
 	_showing_lightning_prompt = false
@@ -228,9 +242,8 @@ func dismiss() -> void:
 	_caption_timer.paused = false
 	_caption_timer.stop()
 	hint.hide()
+	hint.text = ""
 	_overlay.sequence.skip()
-	_set_gameplay_input(true)
-	safety_changed.emit()
 
 
 func finish_training_practice() -> void:
@@ -240,11 +253,18 @@ func finish_training_practice() -> void:
 
 
 func _finish_basics() -> void:
-	_step = Step.ADVANCED
-	_showing_lightning_prompt = false
-	_showing_heal_prompt = false
+	_step = Step.TRANSITION
+	hint.hide()
+	hint.text = ""
 	_set_diagram(&"")
 	safety_changed.emit()
+
+
+func begin_combat_guidance() -> void:
+	if _step != Step.TRANSITION:
+		return
+	_step = Step.ADVANCED
+	hint.show()
 	_overlay.blocks_input = false
 	_overlay.start(DaytimeStory.tutorial_power())
 	refresh_power()
@@ -265,10 +285,13 @@ func _on_dialogue_completed(_skipped: bool) -> void:
 		refresh_power()
 
 
-func _on_dialogue_line_changed(line: DialogueLine, _index: int) -> void:
-	if _step == Step.ADVANCED:
-		var display_length: int = maxi(line.text_id.length(), line.text_en.length())
-		_caption_timer.start(clampf(float(display_length) / 20.0, 2.5, 8.0))
+func _on_dialogue_line_changed(_line: DialogueLine, index: int) -> void:
+	if _step != Step.ADVANCED:
+		return
+	var duration: float = CAPTION_SECONDS
+	if _reaction_shown and not _showing_lightning_prompt and not _showing_heal_prompt:
+		duration = LIGHTNING_REACTION_BEAT_SECONDS if index == 0 else CAPTION_SECONDS - LIGHTNING_REACTION_BEAT_SECONDS
+	_caption_timer.start(duration)
 
 
 func _on_target_cycled() -> void:
