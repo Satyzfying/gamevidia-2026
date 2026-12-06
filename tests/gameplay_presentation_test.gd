@@ -82,6 +82,17 @@ class FixtureStage extends Node2D:
 		add_child(label)
 
 
+class ReactiveTargetFixture extends Node2D:
+	signal hp_changed(current_hp: int, max_hp: int)
+
+	var current_hp: int = 60
+	var max_hp: int = 60
+
+	func apply_damage(amount: int) -> void:
+		current_hp = clampi(current_hp - amount, 0, max_hp)
+		hp_changed.emit(current_hp, max_hp)
+
+
 var _bus: EVENT_BUS_SCRIPT
 var _failures: int = 0
 
@@ -102,6 +113,7 @@ func _run() -> void:
 
 	_check_saved_resources()
 	await _check_standalone_hud()
+	await _check_reactive_target_hp()
 	root.add_child(controller)
 	await _check_session(controller)
 	controller.queue_free()
@@ -170,6 +182,55 @@ func _check_standalone_hud() -> void:
 	hud.set_phase_indicator_visible(false)
 	_expect(phase_panel != null and not phase_panel.visible,
 		"Optional phase indicator hides again when disabled")
+	_check_controls(hud)
+	hud.queue_free()
+	await process_frame
+	_check_hud_listeners(0)
+
+
+func _check_reactive_target_hp() -> void:
+	var hud: GameplayHud = HUD_SCENE.instantiate() as GameplayHud
+	root.add_child(hud)
+	await process_frame
+	var target_value: Label = _label(hud, "TargetValueLabel")
+	var target_hp: Label = _label(hud, "TargetHpLabel")
+	_expect(target_hp != null and not target_hp.visible and target_hp.text == "",
+		"TargetHpLabel stays hidden with empty text before a reactive target is selected")
+
+	var scout_a: ReactiveTargetFixture = ReactiveTargetFixture.new()
+	scout_a.name = &"Scout 1"
+	scout_a.max_hp = 60
+	scout_a.current_hp = 60
+	var scout_b: ReactiveTargetFixture = ReactiveTargetFixture.new()
+	scout_b.name = &"Scout 2"
+	scout_b.max_hp = 90
+	scout_b.current_hp = 90
+	root.add_child(scout_a)
+	root.add_child(scout_b)
+
+	_bus.target_switched.emit(scout_a)
+	_expect(target_value.text == "Scout 1" and target_hp.visible and target_hp.text == "HP 60 / 60",
+		"Reactive target selection initializes TargetHpLabel from HudBinding")
+	scout_a.apply_damage(24)
+	_expect(target_hp.visible and target_hp.text == "HP 36 / 60",
+		"Reactive target damage updates TargetHpLabel via HudBinding")
+	_bus.target_switched.emit(scout_b)
+	_expect(target_value.text == "Scout 2" and target_hp.visible and target_hp.text == "HP 90 / 90",
+		"Switching targets updates TargetHpLabel immediately")
+	scout_a.apply_damage(10)
+	_expect(target_hp.visible and target_hp.text == "HP 90 / 90",
+		"Stale HP updates from a previous target never leak into TargetHpLabel")
+	_bus.enemy_defeated.emit(scout_b)
+	_expect(target_value.text == "None" and not target_hp.visible and target_hp.text == "",
+		"Target defeat clears TargetHpLabel cleanly")
+	_bus.target_switched.emit(scout_a)
+	_expect(target_hp.visible and target_hp.text == "HP 26 / 60",
+		"Reselecting a damaged target shows its live HP")
+	scout_a.queue_free()
+	scout_b.queue_free()
+	await process_frame
+	_expect(target_value.text == "None" and not target_hp.visible and target_hp.text == "",
+		"Freed target clears TargetHpLabel without stale HP")
 	_check_controls(hud)
 	hud.queue_free()
 	await process_frame
@@ -258,10 +319,13 @@ func _check_live_input(stage: FixtureStage, hud: GameplayHud, binding: HudBindin
 	_key(KEY_3)
 	_expect(_label(hud, "UltValueLabel").text == "50 / 50 READY!", "Full ultimate displays ready")
 	_key(KEY_4)
-	_expect(_label(hud, "TargetValueLabel").text == "Boss", "Target changes reach the view")
+	_expect(_label(hud, "TargetValueLabel").text == "Boss" and not _label(hud, "TargetHpLabel").visible,
+		"Target changes reach the view and hide HP for non-reactive targets")
 	_key(KEY_5)
 	await process_frame
-	_expect(binding.target == null and _label(hud, "TargetValueLabel").text == "None", "Freed target clears the view")
+	_expect(binding.target == null and _label(hud, "TargetValueLabel").text == "None"
+		and not _label(hud, "TargetHpLabel").visible and _label(hud, "TargetHpLabel").text == "",
+		"Freed target clears the view")
 
 
 func _check_uid(path: String, uid: String) -> void:

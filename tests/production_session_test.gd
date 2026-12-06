@@ -76,8 +76,14 @@ func _run() -> void:
 		"Production controls guide reflects actual combat charge rules")
 	_expect(int(player.get(&"current_hp")) == 100 and opponents.get_child_count() == 2, "Fresh stage has player and both scouts")
 	var binding: Node = stage.get_node(^"GameplayHud/HudBinding")
+	var target_hp_label: Label = stage.find_child("TargetHpLabel", true, false) as Label
+	var target_panel: Control = stage.find_child("TargetPanel", true, false) as Control
 	_expect(binding.get(&"current_hp") == 100 and binding.get(&"max_ult_points") == 100
 		and is_instance_valid(binding.get(&"target")), "Saved HUD receives initial HP, charge and target")
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 60 / 60",
+		"Saved HUD initializes the reactive target HP readout for Wave 1 scout")
+	_expect(target_panel != null and target_panel.get_global_rect().end.y < 100.0,
+		"TargetPanel with reactive HP readout clears the top-right PauseButton")
 	_expect(not bool(stage.get_node(^"GameplayHud").get(&"show_phase_indicator")), "Legacy turn indicator remains hidden")
 
 	var starting_position: Vector2 = player.position
@@ -177,6 +183,8 @@ func _run() -> void:
 		"A fresh basic hit applies damage and grants its on-hit charge")
 	_expect(binding.get(&"target_current_hp") == 36 and binding.get(&"target_max_hp") == 60,
 		"The saved HUD binding caches the active scout's HP")
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 36 / 60",
+		"The saved HUD reflects applied scout damage immediately")
 	_expect(tutorial.text == VERTICAL_HINT and not bool(scout.get(&"attacks_enabled")),
 		"An applied horizontal hit advances to vertical practice and keeps aggression disabled")
 	_expect(scout.global_position == paused_position and second_scout.position == second_spawn,
@@ -196,6 +204,8 @@ func _run() -> void:
 	_draw_stroke(PackedVector2Array([Vector2(560, 255), Vector2(560, 410)]))
 	_expect(scout.get(&"current_hp") == 6 and player.get(&"ultimate_points") == 30,
 		"Another landed basic hit earns its on-hit charge")
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 6 / 60",
+		"Subsequent basic hits keep the target HP readout synchronized")
 	_expect("+15 POWER" in tutorial.text and "25 POWER" in tutorial.text and bool(scout.get(&"attacks_enabled")),
 		"A successful vertical hit completes the safe lesson and exposes optional healing")
 	_expect(tutorial_dialogue.visible and not bool(guide.call(&"is_expanded")),
@@ -233,6 +243,8 @@ func _run() -> void:
 	_bus.spell_casted.emit(&"vertical")
 	_expect(player.get(&"ultimate_points") == 45 and binding.get(&"current_ult_points") == 45,
 		"The lethal basic hit grants exactly one on-hit reward and no kill bonus")
+	_expect(target_hp_label != null and not target_hp_label.visible and target_hp_label.text == "",
+		"Target defeat clears the target HP readout without stale HP")
 	_bus.enemy_defeated.emit(scout)
 	_bus.enemy_defeated.emit(scout)
 	scout.emit_signal(&"died", scout)
@@ -268,6 +280,8 @@ func _run() -> void:
 		return
 	_expect(selector.get(&"current_target") == boss and boss.get(&"current_hp") == 180 and boss.get(&"projectile_damage") == 22
 		and boss.get(&"fan_shots") == 5 and boss.get(&"radial_shots") == 10, "The boss starts targeted with its accepted stats and patterns")
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 180 / 180",
+		"Boss lock-on initializes the reactive target HP readout")
 	_expect(not audio._music_player.has_stream_playback(), "Boss entry has no automatic music")
 	_expect("Full POWER" in tutorial.text, "Actual earned full POWER activates optional Lightning guidance")
 	var encounter_notice: Label = stage.find_child("EncounterNotice", true, false) as Label
@@ -287,6 +301,8 @@ func _run() -> void:
 		"A successful attack updates rather than hides the boss notice")
 	_expect(boss.get(&"current_hp") == 90 and player.get(&"ultimate_points") == 0,
 		"Lightning spends the full gauge and damages the boss")
+	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 90 / 180",
+		"Boss damage updates the reactive target HP readout")
 	_expect(player_visual.get_current_pose() == PlayerVisual.Pose.ATTACK_LIGHTNING
 		and not mascot.is_ultimate_ready(), "Lightning plays its dedicated pose and clears readiness")
 	_expect(_cues.get(&"ultimate_attack", 0) == 1
