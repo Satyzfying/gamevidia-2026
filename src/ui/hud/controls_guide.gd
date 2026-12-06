@@ -252,7 +252,7 @@ func _build_expanded_panel() -> PanelContainer:
 	grid.add_child(_make_spell_badge(&"horizontal", "Horizontal", "Slash Attack", GLYPH_HORIZONTAL))
 	grid.add_child(_make_spell_badge(&"vertical", "Vertical", "Cleave Attack", GLYPH_VERTICAL))
 	grid.add_child(_make_spell_badge(&"lightning", "Lightning", "Ult (full POWER)", GLYPH_LIGHTNING))
-	grid.add_child(_make_spell_badge(&"love", "Heart Loop", heal_role, GLYPH_LOVE))
+	grid.add_child(_make_spell_badge(&"love", "Heart Outline", heal_role, GLYPH_LOVE))
 
 	return panel
 
@@ -299,8 +299,8 @@ func _build_minimal_expanded_panel() -> PanelContainer:
 	panel.anchor_bottom = 1.0
 	panel.offset_left = bottom_left_margin.x
 	panel.offset_bottom = -bottom_left_margin.y
-	panel.offset_right = bottom_left_margin.x + 312.0
-	panel.offset_top = -bottom_left_margin.y - (168.0 if basic_hit_charge > 0 else 148.0)
+	panel.offset_right = bottom_left_margin.x + 344.0
+	panel.offset_top = -bottom_left_margin.y - (204.0 if basic_hit_charge > 0 else 184.0)
 
 	var margin: MarginContainer = MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -315,12 +315,12 @@ func _build_minimal_expanded_panel() -> PanelContainer:
 	vbox.add_theme_constant_override(&"separation", 3)
 	margin.add_child(vbox)
 
-	var heal_text: String = "Heart Loop: Heal (%d POWER)" % heal_charge_cost if heal_charge_cost > 0 else "Heart Loop: Heal"
+	var heal_text: String = "Heart Outline (top notch): Heal (%d POWER)" % heal_charge_cost if heal_charge_cost > 0 else "Heart Outline (top notch): Heal"
 	var lines: Array[String] = [
 		"Controls ([H] Resume)" if modal_pause else "Controls ([H] Hide)",
 		"WASD: Move | E: Target | Esc: Pause",
 		"LMB Drag — Horizontal: Slash | Vertical: Cleave",
-		"3-Stroke Zigzag: Lightning Ult (full POWER)",
+		"Continuous 3-Segment Zigzag (top/bottom): Lightning Ult (full POWER)",
 		heal_text,
 	]
 	if basic_hit_charge > 0:
@@ -329,6 +329,7 @@ func _build_minimal_expanded_panel() -> PanelContainer:
 	for line_text: String in lines:
 		var lbl: Label = Label.new()
 		lbl.text = line_text
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lbl.focus_mode = Control.FOCUS_NONE
 		lbl.add_theme_font_size_override(&"font_size", 12)

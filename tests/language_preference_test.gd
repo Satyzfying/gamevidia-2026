@@ -153,8 +153,8 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	var guide: ControlsGuide = stage.get_node(^"ControlsGuide") as ControlsGuide
 	var heading: Label = _find_label(guide, "Controls ([H] Resume)")
 	var reward: Label = _find_label(guide, "Basic hits: +15 POWER each")
-	var heal_line: Label = _find_label(guide, "Heart Loop: Heal (25 POWER)")
-	var ult_line: Label = _find_label(guide, "3-Stroke Zigzag: Lightning Ult (full POWER)")
+	var heal_line: Label = _find_label(guide, "Heart Outline (top notch): Heal (25 POWER)")
+	var ult_line: Label = _find_label(guide, "Continuous 3-Segment Zigzag (top/bottom): Lightning Ult (full POWER)")
 	_expect(hint != null and heading != null and reward != null and heal_line != null and ult_line != null,
 		"The saved gameplay stage loads the real guide and tutorial")
 	if hint == null or heading == null or reward == null or heal_line == null or ult_line == null:
@@ -176,22 +176,30 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	_check_label(hint, "Gunakan WASD untuk bergerak.  •  T lewati tutorial.")
 	_check_label(heading, "Kontrol ([H] Lanjutkan)")
 	_check_label(reward, "Serangan dasar: +15 POWER per serangan")
-	_check_label(heal_line, "Heart Loop: Pulihkan HP (25 POWER)")
-	_check_label(ult_line, "Zigzag 3 ruas: Lightning (POWER penuh)")
+	_check_label(heal_line, "Garis Hati (lekukan atas): Pulihkan HP (25 POWER)")
+	_check_label(ult_line, "Zigzag 3 Ruas Menyambung (atas/bawah): Lightning (POWER penuh)")
 	var previous_hint_text: String = hint.text
-	hint.text = GameplayTranslation.TUTORIAL_LIGHTNING_HINT % [15, 25]
-	await process_frame
-	var id_hint_rect: Rect2 = hint.get_global_rect()
+	var hint_variants: Array[String] = [
+		GameplayTranslation.TUTORIAL_POWER_HINT % [15, 100],
+		GameplayTranslation.TUTORIAL_HEAL_HINT % [15, 25],
+		GameplayTranslation.TUTORIAL_LIGHTNING_ONLY_HINT % [15],
+		GameplayTranslation.TUTORIAL_LIGHTNING_HINT % [15, 25],
+	]
 	var viewport_center_x: float = root.get_visible_rect().size.x * 0.5
-	_expect(absf(id_hint_rect.get_center().x - viewport_center_x) <= 1.0
-		and id_hint_rect.size.x <= 720.0 and id_hint_rect.end.y <= 130.0,
-		"Longest Indonesian TutorialHint stays centered within bounds without overflowing right")
-	preference.set_language(&"en")
-	await process_frame
-	var en_hint_rect: Rect2 = hint.get_global_rect()
-	_expect(absf(en_hint_rect.get_center().x - viewport_center_x) <= 1.0
-		and en_hint_rect.size.x <= 720.0 and en_hint_rect.end.y <= 130.0,
-		"Longest English TutorialHint stays centered within bounds")
+	for variant_text: String in hint_variants:
+		preference.set_language(&"id")
+		hint.text = variant_text
+		await process_frame
+		var id_hint_rect: Rect2 = hint.get_global_rect()
+		_expect(absf(id_hint_rect.get_center().x - viewport_center_x) <= 1.0
+			and id_hint_rect.size.x <= 720.0 and id_hint_rect.end.y <= 130.0,
+			"Indonesian TutorialHint stays centered within bounds: %s" % variant_text)
+		preference.set_language(&"en")
+		await process_frame
+		var en_hint_rect: Rect2 = hint.get_global_rect()
+		_expect(absf(en_hint_rect.get_center().x - viewport_center_x) <= 1.0
+			and en_hint_rect.size.x <= 720.0 and en_hint_rect.end.y <= 130.0,
+			"English TutorialHint stays centered within bounds: %s" % variant_text)
 	preference.set_language(&"id")
 	hint.text = previous_hint_text
 	await process_frame
@@ -219,7 +227,8 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	var collapsed: Label = _find_label(guide, "[H] Controls")
 	_check_label(collapsed, "[H] Kontrol")
 	preference.prepare_stage_text(42, 100, 15)
-	_expect(TranslationServer.translate(&"Heart Loop: Heal (15 POWER)") == &"Heart Loop: Pulihkan HP (15 POWER)"
+	_expect(TranslationServer.translate(&"Heart Outline (top notch): Heal (15 POWER)") == &"Garis Hati (lekukan atas): Pulihkan HP (15 POWER)"
+		and TranslationServer.translate(&"Heart Loop: Heal (15 POWER)") == &"Heart Loop: Pulihkan HP (15 POWER)"
 		and TranslationServer.translate(&"Basic hit +42 POWER  •  Lightning 100  •  Love 15  •  T dismisses")
 			== &"Serangan dasar +42 POWER  •  Lightning 100  •  Love 15  •  T tutup",
 		"Localized gameplay copy uses the stage's configured values and fixed spell names")

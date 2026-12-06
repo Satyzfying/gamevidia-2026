@@ -206,8 +206,8 @@ func _run() -> void:
 		"Another landed basic hit earns its on-hit charge")
 	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 6 / 60",
 		"Subsequent basic hits keep the target HP readout synchronized")
-	_expect("+15 POWER" in tutorial.text and "25 POWER" in tutorial.text and bool(scout.get(&"attacks_enabled")),
-		"A successful vertical hit completes the safe lesson and exposes optional healing")
+	_expect("+15 POWER" in tutorial.text and not ("heart" in tutorial.text.to_lower()) and bool(scout.get(&"attacks_enabled")),
+		"A successful vertical hit completes the safe lesson without showing healing guidance before damage")
 	_expect(tutorial_dialogue.visible and not bool(guide.call(&"is_expanded")),
 		"The optional caption starts with a collapsed guide")
 	_key(KEY_H)
@@ -267,7 +267,8 @@ func _run() -> void:
 		"Both on-hit rewards from the second scout reach the HUD")
 
 	await _pause_intermission(session, stage, 3, 50)
-	_expect("Draw a heart" in tutorial.text, "Optional healing guidance survives wave progression")
+	_expect("Heart from top notch" in tutorial.text and "25 POWER" in tutorial.text,
+		"Optional healing guidance survives wave progression")
 	await _check_and_clear_wave(session, stage, 3, 75, 80)
 	await _pause_intermission(session, stage, 4, 80)
 	await _check_and_clear_wave(session, stage, 4, 90, 100)
@@ -449,6 +450,7 @@ func _run() -> void:
 	await _test_two_wave_configuration()
 	await _test_tutorial_skip()
 	await _test_optional_advanced()
+	await _test_contextual_healing_tutorial(source)
 	await _test_natural_outcome_playback(source, audio)
 	await _test_configured_music(source, audio)
 	# Let the headless audio driver retire canceled playbacks before its shutdown.
@@ -953,26 +955,200 @@ func _test_optional_advanced() -> void:
 		"Zero damage neither charges POWER nor completes the safe lesson")
 	combat.set(&"horizontal_damage", 24)
 	_bus.spell_casted.emit(&"horizontal")
-	_expect(player.get(&"ultimate_points") == 30 and bool(scout.get(&"attacks_enabled")) and "Draw a heart" in hint.text
-		and not overlay.blocks_input, "Both basics release aggression and show optional healing independently")
+	_expect(player.get(&"ultimate_points") == 30 and bool(scout.get(&"attacks_enabled"))
+		and "+15 POWER" in hint.text and not ("heart" in hint.text.to_lower())
+		and not overlay.blocks_input, "Both basics release aggression and keep healing contextual until first damage")
 	var caption: Label = overlay.find_child("DialogueText", true, false) as Label
 	_bus.spell_casted.emit(&"lightning")
 	_expect(player.get(&"ultimate_points") == 30 and caption.text.begins_with("That's BASIC ATTACK"),
 		"Rejected Lightning cannot trigger the narrative reaction")
 	for index: int in range(5):
 		_bus.spell_casted.emit(&"vertical")
-	_expect(player.get(&"ultimate_points") == 100 and scout.get(&"current_hp") == 96 and "Full POWER" in hint.text,
-		"Only earned full POWER unlocks actionable Lightning guidance")
+	_expect(player.get(&"ultimate_points") == 100 and scout.get(&"current_hp") == 96
+		and "Full POWER" in hint.text and not ("3-stroke" in hint.text.to_lower()),
+		"Only earned full POWER unlocks actionable Lightning guidance without misleading 3-stroke copy")
 	overlay.sequence.advance()
 	_expect(caption.text == "Now, let's do ULTIMATE!", "The full gauge unlocks Quinta's Lightning instruction")
 	_draw_stroke(PackedVector2Array([
 		Vector2(550, 565), Vector2(605, 465), Vector2(545, 465), Vector2(600, 365),
 	]))
 	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 6 and caption.text == "...!!",
-		"A real Lightning gesture during the non-blocking caption resolves and shows Okayo's reaction")
+		"A real bottom-to-top Lightning gesture during the non-blocking caption resolves and shows Okayo's reaction")
 	overlay.sequence.advance()
-	_expect(caption.text.begins_with("That's ULTIMATE"), "Kuroneko follows the successful cast with the healing explanation")
+	_expect(caption.text.begins_with("That's ULTIMATE") and not ("HEART" in caption.text),
+		"Kuroneko celebrates Ultimate without prematurely triggering healing guidance while undamaged")
 	stage.queue_free()
+	await _frames(3)
+
+
+func _test_contextual_healing_tutorial(source: PackedScene) -> void:
+	# 1. Verify PatternRecognizer supports both Lightning directions & upper-notch Heart outline.
+	var recognizer: PatternRecognizer = PatternRecognizer.new()
+	var lightning_top_down: PackedVector2Array = PackedVector2Array([
+		Vector2(600, 260), Vector2(545, 360), Vector2(605, 360), Vector2(550, 460),
+	])
+	var lightning_bottom_up: PackedVector2Array = PackedVector2Array([
+		Vector2(550, 460), Vector2(605, 360), Vector2(545, 360), Vector2(600, 260),
+	])
+	var heart_from_notch: PackedVector2Array = PackedVector2Array([
+		Vector2(560, 310), Vector2(515, 270), Vector2(475, 305), Vector2(495, 375),
+		Vector2(560, 440), Vector2(625, 375), Vector2(645, 305), Vector2(605, 270),
+		Vector2(564, 312),
+	])
+	_expect(recognizer.recognize(lightning_top_down) == &"lightning"
+		and recognizer.recognize(lightning_bottom_up) == &"lightning"
+		and recognizer.recognize(heart_from_notch) == &"love",
+		"BATCH-DIALOGUE-02: Both Lightning directions and upper-notch Heart outline recognize cleanly")
+
+	# 2. Verify RA-04 (blocking tutorial clears bottom HUD & top HUD) and RA-03 (caption clears Hearts/Notices/Hint).
+	var session: Node = source.instantiate()
+	root.add_child(session)
+	await _frames(3)
+	_screen(session).emit_signal(&"play_requested")
+	await _finish_opening(session, true)
+	await _frames(4)
+	var stage: Node = _screen(session)
+	var tutorial_overlay: DialogueOverlay = stage.get_node_or_null(^"Tutorial/TutorialDialogue") as DialogueOverlay
+	var tutorial_box: Control = tutorial_overlay.find_child("DialogueBox", true, false) as Control if tutorial_overlay != null else null
+	var ult_container: Control = stage.find_child("UltContainer", true, false) as Control
+	var hearts_row: Control = stage.find_child("HeartsRow", true, false) as Control
+	var encounter_lbl: Control = stage.find_child("EncounterNotice", true, false) as Control
+	var guide: ControlsGuide = stage.get_node(^"ControlsGuide") as ControlsGuide
+	await _frames(2)
+	_expect(tutorial_box != null and ult_container != null and hearts_row != null and encounter_lbl != null,
+		"BATCH-DIALOGUE-02: Artist Tutorial bubble and HUD controls exist in live stage")
+	if tutorial_box != null and ult_container != null and hearts_row != null and encounter_lbl != null:
+		var modal_rect: Rect2 = tutorial_box.get_global_rect()
+		_expect(not modal_rect.intersects(ult_container.get_global_rect())
+			and not modal_rect.intersects(guide.get_guide_rect())
+			and not modal_rect.intersects(hearts_row.get_global_rect())
+			and not modal_rect.intersects(encounter_lbl.get_global_rect()),
+			"BATCH-DIALOGUE-02 RA-04: Blocking Tutorial speech bubble clears POWER gauge, Controls Guide, Hearts, and EncounterNotice")
+
+	# Complete Tutorial Intro and Safe Practice cleanly into Step.ADVANCED.
+	_finish_tutorial_intro()
+	var player: Node = stage.get_node(^"Player")
+	var hint: Label = stage.find_child("TutorialHint", true, false) as Label
+	var tutorial_node: Node = stage.get_node(^"Tutorial")
+	# Safe practice must NOT trigger healing guidance even if damage is zero or early.
+	tutorial_node.call(&"observe_damage", 20)
+	_expect(not bool(tutorial_node.get(&"_heal_prompted")),
+		"BATCH-DIALOGUE-02: Safe practice never triggers contextual healing guidance")
+	# Finish Wave 1 early via 4 vertical hits (testing Wave 1 safety cutoff preserved -> Step.ADVANCED).
+	var vertical_stroke: PackedVector2Array = PackedVector2Array([Vector2(560, 255), Vector2(560, 410)])
+	for _hit: int in range(4):
+		_draw_stroke(vertical_stroke)
+		await _frames(2)
+	await _frames(2)
+	_expect(not bool(tutorial_node.call(&"blocks_aggression")) and tutorial_overlay.sequence.is_active()
+		and not tutorial_overlay.blocks_input,
+		"BATCH-DIALOGUE-02: Wave 1 safety cutoff transitions cleanly into non-blocking Step.ADVANCED caption")
+	var caption_label: Label = tutorial_overlay.find_child("DialogueText", true, false) as Label
+	var caption_rect: Rect2 = tutorial_box.get_global_rect() if tutorial_box != null else Rect2()
+	var hint_rect: Rect2 = hint.get_global_rect() if hint != null else Rect2()
+	_expect(not caption_rect.intersects(hearts_row.get_global_rect())
+		and not caption_rect.intersects(encounter_lbl.get_global_rect())
+		and not caption_rect.intersects(hint_rect)
+		and not caption_rect.intersects(ult_container.get_global_rect()),
+		"BATCH-DIALOGUE-02 RA-03: Non-blocking Tutorial caption clears Hearts, EncounterNotice, TutorialHint, and POWER gauge")
+
+	# 3. Simultaneous milestone test: First damage arrives while tutorial_power caption is still active!
+	# Spend/reset POWER to 0 to verify insufficient POWER still shows guidance without granting artificial POWER.
+	player.set(&"ultimate_points", 0)
+	var hp_before: int = int(player.get(&"current_hp"))
+	player.call(&"take_damage", 0)
+	_expect(int(player.get(&"current_hp")) == hp_before and not bool(tutorial_node.get(&"_heal_prompted")),
+		"BATCH-DIALOGUE-02: Zero damage does not trigger contextual healing")
+	player.call(&"take_damage", 20)
+	_expect(int(player.get(&"current_hp")) == hp_before - 20
+		and int(player.get(&"ultimate_points")) == 0
+		and caption_label.text.begins_with("That's BASIC ATTACK")
+		and bool(tutorial_node.get(&"_heal_caption_pending"))
+		and "25 POWER" in hint.text and "top notch" in hint.text,
+		"BATCH-DIALOGUE-02: First damage during an active caption queues healing without clobbering or granting artificial POWER")
+
+	# Advancing the active tutorial_power caption presents the queued contextual Healing caption once!
+	tutorial_overlay.sequence.advance()
+	await _frames(2)
+	_expect(tutorial_overlay.sequence.is_active() and not tutorial_overlay.blocks_input
+		and "HEART" in caption_label.text and "25 POWER" in caption_label.text
+		and "upper inward notch" in caption_label.text
+		and int(player.get(&"ultimate_points")) == 0,
+		"BATCH-DIALOGUE-02: Queued contextual Healing caption appears cleanly once active caption finishes")
+
+	# Modal Controls Guide (H) & Pause (Esc) respect active contextual Healing caption.
+	_key(KEY_H)
+	_expect(paused and not tutorial_overlay.visible,
+		"BATCH-DIALOGUE-02: Modal Controls Guide hides active Healing caption cleanly")
+	_key(KEY_H)
+	_expect(not paused and tutorial_overlay.visible,
+		"BATCH-DIALOGUE-02: Closing Modal Controls Guide restores active Healing caption")
+	_key(KEY_ESCAPE)
+	await _frames(3)
+	_expect(paused and tutorial_overlay.layer == DialogueOverlay.CAPTION_LAYER,
+		"BATCH-DIALOGUE-02: Pause dims Healing caption below PauseOverlay layer")
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	_expect(not paused and tutorial_overlay.visible,
+		"BATCH-DIALOGUE-02: Resuming from Pause preserves active Healing caption")
+
+	# Repeated damage must NOT replay contextual Healing once shown.
+	tutorial_overlay.sequence.advance()
+	await _frames(2)
+	_expect(not tutorial_overlay.sequence.is_active(),
+		"BATCH-DIALOGUE-02: Contextual Healing finishes without requiring a successful heal")
+	player.call(&"take_damage", 20)
+	await _frames(2)
+	_expect(not tutorial_overlay.sequence.is_active() and int(player.get(&"ultimate_points")) == 0,
+		"BATCH-DIALOGUE-02: Repeated damage does not replay Healing guidance or grant POWER")
+
+	# Lethal damage enters terminal outcome cleanly and Restart bypasses tutorial completely.
+	player.call(&"take_damage", 200)
+	await _frames(3)
+	var defeat: Node = _screen(session)
+	_expect(defeat.scene_file_path.ends_with("/outcome_screen.tscn"),
+		"BATCH-DIALOGUE-02: Terminal defeat cleanly ends stage after contextual healing")
+	defeat.emit_signal(&"restart_requested")
+	await _frames(4)
+	var restarted: Node = _screen(session)
+	var restarted_player: Node = restarted.get_node(^"Player")
+	_expect(restarted.get_node_or_null(^"Tutorial") == null,
+		"BATCH-DIALOGUE-02: Restart bypasses tutorial and contextual healing")
+	restarted_player.call(&"take_damage", 20)
+	await _frames(2)
+	_expect(restarted.get_node_or_null(^"Tutorial") == null,
+		"BATCH-DIALOGUE-02: Damage after Restart never spawns tutorial healing guidance")
+	session.queue_free()
+	await _frames(3)
+
+	# 4. Verify T dismissal prevents later damage from triggering healing, and lethal first hit skips healing.
+	var stage_t: Node = (load("res://src/levels/daytime_stage.tscn") as PackedScene).instantiate()
+	root.add_child(stage_t)
+	_finish_tutorial_intro()
+	_key(KEY_T)
+	var player_t: Node = stage_t.get_node(^"Player")
+	var overlay_t: DialogueOverlay = stage_t.get_node(^"Tutorial/TutorialDialogue") as DialogueOverlay
+	player_t.call(&"take_damage", 20)
+	await _frames(2)
+	_expect(not overlay_t.sequence.is_active() and not overlay_t.visible,
+		"BATCH-DIALOGUE-02: T dismissal prevents subsequent damage from triggering healing guidance")
+	stage_t.queue_free()
+	await _frames(3)
+
+	var stage_lethal: Node = (load("res://src/levels/daytime_stage.tscn") as PackedScene).instantiate()
+	root.add_child(stage_lethal)
+	_finish_tutorial_intro()
+	var tut_lethal: Node = stage_lethal.get_node(^"Tutorial")
+	var overlay_lethal: DialogueOverlay = stage_lethal.get_node(^"Tutorial/TutorialDialogue") as DialogueOverlay
+	tut_lethal.call(&"finish_first_wave_practice")
+	overlay_lethal.sequence.advance()
+	await _frames(2)
+	var player_lethal: Node = stage_lethal.get_node(^"Player")
+	player_lethal.call(&"take_damage", 200)
+	await _frames(2)
+	_expect(not overlay_lethal.sequence.is_active() and not bool(tut_lethal.get(&"_heal_prompted")),
+		"BATCH-DIALOGUE-02: Lethal first damage does not trigger contextual healing guidance")
+	stage_lethal.queue_free()
 	await _frames(3)
 
 

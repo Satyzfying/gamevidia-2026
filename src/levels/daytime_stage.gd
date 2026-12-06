@@ -430,6 +430,8 @@ func _on_player_damaged(amount: int) -> void:
 	_feedback.play_hit(_player_visual.get_sprite())
 	_feedback.show_damage(_player.global_position + Vector2(0, -38), amount)
 	_feedback.play_impact(_player.global_position)
+	if _tutorial != null and not _stage_ended and not _result_pending:
+		_tutorial.observe_damage(amount)
 
 
 func _build_arena() -> void:

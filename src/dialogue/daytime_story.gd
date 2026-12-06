@@ -59,8 +59,16 @@ static func tutorial_lightning() -> Array[DialogueLine]:
 static func tutorial_lightning_reaction() -> Array[DialogueLine]:
 	return [
 		_line("Okayo", "...!!", "...!!"),
-		_line("Kuroneko", "Itu tadi adalah ULTIMATE, sangat ampuh untuk melawan musuh. POWER juga bisa digunakan untuk healing dengan menggambar bentuk HATI",
-			"That's ULTIMATE, a very strong attack to defeat the AIs. You can also use your POWER to heal yourself by drawing a HEART shape"),
+		_line("Kuroneko", "Itu tadi adalah ULTIMATE, sangat ampuh untuk melawan musuh.",
+			"That's ULTIMATE, a very strong attack to defeat the AIs."),
+	]
+
+
+static func tutorial_heal(heal_cost: int = 25) -> Array[DialogueLine]:
+	return [
+		_line("Kuroneko",
+			"POWER juga bisa digunakan untuk healing dengan menggambar bentuk HATI (%d POWER — garis hati hampir tertutup, mulai dan akhiri di lekukan atas)." % heal_cost,
+			"You can also use your POWER to heal yourself by drawing a HEART shape (%d POWER — a nearly closed outline starting and ending at its upper inward notch)." % heal_cost),
 	]
 
 

@@ -29,6 +29,9 @@ var _lightning_prompted: bool = false
 var _showing_lightning_prompt: bool = false
 var _lightning_resolved: bool = false
 var _reaction_shown: bool = false
+var _heal_prompted: bool = false
+var _heal_caption_pending: bool = false
+var _heal_caption_shown: bool = false
 var _overlay: DialogueOverlay
 var _caption_timer: Timer
 
@@ -39,6 +42,7 @@ func _ready() -> void:
 	add_child(_caption_timer)
 	_overlay = DialogueOverlay.new()
 	_overlay.name = &"TutorialDialogue"
+	_overlay.use_tutorial_dialogue_ui = true
 	_overlay.dismiss_key = KEY_T
 	_overlay.dismiss_requested.connect(dismiss)
 	add_child(_overlay)
@@ -62,6 +66,7 @@ func blocks_spell_input() -> bool:
 func set_guide_open(open: bool) -> void:
 	if _step == Step.ADVANCED:
 		_overlay.visible = not open and _overlay.sequence.is_active()
+		_caption_timer.paused = open
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -119,14 +124,29 @@ func observe_action(spell: StringName) -> void:
 			refresh_power()
 
 
+func observe_damage(amount: int) -> void:
+	if _step != Step.ADVANCED or amount <= 0 or _heal_prompted:
+		return
+	if player == null or not player.is_alive():
+		return
+	_heal_prompted = true
+	_heal_caption_pending = true
+	refresh_power()
+
+
 func refresh_power() -> void:
 	if _step != Step.ADVANCED:
 		return
 	var full: bool = player.ultimate_points >= player.max_ultimate
-	var message: String = GameplayTranslation.TUTORIAL_HEAL_HINT
 	if full and not _lightning_resolved:
-		message = GameplayTranslation.TUTORIAL_LIGHTNING_HINT
-	hint.text = message % [combat.basic_hit_charge, combat.heal_cost]
+		if _heal_prompted:
+			hint.text = GameplayTranslation.TUTORIAL_LIGHTNING_HINT % [combat.basic_hit_charge, combat.heal_cost]
+		else:
+			hint.text = GameplayTranslation.TUTORIAL_LIGHTNING_ONLY_HINT % [combat.basic_hit_charge]
+	elif _heal_prompted:
+		hint.text = GameplayTranslation.TUTORIAL_HEAL_HINT % [combat.basic_hit_charge, combat.heal_cost]
+	else:
+		hint.text = GameplayTranslation.TUTORIAL_POWER_HINT % [combat.basic_hit_charge, player.max_ultimate]
 	if not full and _showing_lightning_prompt:
 		_overlay.sequence.advance()
 		return
@@ -139,12 +159,18 @@ func refresh_power() -> void:
 		_lightning_prompted = true
 		_showing_lightning_prompt = true
 		_overlay.start(DaytimeStory.tutorial_lightning())
+	elif _heal_caption_pending and not _heal_caption_shown:
+		_heal_caption_pending = false
+		_heal_caption_shown = true
+		_overlay.start(DaytimeStory.tutorial_heal(combat.heal_cost))
 
 
 func dismiss() -> void:
 	if _step == Step.INACTIVE:
 		return
 	_step = Step.INACTIVE
+	_heal_caption_pending = false
+	_caption_timer.paused = false
 	_caption_timer.stop()
 	hint.hide()
 	_overlay.sequence.skip()
@@ -181,7 +207,8 @@ func _on_dialogue_completed(_skipped: bool) -> void:
 
 func _on_dialogue_line_changed(line: DialogueLine, _index: int) -> void:
 	if _step == Step.ADVANCED:
-		_caption_timer.start(clampf(float(line.text_id.length()) / 20.0, 2.5, 8.0))
+		var display_length: int = maxi(line.text_id.length(), line.text_en.length())
+		_caption_timer.start(clampf(float(display_length) / 20.0, 2.5, 8.0))
 
 
 func _on_target_cycled() -> void:

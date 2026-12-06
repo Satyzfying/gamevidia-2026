@@ -36,7 +36,7 @@ Trapped inside a synthetic world overrun by corrupted constructs, an artist figh
 **I Was Teleported Into an AI Generated World as An Artist** is a fast-paced 2D real-time action game built in Godot 4 for **Gamevidia 2026 (Arkavidia 11.0)**. Move freely across a hand-painted battlefield, lock onto nearby threats, and sketch magical spell shapes directly on screen with your mouse while dodging enemy attacks in real time.
 
 ### Highlights
-- **Freehand Mouse Spell-Drawing Combat:** Sketch horizontal slashes, vertical cleaves, healing heart loops, and 3-segment lightning ultimates directly on the canvas.
+- **Freehand Mouse Spell-Drawing Combat:** Sketch horizontal slashes, vertical cleaves, healing heart outlines, and continuous 3-segment lightning ultimates directly on the canvas.
 - **Real-Time Arena Movement & Lock-On:** Keep moving and drawing while enemies pursue and telegraph attacks independently.
 - **Hand-Painted Team Visuals:** Original character art, daytime painted battlefield, drifting clouds, and brushstroke UI crafted by our team artists.
 - **Playable in Browser & Desktop:** Lightweight single-threaded WebGL build plus Windows desktop export.
@@ -59,8 +59,8 @@ Trapped inside a synthetic world overrun by corrupted constructs, an artist figh
 ### Implemented Spell Gestures & Combat Progression
 1. **Horizontal Stroke (`—`)** — Horizontal slash attack (`24` damage, awards `+15 POWER` on confirmed hit).
 2. **Vertical Stroke (`|`)** — Vertical cleave attack (`30` damage, awards `+15 POWER` on confirmed hit).
-3. **3-Segment Zigzag (`⚡`)** — Lightning ultimate spell (`90` damage, spends full `100 POWER`, grants `0 POWER`).
-4. **Closed Heart (`♡`)** — Love healing spell (heals up to `35` HP, spends `25 POWER`, grants `0 POWER`).
+3. **Continuous 3-Segment Zigzag (`⚡`)** — One continuous 3-segment zigzag (valid starting top-to-bottom or bottom-to-top) — Lightning ultimate spell (`90` damage, spends full `100 POWER`, grants `0 POWER`).
+4. **Heart Outline (`♡`)** — Nearly closed heart outline starting and ending at its upper inward notch — Love healing spell (heals up to `35` HP, spends `25 POWER`, grants `0 POWER`).
 
 The single stage progresses through **3 escalating normal waves** (`2`, `3`, and `4` Robot/Strawberry scouts at `60`, `75`, and `90` HP) followed by the **Final Boss (`Suited`, `180` HP)**. On a fresh Start, the Opening dialogue and a safe interactive onboarding lesson precede live aggression (safe practice also ends automatically if Wave 1 clears early); Restart enters live combat directly. Each confirmed Horizontal or Vertical basic hit that deals positive damage awards **`+15 POWER`** once (including boss hits and lethal hits), up to the `100 POWER` maximum. Kills themselves, Lightning, Love, and rejected casts award `0 POWER`. POWER carries across waves and resets on restart. Horizontal and vertical attacks require no POWER and can finish normal enemies or the boss at `0 POWER`.
 
