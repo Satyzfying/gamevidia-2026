@@ -326,6 +326,10 @@ func _run() -> void:
 		return
 	_expect(selector.get(&"current_target") == boss and boss.get(&"current_hp") == 450 and boss.get(&"projectile_damage") == 22
 		and boss.get(&"fan_shots") == 5 and boss.get(&"radial_shots") == 10, "The boss starts targeted with its accepted stats and patterns")
+	_expect(bool(boss.get(&"attack_across_arena")) and is_equal_approx(boss.get(&"projectile_speed"), 297.0)
+		and is_equal_approx(boss.get(&"windup_seconds"), 0.8)
+		and is_equal_approx(boss.get(&"recovery_seconds"), 0.9425),
+		"Suited uses the faster interval and projectiles with its original windup and damage")
 	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 450 / 450",
 		"Boss lock-on initializes the reactive target HP readout")
 	_expect(audio._music_player.has_stream_playback()
@@ -540,6 +544,7 @@ func _run() -> void:
 	await _test_training_clear_starts_combat()
 	await _test_two_wave_configuration()
 	await _test_enemy_contact_and_spacing()
+	await _test_wave_four_pressure()
 	await _test_tutorial_skip()
 	await _test_optional_advanced()
 	await _test_contextual_healing_tutorial(source)
@@ -784,23 +789,28 @@ func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int, expe
 		allowed += int(scout.get(&"attacks_enabled"))
 		visited.append(selector.get(&"current_target") as Node2D)
 		selector.call(&"cycle_target")
-	_expect(allowed == 2 and not bool(spawned[2].get(&"attacks_enabled")),
-		"Only two normals can attack while the other scouts remain targetable")
+	_expect(allowed == 3 and not bool(spawned[3].get(&"attacks_enabled")),
+		"Only three normals can attack while the other scouts remain targetable")
 	_expect(start_lock != null and selector.get(&"current_target") == start_lock
 		and visited.all(func(enemy: Node2D) -> bool: return enemy != null and visited.count(enemy) == 1),
 		"Manual target cycling visits every live enemy once and wraps")
 
 	var shooter: Node2D = spawned[0] as Node2D
-	shooter.position = player.position + Vector2(145.0, 0.0)
+	_expect(shooter.position.distance_to(player.position) > float(shooter.get(&"attack_range")),
+		"The scheduled shooter starts outside the old attack range")
 	await _frames(42)
 	var shot: Node2D = _shot_from(shooter)
+	_expect(is_instance_valid(shot) and is_equal_approx((shot as CharacterBody2D).velocity.length(), 264.0)
+		and is_equal_approx(shooter.get(&"windup_seconds"), 0.58)
+		and is_equal_approx(shooter.get(&"recovery_seconds"), 0.848),
+		"A distant scout fires after the original windup with the adjusted speed and interval")
 	if count == 4 and is_instance_valid(shot):
 		_key(KEY_H)
 		var guide_position: Vector2 = shot.global_position
-		var waiting_position: Vector2 = (spawned[2] as Node2D).global_position
+		var waiting_position: Vector2 = (spawned[3] as Node2D).global_position
 		await _frames(8)
 		_expect(paused and shot.global_position == guide_position
-			and (spawned[2] as Node2D).global_position == waiting_position,
+			and (spawned[3] as Node2D).global_position == waiting_position,
 			"Guide pause freezes active projectiles and enemy movement")
 		_key(KEY_H)
 	_key(KEY_ESCAPE)
@@ -817,7 +827,7 @@ func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int, expe
 		_bus.spell_casted.emit(&"vertical")
 		await _frames(2)
 	shooter.call(&"die")
-	_expect(bool(spawned[2].get(&"attacks_enabled")), "A waiting scout takes the open attack slot")
+	_expect(bool(spawned[3].get(&"attacks_enabled")), "A waiting scout takes the open attack slot")
 	for index: int in range(1, spawned.size()):
 		spawned[index].call(&"die")
 	await _frames(3)
@@ -940,7 +950,7 @@ func _test_training_clear_starts_combat() -> void:
 		"The first of four combat waves spawns after training")
 	for index: int in range(opponents.get_child_count()):
 		var scout: Node = opponents.get_child(index)
-		_expect(scout.is_physics_processing() and bool(scout.get(&"attacks_enabled")) == (index < 2),
+		_expect(scout.is_physics_processing() and bool(scout.get(&"attacks_enabled")) == (index < 3),
 			"Wave 1 pursues and uses the normal attack slots after early practice completion")
 	stage.queue_free()
 	await _frames(3)
@@ -965,7 +975,7 @@ func _test_two_wave_configuration() -> void:
 		and player.get(&"ultimate_points") == 0, "The two-wave fallback advances after the remaining scout dies without awarding POWER")
 	for index: int in range(opponents.get_child_count()):
 		var scout: Node = opponents.get_child(index)
-		_expect(scout.is_physics_processing() and bool(scout.get(&"attacks_enabled")) == (index < 2),
+		_expect(scout.is_physics_processing() and bool(scout.get(&"attacks_enabled")) == (index < 3),
 			"The fallback wave restores movement and the normal attack slots")
 	for child: Node in opponents.get_children():
 		child.call(&"die")
@@ -1051,6 +1061,49 @@ func _test_enemy_contact_and_spacing() -> void:
 	await _frames(3)
 
 
+func _test_wave_four_pressure() -> void:
+	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var stage: Node = scene.instantiate()
+	stage.call(&"set_intro_tutorial_enabled", false)
+	root.add_child(stage)
+	var player: Node2D = stage.get_node(^"Player") as Node2D
+	var opponents: Node = stage.get_node(^"Opponents")
+	for wave: int in range(3):
+		for enemy: Node in opponents.get_children():
+			enemy.call(&"die")
+		await _frames(44)
+	var spawns: Array[Node] = opponents.get_children()
+	var min_spawn_gap: float = INF
+	for first: int in range(spawns.size()):
+		for second: int in range(first + 1, spawns.size()):
+			min_spawn_gap = minf(min_spawn_gap, (spawns[first] as Node2D).position.distance_to((spawns[second] as Node2D).position))
+	_expect(spawns.size() == 6 and min_spawn_gap >= 80.0 and player.get(&"current_hp") == 100,
+		"Wave 4 starts with six well-spaced enemies and time to react before damage")
+	_key(KEY_A, false, true, true)
+	_key(KEY_W, false, true, true)
+	await _frames(75)
+	_key(KEY_A, false, false, true)
+	_key(KEY_W, false, false, true)
+	var corner: Vector2 = player.position
+	_key(KEY_D, false, true, true)
+	var peak_shots: int = 0
+	for sample: int in range(9):
+		await _frames(10)
+		var live_shots: int = 0
+		for enemy: Node in spawns:
+			for child: Node in enemy.get_children():
+				live_shots += int(child is CharacterBody2D)
+		peak_shots = maxi(peak_shots, live_shots)
+	_key(KEY_D, false, false, true)
+	print("BALANCE Wave 4: %.2f px spawn gap, %.2f px corner escape, %d HP, %d sampled peak projectiles" % [
+		min_spawn_gap, player.position.x - corner.x, player.get(&"current_hp"), peak_shots])
+	_expect(player.position.x > corner.x + 330.0 and bool(player.call(&"is_alive")),
+		"Felice can escape the corner along the wall while Wave 4 fires")
+	_expect(peak_shots >= 3 and peak_shots <= 12, "Three scouts maintain bounded projectile pressure")
+	stage.queue_free()
+	await _frames(3)
+
+
 func _test_tutorial_skip() -> void:
 	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
 	var stage: Node = scene.instantiate()
@@ -1089,8 +1142,8 @@ func _test_tutorial_skip() -> void:
 	_expect(opponents.get_child_count() == 3 and bool(live_scout.get(&"attacks_enabled")),
 		"Mid-stroke dismissal starts the first combat wave")
 	var pursuit_start: Vector2 = live_scout.position
-	await _frames(8)
-	_expect(live_scout.position.x < pursuit_start.x, "Combat Wave 1 restores pursuit")
+	await _frames(45)
+	_expect(live_scout.position.x < pursuit_start.x, "Combat Wave 1 restores pursuit between volleys")
 	_mouse(true)
 	_extend()
 	_mouse(false)

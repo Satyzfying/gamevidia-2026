@@ -9,7 +9,9 @@ const ENEMY_SCENE: PackedScene = preload("res://src/entities/enemies/enemy.tscn"
 const ARENA: Rect2 = Rect2(34, 130, 1212, 488)
 const ENEMY_LAYER: int = 2
 const WALL_LAYER: int = 4
-const MAX_NORMAL_ATTACKERS: int = 2
+const MAX_NORMAL_ATTACKERS: int = 3
+const ATTACK_INTERVAL_MULTIPLIER: float = 0.85
+const PROJECTILE_SPEED_MULTIPLIER: float = 1.10
 const WAVE_INTERMISSION_SECONDS: float = 0.65
 const SCOUT_DISPLAY_HEIGHT: float = 116.0
 const BOSS_DISPLAY_HEIGHT: float = 160.0
@@ -235,6 +237,11 @@ func _spawn_enemy(
 		enemy.projectile_speed = 270.0
 		enemy.fan_shots = 5
 		enemy.radial_shots = 10
+	enemy.attack_across_arena = true
+	# Shorten the volley interval while keeping the full warning time for dodging.
+	enemy.recovery_seconds = (enemy.windup_seconds + enemy.recovery_seconds) * ATTACK_INTERVAL_MULTIPLIER - enemy.windup_seconds
+	enemy.projectile_speed *= PROJECTILE_SPEED_MULTIPLIER
+	enemy.projectile_lifetime = maxf(enemy.projectile_lifetime, ARENA.size.length() / enemy.projectile_speed)
 	(enemy.get_node(^"Body") as CanvasItem).hide()
 	(enemy.get_node(^"Core") as CanvasItem).hide()
 	var visual: EnemyVisual = EnemyVisual.new()

@@ -29,10 +29,12 @@ const MAX_ACTIVE_SHOTS: int = 24
 
 @export_group("Attack")
 @export var attacks_enabled: bool = false
+@export var attack_across_arena: bool = false
 @export_range(40.0, 800.0, 1.0) var attack_range: float = 285.0
 @export_range(0.1, 5.0, 0.05) var windup_seconds: float = 0.58
 @export_range(0.1, 5.0, 0.05) var recovery_seconds: float = 1.1
 @export_range(50.0, 600.0, 1.0) var projectile_speed: float = 240.0
+@export_range(0.1, 8.0, 0.1) var projectile_lifetime: float = 3.0
 @export_range(1, 100, 1) var projectile_damage: int = 16
 @export_range(1, 9, 1) var fan_shots: int = 1
 @export_range(0.0, 35.0, 1.0) var fan_spacing_degrees: float = 13.0
@@ -45,6 +47,7 @@ const MAX_ACTIVE_SHOTS: int = 24
 var _phase: AttackPhase = AttackPhase.APPROACH
 var _phase_remaining: float = 0.0
 var _aim: Vector2 = Vector2.RIGHT
+var _telegraph_reach: float = 0.0
 var _radial: bool = false
 var _active_shots: int = 0
 
@@ -182,10 +185,11 @@ func _stop(delta: float) -> void:
 func _advance_attack(delta: float, to_target: Vector2, distance: float) -> bool:
 	match _phase:
 		AttackPhase.APPROACH:
-			if distance > attack_range:
+			if not attack_across_arena and distance > attack_range:
 				return false
 			if distance > 0.001:
 				_aim = to_target / distance
+			_telegraph_reach = maxf(attack_range, distance) if attack_across_arena else attack_range
 			_phase = AttackPhase.TELEGRAPH
 			_phase_remaining = windup_seconds
 			attack_telegraphed.emit(windup_seconds)
@@ -201,6 +205,8 @@ func _advance_attack(delta: float, to_target: Vector2, distance: float) -> bool:
 			_phase_remaining -= delta
 			if _phase_remaining <= 0.0:
 				_phase = AttackPhase.APPROACH
+			# Arena-wide attackers close the gap between volleys. The windup still locks their aim.
+			return not attack_across_arena
 	return true
 
 
@@ -213,6 +219,7 @@ func _fire() -> void:
 		shot.top_level = true
 		shot.position = global_position + direction * projectile_muzzle_distance
 		shot.velocity = direction * projectile_speed
+		shot.lifetime = projectile_lifetime
 		shot.damage = projectile_damage
 		_active_shots += 1
 		shot.tree_exiting.connect(_on_shot_exit)
@@ -238,7 +245,7 @@ func _draw() -> void:
 	var warning: Color = Color("#fb6bb2") if _radial else Color("#ffe293")
 	var backing: Color = Color(0.16, 0.11, 0.24, 0.78)
 	var count: int = radial_shots if _radial else fan_shots
-	var reach: float = projectile_muzzle_distance + 48.0 if _radial else attack_range
+	var reach: float = projectile_muzzle_distance + 48.0 if _radial else _telegraph_reach
 	# Draw minimal dark contrast backing first so telegraphs stay readable over bright clouds.
 	draw_arc(Vector2.ZERO, telegraph_radius, 0.0, TAU, 30, backing, 5.5, true)
 	for index: int in range(count):
