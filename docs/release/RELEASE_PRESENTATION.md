@@ -92,7 +92,8 @@ The single stage progresses through **3 escalating normal waves** (`2`, `3`, and
   - `assets/sprites/ui/hud/heart_empty.png`
   - `assets/sprites/ui/hud/ult_gauge_bg.png`
   - `assets/sprites/ui/hud/ult_gauge_fill.png`
-  - `assets/sprites/ui/hud/ult_ready_icon.png`
+  - `assets/sprites/ui/hud/ult_ready_icon.png` (`Stage UI > Full Gauge` `82:224` → `190:1848`, Lightning emblem)
+  - `assets/sprites/ui/hud/moveset_button_open.png`, `assets/sprites/ui/hud/moveset_button_close.png` (`Stage UI > Default` `190:1856`, `Moveset - Expanded` `190:1906` & `190:1912`)
   - `assets/sprites/ui/pause/pause_button.png`
   - `assets/sprites/ui/pause/pause_menu_highlight.png`
   - `assets/sprites/ui/settings/settings_bg.png`, `back_button.png`, `slider_track.png`, `slider_fill.png`, `slider_knob.png`, `dropdown_arrow.png` (`Settings Page 29:10` → `174:1759` / `174:1760`)
