@@ -61,6 +61,8 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 | Alas maskot (`mascot_canvas_pad.png`) | Quinta | `96:2` |
 | Tombol jeda (`pause_button.png`) | Akbar | `82:258`, `82:344` |
 | Sorotan menu jeda (`pause_menu_highlight.png`) | Akbar | `82:359` |
+| UI dialog pembuka (`dialogue_box_border.png`, `dialogue_nameplate_bg.png`, `dialogue_skip_button.png`, `dialogue_advance_arrow.png`) | Akbar | `150:187`, `150:288`, `150:280`, `150:286` |
+| Potret dialog pembuka (`dialogue_mascot_idle.png`, `dialogue_okayo_surprised.png`) | Quinta | `56:9` (`150:238`), `105:29` (`150:290`) |
 
 ---
 
@@ -122,6 +124,7 @@ Font berikut diunduh langsung dari repositori resmi [Google Fonts](https://githu
 | --- | --- | --- | --- | --- |
 | **Permanent Marker** | `assets/fonts/PermanentMarker-Regular.ttf` | Font Diner — `Copyright (c) 2010 by Font Diner, Inc. All rights reserved.` | `https://github.com/google/fonts/tree/main/apache/permanentmarker` | [Apache License, Version 2.0](assets/fonts/PermanentMarker-LICENSE.txt) |
 | **Kavoon** | `assets/fonts/Kavoon-Regular.ttf` | Viktoriya Grabowska / Sorkin Type Co — `Copyright (c) 2011-2012, Sorkin Type Co (www.sorkintype.com) with Reserved Font Name 'Kavoon'` | `https://github.com/google/fonts/tree/main/ofl/kavoon` | [SIL Open Font License, Version 1.1](assets/fonts/Kavoon-OFL.txt) |
+| **Lexend** | `assets/fonts/Lexend-SemiBold.ttf` | The Lexend Project Authors — `Copyright 2018 The Lexend Project Authors (https://github.com/googlefonts/lexend), with Reserved Font Name "RevReading Lexend"` | `https://github.com/googlefonts/lexend` / `https://github.com/google/fonts/tree/main/ofl/lexend` | [SIL Open Font License, Version 1.1](assets/fonts/Lexend-OFL.txt) |
 
 ---
 
