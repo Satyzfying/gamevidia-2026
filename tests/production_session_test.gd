@@ -28,18 +28,26 @@ func _run() -> void:
 	root.add_child(session)
 	await _frames(3)
 	_expect(_screen(session).scene_file_path == "res://src/ui/menus/main_menu.tscn", "Production boot opens the saved Menu")
-	_expect(not audio._music_player.has_stream_playback(), "Main Menu waits for approved music")
+	_expect(audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"configured_menu_music"
+		and audio._music_player.stream == audio.get_stream(&"main_menu_bgm"),
+		"BATCH-BGM-01: Production Main Menu starts Adventure seamlessly")
 	_expect(audio.get_stream(&"main_menu_bgm") is AudioStreamOggVorbis
 		and audio.get_stream(&"gameplay_bgm") is AudioStreamOggVorbis,
-		"Both fallback music resources stay registered")
+		"Both approved final OGG music resources are registered")
 	_expect(is_equal_approx(audio.get_volume(&"SFX"), 0.66)
 		and is_equal_approx(audio.get_volume(&"Music"), 0.42), "Production audio bus mix is applied")
+	var menu_music_stream: AudioStream = audio._music_player.stream
+	var music_child_count_before: int = audio.get_child_count()
 	_screen(session).emit_signal(&"play_requested")
 	_expect(_has_effect(audio, &"ui_click"), "START plays its effect on the SFX bus")
 	await _finish_opening(session, false)
 	await _frames(4)
 	var stage: Node = _screen(session)
-	_expect(not audio._music_player.has_stream_playback(), "Gameplay waits for approved music")
+	_expect(audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"configured_menu_music"
+		and audio._music_player.stream == menu_music_stream,
+		"BATCH-BGM-01: Adventure continues smoothly through Opening into the initial safe tutorial without restarting")
 	var player: Node2D = stage.get_node(^"Player") as Node2D
 	var player_visual: PlayerVisual = player.get_node(^"PlayerVisual") as PlayerVisual
 	var mascot: MascotVisual = player.get_node(^"MascotVisual") as MascotVisual
@@ -283,7 +291,11 @@ func _run() -> void:
 		and boss.get(&"fan_shots") == 5 and boss.get(&"radial_shots") == 10, "The boss starts targeted with its accepted stats and patterns")
 	_expect(target_hp_label != null and target_hp_label.visible and target_hp_label.text == "HP 180 / 180",
 		"Boss lock-on initializes the reactive target HP readout")
-	_expect(not audio._music_player.has_stream_playback(), "Boss entry has no automatic music")
+	_expect(audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"configured_gameplay_music"
+		and audio._music_player.stream == audio.get_stream(&"gameplay_bgm")
+		and audio.get_child_count() == music_child_count_before,
+		"BATCH-BGM-01: River Dance continues across all waves into the Final Boss with zero duplicate players")
 	_expect("Full POWER" in tutorial.text, "Actual earned full POWER activates optional Lightning guidance")
 	var encounter_notice: Label = stage.find_child("EncounterNotice", true, false) as Label
 	_expect(encounter_notice.text.begins_with("Final Boss"), "The final boss is announced after the last wave")
@@ -328,7 +340,8 @@ func _run() -> void:
 		"Defeats and the applied ultimate request their own effects")
 	_expect(_cues.get(&"ult_ready", 0) > 0, "A full gauge requests its effect")
 	_expect(_cues.get(&"victory", 0) == 1 and _has_effect(audio, &"victory")
-		and not audio._music_player.has_stream_playback(), "Victory plays exactly one SFX stinger")
+		and audio.get_current_music_id() == &"",
+		"Victory plays one SFX stinger and immediately fades out battle BGM")
 	_expect(_has_effect(audio, &"ultimate_attack") and _has_effect(audio, &"enemy_defeat"),
 		"Victory lets Lightning and the defeat cue finish")
 	var victory: Node = _screen(session)
@@ -358,6 +371,10 @@ func _run() -> void:
 	var ending_text: Label = ending.find_child("DialogueText", true, false) as Label
 	_expect(ending.sequence.is_active() and ending_text.text == "WE DID IT!!",
 		"Inherited Escape and mouse releases do not skip or advance the ending")
+	_expect(audio.get_current_music_id() == &"configured_menu_music"
+		and is_equal_approx(audio.get_music_target_volume_db(), -4.0)
+		and is_equal_approx(audio.get_volume(&"Music"), 0.42),
+		"BATCH-BGM-01: Ending dialogue gently fades in Adventure at -4 dB without altering Music bus")
 	var ending_speaker: Label = ending.find_child("Speaker", true, false) as Label
 	var ending_nameplate: Control = ending.find_child("Nameplate", true, false) as Control
 	var ending_skip_btn: Control = ending.find_child("SkipButton", true, false) as Control
@@ -431,8 +448,9 @@ func _run() -> void:
 	_expect(not is_instance_valid(player) and fresh_player.get(&"current_hp") == 100
 		and fresh_player.get(&"ultimate_points") == 0 and not paused
 		and fresh.get_node(^"Opponents").get_child_count() == 2, "Restart disposes old actors and starts Wave 1 at full HP and zero charge")
-	_expect(not _has_effect(audio, &"victory") and not audio._music_player.has_stream_playback(),
-		"Restart cuts the outcome stinger and stages start without BGM")
+	_expect(not _has_effect(audio, &"victory")
+		and audio.get_current_music_id() == &"configured_gameplay_music",
+		"BATCH-BGM-01: Direct-combat Restart cuts the outcome stinger and transitions cleanly into River Dance")
 	_expect(not _has_effect(audio, &"ultimate_attack"), "Restart clears the previous Lightning voice")
 	_expect(fresh.find_child("TutorialHint", true, false) == null and fresh.has_node(^"ControlsGuide"),
 		"Restart keeps the controls guide available and bypasses the one-time lesson")
@@ -451,7 +469,8 @@ func _run() -> void:
 	await _frames(4)
 	_expect(_losses == 1 and _wins == 1 and not is_instance_valid(fresh), "Defeat during intermission publishes one Game Over")
 	_expect(_cues.get(&"game_over", 0) == 1 and _has_effect(audio, &"game_over")
-		and not audio._music_player.has_stream_playback(), "Game Over plays exactly one SFX stinger")
+		and audio.get_current_music_id() == &"",
+		"Game Over plays one SFX stinger and fades out battle BGM")
 	var defeat: Node = _screen(session)
 	_expect(defeat.scene_file_path.ends_with("/outcome_screen.tscn") and bool(defeat.call(&"is_intro_playing"))
 		and is_equal_approx(defeat.call(&"get_defeat_intro_duration"), 3.20),
@@ -473,8 +492,10 @@ func _run() -> void:
 	await _frames(4)
 	_expect(not paused and session.get_child_count() == 2 and _screen(session).scene_file_path == "res://src/ui/menus/main_menu.tscn",
 		"Game Over returns to the real Main Menu")
-	_expect(not _has_effect(audio, &"game_over") and not audio._music_player.has_stream_playback(),
-		"Returning to the Main Menu cuts the outcome stinger without starting BGM")
+	_expect(not _has_effect(audio, &"game_over")
+		and audio.get_current_music_id() == &"configured_menu_music"
+		and is_equal_approx(audio.get_music_target_volume_db(), 0.0),
+		"BATCH-BGM-01: Returning to Main Menu cuts the outcome stinger and plays Adventure at full mix")
 	session.queue_free()
 	await _frames(3)
 	await _test_on_hit_power_rules()
@@ -1193,6 +1214,7 @@ func _finish_tutorial_intro() -> void:
 
 
 func _test_configured_music(source: PackedScene, audio: AUDIO_SCRIPT) -> void:
+	# 1. Verify full BGM transition lifecycle with explicit custom track overrides + Web activation gate.
 	var session: Node = source.instantiate()
 	var music: Node = session.get_node(^"DaytimeAudio")
 	var menu_track: AudioStream = audio.get_stream(&"main_menu_bgm")
@@ -1201,21 +1223,57 @@ func _test_configured_music(source: PackedScene, audio: AUDIO_SCRIPT) -> void:
 	music.set(&"gameplay_music", stage_track)
 	root.add_child(session)
 	await _frames(3)
-	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == menu_track,
-		"An explicitly configured test session starts its menu track")
+	var player_count: int = audio.get_child_count()
+	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == menu_track
+		and audio.get_current_music_id() == &"configured_menu_music",
+		"An explicitly configured test session starts Adventure on Main Menu")
 	_screen(session).emit_signal(&"play_requested")
 	await _finish_opening(session, true)
 	await _frames(4)
-	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == stage_track,
-		"The optional gameplay track replaces menu music on the same player")
+	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == menu_track
+		and audio.get_current_music_id() == &"configured_menu_music",
+		"Safe tutorial keeps Adventure playing seamlessly from Opening")
 	_finish_tutorial_intro()
+	_key(KEY_T)
+	await create_timer(0.65).timeout
+	_expect(audio._music_player.has_stream_playback() and audio._music_player.stream == stage_track
+		and audio.get_current_music_id() == &"configured_gameplay_music"
+		and audio.get_child_count() == player_count,
+		"Leaving safe tutorial transitions smoothly into River Dance on the same single music player")
 	_key(KEY_H)
-	_expect(paused, "The active session can open its guide before an outcome")
+	_expect(paused and audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"configured_gameplay_music",
+		"Controls Guide pause preserves continuous battle music")
 	_bus.stage_cleared.emit()
-	await _frames(4)
-	_expect(not paused and not audio._music_player.has_stream_playback() and _has_effect(audio, &"victory"),
-		"An outcome stops configured music and plays a stinger through SFX")
+	await create_timer(0.45).timeout
+	_expect(not paused and not audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"" and _has_effect(audio, &"victory"),
+		"Victory fades out battle music completely while playing the Victory SFX stinger")
 	session.queue_free()
+	await _frames(3)
+
+	# 2. Verify simulated Web audio startup gate: silent until genuine user input, then plays Adventure.
+	var web_session: Node = source.instantiate()
+	var web_audio: Node = web_session.get_node(^"DaytimeAudio")
+	audio._playback_enabled = false
+	root.add_child(web_session)
+	web_audio.set(&"_activated", false)
+	web_audio.set_process_input(true)
+	audio.stop_music()
+	await _frames(3)
+	_expect(not audio._music_player.has_stream_playback(),
+		"BATCH-BGM-01: Simulated Web session stays silent before genuine user input")
+	_key(KEY_SPACE, true)
+	await _frames(2)
+	_expect(not audio._music_player.has_stream_playback(),
+		"BATCH-BGM-01: Echoed key cannot activate Web audio")
+	_key(KEY_SPACE, false, true)
+	_key(KEY_SPACE, false, false)
+	await _frames(2)
+	_expect(audio._music_player.has_stream_playback()
+		and audio.get_current_music_id() == &"configured_menu_music",
+		"BATCH-BGM-01: Genuine player input unlocks Web audio and starts Adventure")
+	web_session.queue_free()
 	await _frames(3)
 
 
