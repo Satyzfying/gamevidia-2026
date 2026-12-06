@@ -7,9 +7,15 @@ extends Control
 ## Navigation and session state are owned externally by SessionController.
 
 signal play_requested()
+signal quit_requested()
+
+const SETTINGS_BUTTON_TEXT: String = "SETTINGS"
+const EXIT_BUTTON_TEXT: String = "EXIT"
+## Figma Main Menu 29:52 row pitch (START 566, SETTINGS 642, EXIT 718) over the 1080 frame height.
+const MENU_ROW_STEP_ANCHOR: float = 76.0 / 1080.0
 
 const GAME_TITLE: String = "I Was Teleported Into an AI Generated World as An Artist"
-const SUBTITLE_TEXT: String = "Arkavidia 11.0 • Back to Basics"
+const SUBTITLE_TEXT: String = "Arkavidia 11.0 â€¢ Back to Basics"
 const START_BUTTON_TEXT: String = "START"
 const FALLBACK_PLAY_BUTTON_TEXT: String = "Play"
 const HINT_TEXT: String = "Press Enter / Space or Click Play"
@@ -104,6 +110,9 @@ var _play_button: Button = null
 var _hint_label: Label = null
 var _is_artist_layout: bool = false
 var _is_play_hovered: bool = false
+var _settings_button: Button = null
+var _exit_button: Button = null
+var _settings_screen: SettingsScreen = null
 
 
 func _ready() -> void:
@@ -197,6 +206,7 @@ func _configure_controls() -> void:
 		_play_button.focus_neighbor_right = self_path
 		_play_button.focus_previous = self_path
 		_play_button.focus_next = self_path
+	_build_extra_menu_buttons()
 
 
 func _configure_artist_layout() -> void:
@@ -271,6 +281,17 @@ func _ensure_texture(rect: TextureRect, resource_path: String) -> void:
 func _connect_signals() -> void:
 	if _play_button == null:
 		return
+	if _settings_button != null and not _settings_button.pressed.is_connected(_open_settings):
+		_settings_button.pressed.connect(_open_settings)
+	if _exit_button != null and not _exit_button.pressed.is_connected(_on_exit_button_pressed):
+		_exit_button.pressed.connect(_on_exit_button_pressed)
+	for extra_button: Button in [_settings_button, _exit_button]:
+		if extra_button == null:
+			continue
+		extra_button.focus_entered.connect(_on_play_visual_state_changed)
+		extra_button.focus_exited.connect(_on_play_visual_state_changed)
+		extra_button.mouse_entered.connect(_on_play_visual_state_changed)
+		extra_button.mouse_exited.connect(_on_play_visual_state_changed)
 	if not _play_button.pressed.is_connected(_on_play_button_pressed):
 		_play_button.pressed.connect(_on_play_button_pressed)
 	if not _play_button.focus_entered.is_connected(_on_play_visual_state_changed):
@@ -286,11 +307,15 @@ func _connect_signals() -> void:
 func _apply_artist_styling() -> void:
 	if _play_button == null:
 		return
+	for menu_button: Button in _get_menu_buttons():
+		_apply_artist_button_styling(menu_button)
 
-	_play_button.add_theme_stylebox_override(&"normal", _make_ribbon_style_box(COLOR_ARTIST_RIBBON_NORMAL))
-	_play_button.add_theme_stylebox_override(&"hover", _make_ribbon_style_box(COLOR_ARTIST_RIBBON_ACTIVE))
-	_play_button.add_theme_stylebox_override(&"pressed", _make_ribbon_style_box(COLOR_ARTIST_RIBBON_PRESSED))
-	_play_button.add_theme_stylebox_override(&"disabled", _make_ribbon_style_box(COLOR_ARTIST_RIBBON_DISABLED))
+
+func _apply_artist_button_styling(menu_button: Button) -> void:
+	menu_button.add_theme_stylebox_override(&"normal", _make_ribbon_style_box(COLOR_ARTIST_RIBBON_NORMAL))
+	menu_button.add_theme_stylebox_override(&"hover", _make_ribbon_style_box(COLOR_ARTIST_RIBBON_ACTIVE))
+	menu_button.add_theme_stylebox_override(&"pressed", _make_ribbon_style_box(COLOR_ARTIST_RIBBON_PRESSED))
+	menu_button.add_theme_stylebox_override(&"disabled", _make_ribbon_style_box(COLOR_ARTIST_RIBBON_DISABLED))
 
 	# Centered soft-indigo pill focus indicator seated inside the bright heart of the white ribbon
 	# so keyboard focus remains unmistakable against the pale sky without boxing the faded outer edges.
@@ -303,14 +328,14 @@ func _apply_artist_styling() -> void:
 	focus_style.expand_margin_right = -190.0
 	focus_style.expand_margin_top = -3.0
 	focus_style.expand_margin_bottom = -3.0
-	_play_button.add_theme_stylebox_override(&"focus", focus_style)
+	menu_button.add_theme_stylebox_override(&"focus", focus_style)
 
-	_play_button.add_theme_font_size_override(&"font_size", ARTIST_BUTTON_FONT_SIZE)
-	_play_button.add_theme_color_override(&"font_color", COLOR_ARTIST_TEXT)
-	_play_button.add_theme_color_override(&"font_hover_color", COLOR_ARTIST_TEXT_ACTIVE)
-	_play_button.add_theme_color_override(&"font_focus_color", COLOR_ARTIST_TEXT_ACTIVE)
-	_play_button.add_theme_color_override(&"font_pressed_color", COLOR_ARTIST_TEXT_PRESSED)
-	_play_button.add_theme_color_override(&"font_disabled_color", COLOR_ARTIST_TEXT_DISABLED)
+	menu_button.add_theme_font_size_override(&"font_size", ARTIST_BUTTON_FONT_SIZE)
+	menu_button.add_theme_color_override(&"font_color", COLOR_ARTIST_TEXT)
+	menu_button.add_theme_color_override(&"font_hover_color", COLOR_ARTIST_TEXT_ACTIVE)
+	menu_button.add_theme_color_override(&"font_focus_color", COLOR_ARTIST_TEXT_ACTIVE)
+	menu_button.add_theme_color_override(&"font_pressed_color", COLOR_ARTIST_TEXT_PRESSED)
+	menu_button.add_theme_color_override(&"font_disabled_color", COLOR_ARTIST_TEXT_DISABLED)
 
 
 func _make_ribbon_style_box(center_color: Color) -> StyleBoxTexture:
@@ -425,8 +450,92 @@ func _make_style_box(
 	return style
 
 
+## Figma Main Menu 29:52 also specifies SETTINGS and EXIT rows beneath START. They are created in code
+## (the saved scene is Editor-owned) with the same artist ribbon styling and row pitch. EXIT is omitted
+## on Web, where a page cannot be closed by the game.
+func _build_extra_menu_buttons() -> void:
+	if not _is_artist_layout or _play_button == null:
+		return
+	_settings_button = _make_menu_button(&"SettingsButton", SETTINGS_BUTTON_TEXT, 1)
+	if not OS.has_feature("web"):
+		_exit_button = _make_menu_button(&"ExitButton", EXIT_BUTTON_TEXT, 2)
+	_wire_menu_focus()
+
+
+func _make_menu_button(node_name: StringName, text_value: String, row: int) -> Button:
+	var menu_button: Button = Button.new()
+	menu_button.name = node_name
+	menu_button.text = text_value
+	menu_button.focus_mode = Control.FOCUS_ALL
+	menu_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	add_child(menu_button)
+	if apply_figma_proportions:
+		_apply_proportional_anchors(menu_button, Rect2(
+			PLAY_BUTTON_ANCHORS.position.x,
+			PLAY_BUTTON_ANCHORS.position.y + float(row) * MENU_ROW_STEP_ANCHOR,
+			PLAY_BUTTON_ANCHORS.size.x,
+			PLAY_BUTTON_ANCHORS.size.y
+		))
+	return menu_button
+
+
+func _wire_menu_focus() -> void:
+	var buttons: Array[Button] = _get_menu_buttons()
+	for row: int in range(buttons.size()):
+		var current: Button = buttons[row]
+		var self_path: NodePath = current.get_path()
+		current.focus_neighbor_left = self_path
+		current.focus_neighbor_right = self_path
+		current.focus_neighbor_top = buttons[row - 1].get_path() if row > 0 else self_path
+		current.focus_neighbor_bottom = buttons[row + 1].get_path() if row < buttons.size() - 1 else self_path
+
+
+func _open_settings() -> void:
+	if _settings_screen != null or not is_inside_tree():
+		return
+	_play_ui_click()
+	_set_menu_buttons_interactive(false)
+	_settings_screen = SettingsScreen.new()
+	_settings_screen.name = &"SettingsScreen"
+	_settings_screen.closed.connect(_close_settings)
+	add_child(_settings_screen)
+
+
+func _close_settings() -> void:
+	if _settings_screen == null:
+		return
+	var screen: SettingsScreen = _settings_screen
+	_settings_screen = null
+	remove_child(screen)
+	screen.queue_free()
+	_set_menu_buttons_interactive(true)
+	_play_ui_click()
+	if _settings_button != null:
+		_settings_button.grab_focus()
+	_update_highlight_visual()
+
+
+func _set_menu_buttons_interactive(interactive: bool) -> void:
+	for menu_button: Button in _get_menu_buttons():
+		if not interactive:
+			menu_button.release_focus()
+		menu_button.focus_mode = Control.FOCUS_ALL if interactive else Control.FOCUS_NONE
+		menu_button.mouse_filter = Control.MOUSE_FILTER_STOP if interactive else Control.MOUSE_FILTER_IGNORE
+
+
+func _on_exit_button_pressed() -> void:
+	if _settings_screen == null and is_inside_tree() and is_visible_in_tree():
+		quit_requested.emit()
+
+
+func _play_ui_click() -> void:
+	var bus: Node = get_node_or_null("/root/EventBus")
+	if bus != null:
+		bus.emit_signal(&"play_sfx", &"ui_click")
+
+
 func _focus_default_control() -> void:
-	if not is_inside_tree() or not is_visible_in_tree():
+	if not is_inside_tree() or not is_visible_in_tree() or _settings_screen != null:
 		return
 	if _play_button != null and not _play_button.disabled and _play_button.is_visible_in_tree():
 		_play_button.grab_focus()
@@ -462,13 +571,45 @@ func _on_play_visual_state_changed() -> void:
 func _update_highlight_visual() -> void:
 	if _button_highlight_rect == null:
 		return
-	var is_active: bool = _is_play_hovered or (_play_button != null and _play_button.has_focus())
-	var alpha: float = ARTIST_HIGHLIGHT_ACTIVE_ALPHA if is_active else ARTIST_HIGHLIGHT_IDLE_ALPHA
+	var active_row: int = _get_active_menu_row()
+	var alpha: float = ARTIST_HIGHLIGHT_ACTIVE_ALPHA if active_row >= 0 else ARTIST_HIGHLIGHT_IDLE_ALPHA
 	_button_highlight_rect.modulate = Color(1.0, 1.0, 1.0, alpha)
+	if apply_figma_proportions:
+		var row: int = maxi(active_row, 0)
+		var shifted: Rect2 = Rect2(
+			HIGHLIGHT_ANCHORS.position.x,
+			HIGHLIGHT_ANCHORS.position.y + float(row) * MENU_ROW_STEP_ANCHOR,
+			HIGHLIGHT_ANCHORS.size.x,
+			HIGHLIGHT_ANCHORS.size.y
+		)
+		_apply_proportional_anchors(_button_highlight_rect, shifted)
+
+
+## Row index of the hovered (preferred) or focused main-menu button, or -1 when none is active.
+func _get_active_menu_row() -> int:
+	var buttons: Array[Button] = _get_menu_buttons()
+	for row: int in range(buttons.size()):
+		if buttons[row].is_hovered():
+			return row
+	for row: int in range(buttons.size()):
+		if buttons[row].has_focus():
+			return row
+	return -1
+
+
+func _get_menu_buttons() -> Array[Button]:
+	var buttons: Array[Button] = []
+	if _play_button != null:
+		buttons.append(_play_button)
+	if _settings_button != null:
+		buttons.append(_settings_button)
+	if _exit_button != null:
+		buttons.append(_exit_button)
+	return buttons
 
 
 func _on_play_button_pressed() -> void:
-	if not is_inside_tree() or not is_visible_in_tree():
+	if not is_inside_tree() or not is_visible_in_tree() or _settings_screen != null:
 		return
 	if _play_button == null or _play_button.disabled:
 		return
