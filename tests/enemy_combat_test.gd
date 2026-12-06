@@ -62,9 +62,40 @@ func _run() -> void:
 	_expect(hp_events == [Vector2i(90, 100)], "Direct death does not fabricate an HP change")
 	stage.queue_free()
 	await _frames(3)
+	await _test_production_hurtbox()
 	if _failures == 0:
 		print("CORE-04 CORE-05 PASS")
 	quit(1 if _failures else 0)
+
+
+func _test_production_hurtbox() -> void:
+	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
+	var stage: Node = scene.instantiate()
+	stage.call(&"set_intro_tutorial_enabled", false)
+	root.add_child(stage)
+	for enemy: Node in stage.get_node(^"Opponents").get_children():
+		enemy.set_physics_process(false)
+	var player: Node2D = stage.get_node(^"Player") as Node2D
+	var shape: CircleShape2D = (player.get_node(^"CollisionShape2D") as CollisionShape2D).shape as CircleShape2D
+	var full_hp: int = player.get(&"current_hp")
+	_expect(shape.radius == 16.0, "Felice keeps the original movement collider")
+	var shot_script: GDScript = load("res://src/components/enemy_shot.gd") as GDScript
+	var miss: CharacterBody2D = shot_script.new() as CharacterBody2D
+	miss.position = player.position + Vector2(-65, -58)
+	miss.velocity = Vector2(300, 0)
+	stage.add_child(miss)
+	await _frames(28)
+	_expect(is_instance_valid(miss) and player.get(&"current_hp") == full_hp, "A high near miss does not deal damage")
+	var hit: CharacterBody2D = shot_script.new() as CharacterBody2D
+	hit.position = player.position + Vector2(-65, -37)
+	hit.velocity = Vector2(300, 0)
+	stage.add_child(hit)
+	await _frames(28)
+	print("HEAD HIT: HP %d -> %d" % [full_hp, player.get(&"current_hp")])
+	_expect(not is_instance_valid(hit) and player.get(&"current_hp") < full_hp,
+		"A projectile across Felice's head registers with no active contact protection")
+	stage.queue_free()
+	await _frames(3)
 
 
 func _frames(count: int) -> void:

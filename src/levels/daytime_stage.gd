@@ -20,6 +20,8 @@ const BOSS_DISPLAY_HEIGHT: float = 160.0
 const SCOUT_COLLIDER_RADIUS: float = 23.0
 const BOSS_COLLIDER_RADIUS: float = 40.0
 const PLAYER_CONTACT_BUFFER: float = 16.0
+const PROJECTILE_HURTBOX_RADIUS: float = 23.0
+const PROJECTILE_HURTBOX_OFFSET: Vector2 = Vector2(0.0, -23.0)
 const BOSS_STOP_DISTANCE: float = 100.0
 const TRAINING_ENEMY_COUNT: int = 2
 const TRAINING_ENEMY_HP: int = 60
@@ -214,6 +216,17 @@ func _spawn_player() -> void:
 	_player.collision_mask = WALL_LAYER
 	var player_shape: CircleShape2D = (_player.get_node(^"CollisionShape2D") as CollisionShape2D).shape as CircleShape2D
 	_player_collider_radius = player_shape.radius
+	var hurtbox: StaticBody2D = StaticBody2D.new()
+	hurtbox.name = &"ProjectileHurtbox"
+	hurtbox.collision_layer = Player.PROJECTILE_HURTBOX_LAYER
+	hurtbox.collision_mask = 0
+	hurtbox.position = PROJECTILE_HURTBOX_OFFSET
+	var hurtbox_shape: CircleShape2D = CircleShape2D.new()
+	hurtbox_shape.radius = PROJECTILE_HURTBOX_RADIUS
+	var hurtbox_collider: CollisionShape2D = CollisionShape2D.new()
+	hurtbox_collider.shape = hurtbox_shape
+	hurtbox.add_child(hurtbox_collider)
+	_player.add_child(hurtbox)
 	_player.face_velocity = false
 	(_player.get_node(^"Body") as CanvasItem).hide()
 	(_player.get_node(^"FacingMark") as CanvasItem).hide()

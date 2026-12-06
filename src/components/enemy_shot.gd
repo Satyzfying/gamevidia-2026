@@ -10,7 +10,7 @@ var _spent: bool = false
 
 func _ready() -> void:
 	collision_layer = 0
-	collision_mask = 1 | 4
+	collision_mask = 1 | 4 | Player.PROJECTILE_HURTBOX_LAYER
 	z_index = 5
 	var collider: CollisionShape2D = CollisionShape2D.new()
 	var circle: CircleShape2D = CircleShape2D.new()
@@ -29,7 +29,10 @@ func _physics_process(delta: float) -> void:
 	var contact: KinematicCollision2D = move_and_collide(velocity * delta)
 	if contact != null:
 		_spent = true
-		var player: Player = contact.get_collider() as Player
+		var body: Node = contact.get_collider() as Node
+		var player: Player = body as Player
+		if player == null and body is StaticBody2D and body.collision_layer == Player.PROJECTILE_HURTBOX_LAYER:
+			player = body.get_parent() as Player
 		if player != null:
 			player.take_damage(damage)
 		queue_free()

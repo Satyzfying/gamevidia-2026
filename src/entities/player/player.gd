@@ -11,6 +11,8 @@ extends CharacterBody2D
 signal damaged(amount: int)
 signal died()
 
+const PROJECTILE_HURTBOX_LAYER: int = 8
+
 @export_group("Combat")
 @export_range(1, 1000, 1) var max_hp: int = 100
 @export_range(1, 1000, 1) var max_ultimate: int = 100
