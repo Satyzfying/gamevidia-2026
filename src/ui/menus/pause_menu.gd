@@ -333,13 +333,14 @@ func _build_pause_ui() -> void:
 
 	_hint_label = Label.new()
 	_hint_label.name = "PauseHintLabel"
+	_hint_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_ALWAYS
 	_hint_label.text = "Up/Down or Mouse · Enter/Space Select · Esc Resume"
 	_hint_label.anchor_left = 0.5
 	_hint_label.anchor_right = 0.5
 	_hint_label.anchor_top = 1.0
 	_hint_label.anchor_bottom = 1.0
-	_hint_label.offset_left = -280.0
-	_hint_label.offset_right = 280.0
+	_hint_label.offset_left = -360.0
+	_hint_label.offset_right = 360.0
 	_hint_label.offset_top = -46.0
 	_hint_label.offset_bottom = -20.0
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

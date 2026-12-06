@@ -195,13 +195,16 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	_check_label(basic_lbl, "Basic attack")
 	var hud: GameplayHud = stage.get_node(^"GameplayHud") as GameplayHud
 	var ult_label: Label = stage.find_child("UltValueLabel", true, false) as Label
+	hud.set_ult_display(60, 100)
+	_expect(ult_label != null and not ult_label.visible,
+		"QA-21: Charging POWER hides the numeric label above the artist gauge")
 	hud.set_ult_display(100, 100)
-	_expect(ult_label != null and ult_label.text == "100 / 100 READY!",
-		"Full POWER shows READY! in English")
+	_expect(ult_label != null and ult_label.visible and ult_label.text == "READY!",
+		"QA-21: Full POWER shows READY! in English without numeric clutter")
 	preference.set_language(&"id")
 	await process_frame
-	_expect(ult_label != null and ult_label.text == "100 / 100 SIAP!",
-		"Switching to Indonesian refreshes the full POWER READY indicator to SIAP!")
+	_expect(ult_label != null and ult_label.visible and ult_label.text == "SIAP!",
+		"QA-21: Switching to Indonesian refreshes the full POWER READY indicator to SIAP!")
 	_check_label(hint, "Gunakan WASD untuk bergerak.  •  T lewati tutorial.")
 	_check_label(basic_lbl, "Serangan Dasar")
 	_check_label(heal_lbl, "Pulihkan (25)")
@@ -245,6 +248,8 @@ func _test_live_session(preference: LanguagePreference) -> void:
 	await process_frame
 	var pause_title: Label = _find_label(session.get_child(2), "PAUSE") if session.get_child_count() > 2 else null
 	_check_label(pause_title, "JEDA")
+	var pause_hint: Label = session.get_child(2).find_child("PauseHintLabel", true, false) as Label if session.get_child_count() > 2 else null
+	_check_label(pause_hint, "Atas/Bawah atau Mouse · Enter/Space Pilih · Esc Lanjutkan")
 	var quit_button: Button = session.find_child("QuitButton", true, false) as Button
 	_expect(quit_button != null and TranslationServer.translate(StringName(quit_button.text)) == &"Menu Utama",
 		"The pause action names its actual destination in Indonesian")

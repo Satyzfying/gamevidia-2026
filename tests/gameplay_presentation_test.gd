@@ -317,7 +317,8 @@ func _check_live_input(stage: FixtureStage, hud: GameplayHud, binding: HudBindin
 	var fill: StyleBoxFlat = hp_bar.get_theme_stylebox(&"fill") as StyleBoxFlat
 	_expect(fill != null and fill.bg_color.is_equal_approx(GameplayHud.COLOR_HP_LOW), "Low HP uses its warning style")
 	_key(KEY_3)
-	_expect(_label(hud, "UltValueLabel").text == "50 / 50 READY!", "Full ultimate displays ready")
+	_expect(_label(hud, "UltValueLabel").visible and _label(hud, "UltValueLabel").text == "READY!",
+		"QA-21: Full ultimate displays READY! without numeric clutter")
 	_key(KEY_4)
 	_expect(_label(hud, "TargetValueLabel").text == "Boss" and not _label(hud, "TargetHpLabel").visible,
 		"Target changes reach the view and hide HP for non-reactive targets")
