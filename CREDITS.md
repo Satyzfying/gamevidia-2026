@@ -65,6 +65,7 @@ Sumber: berkas Figma *Game Design*, halaman *Stage UI* (`29:9`).
 | UI dialog tutorial (`tutorial_bubble_border.png`, `tutorial_bubble_tail.png`) | Akbar | `150:716`, `160:737`, `160:721` (`Dialogue - Tutorial` `150:487`) |
 | Potret dialog pembuka (`dialogue_mascot_idle.png`, `dialogue_okayo_surprised.png`) | Quinta | `56:9` (`150:238`), `105:29` (`150:290`) |
 | Ikon game (`game_icon.png`) | Quinta | `164:233` (`Logo`), `164:232` (`Untitled89_20261206152024 1`) |
+| Diagram pola mantra (`spell_diagram_horizontal.png`, `spell_diagram_vertical.png`, `spell_diagram_lightning.png`, `spell_diagram_heart.png`) | Quinta | `153:224` (`148:219`), `153:223` (`148:218`), `153:225` (`148:220`), `153:222` (`148:217`) (`Moodboard > Additional` & `Dialogue - Tutorial`) |
 
 ---
 

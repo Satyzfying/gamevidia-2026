@@ -113,6 +113,7 @@ The single stage progresses through **3 escalating normal waves** (`2`, `3`, and
   - `assets/sprites/ui/outcome_mascot_victory.png` (Figma `56:8`, native 1:1 lossless crop for Victory outcome animation)
   - `assets/sprites/ui/outcome_easel.png` (Original human-authored delivery `Untitled88_20261205223204.png`, transparent-margin trimmed & proportionally scaled `768×1436` for Victory & Defeat outcome screens)
   - `assets/sprites/ui/game_icon.png` (Figma `Moodboard 0:1` → `Additional 118:3` → `Logo 164:233`, node `164:232` `Untitled89_20261206152024 1`, Kuroneko head square icon on transparent background, `512×512` RGBA)
+  - `assets/sprites/ui/spells/spell_diagram_horizontal.png`, `spell_diagram_vertical.png`, `spell_diagram_lightning.png`, `spell_diagram_heart.png` (Figma `Moodboard 0:1` → `Additional 118:3` `153:224`/`153:223`/`153:225`/`153:222`, mirrored on `Stage UI 29:9` `148:219`/`148:218`/`148:220`/`148:217` and `Dialogue - Tutorial 150:487`, original `2048×2048` transparent ibisPaint brushstrokes downscaled proportionally to `256×256` RGBA)
   - `assets/sprites/enemies/robot_pose_1.png`, `robot_pose_2.png`, `robot_silhouette_1.png`, `robot_silhouette_2.png`
   - `assets/sprites/enemies/strawberry_pose_1.png`, `strawberry_pose_2.png`, `strawberry_silhouette_1.png`, `strawberry_silhouette_2.png`
   - `assets/sprites/enemies/suited_pose_1.png`, `suited_pose_2.png`, `suited_silhouette_1.png`, `suited_silhouette_2.png`
