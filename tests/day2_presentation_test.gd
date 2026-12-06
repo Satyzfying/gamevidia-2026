@@ -431,7 +431,9 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(emblem != null and not emblem.visible, "ASSET-13: Legacy temporary emblem hidden while artist easel is active")
 	_assert(title_lbl != null and title_lbl.text == "Victory", "VIS-12: victory title preserved")
 	_assert(screen.is_intro_playing(), "ASSET-12: Victory storyboard intro plays on enter")
-	_assert(is_equal_approx(screen.get_victory_intro_duration(), 6.30), "ASSET-12 Amendment: Victory default timing matches Akbar preview (6.30s active)")
+	_assert(highlight_rect_main != null and not highlight_rect_main.visible, "MOTION-FIX-01 MT-05: Brush highlight hidden during Victory intro animation")
+	_assert(is_equal_approx(screen.get_victory_intro_duration(), 6.30), "ASSET-12 Amendment: Standalone Victory default timing preserved (6.30s active)")
+	_assert(is_equal_approx(screen.get_victory_celebration_duration(), 4.00) and is_equal_approx(screen.get_victory_post_ending_duration(), 2.30), "MOTION-FIX-01 Option B: Victory splits into 4.00s celebration + 2.30s post-ending")
 	_assert(is_equal_approx(screen.victory_hold_duration, 3.00) and is_equal_approx(screen.victory_panel_rise_duration, 1.30), "ASSET-12 Amendment: Victory celebration hold (3.00s) and rise (1.30s) match reference")
 	_assert(is_equal_approx(screen.get_defeat_intro_duration(), 3.20), "ASSET-12 Amendment: Defeat default timing matches Akbar preview (3.20s active)")
 	_assert(is_equal_approx(screen.defeat_collapse_duration + screen.defeat_hold_duration, 1.90) and is_equal_approx(screen.defeat_settle_duration, 1.30), "ASSET-12 Amendment: Defeat collapse (1.90s) and settle (1.30s) match reference")
@@ -453,6 +455,9 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(restart_btn.has_focus() and restart_btn.mouse_filter == Control.MOUSE_FILTER_STOP, "ASSET-12: RestartButton focused and clickable after skip")
 	await process_frame
 	_assert(highlight_rect_main != null and highlight_rect_main.visible, "ASSET-13: Brush highlight visible behind focused RestartButton on Victory easel")
+	var restart_center_y: float = restart_btn.get_global_rect().get_center().y
+	var hl_center_y_restart: float = highlight_rect_main.position.y + highlight_rect_main.size.y * 0.5 if highlight_rect_main != null else -999.0
+	_assert(absf(hl_center_y_restart - restart_center_y) < 4.0, "MOTION-FIX-01 MT-05: Brush highlight aligns immediately behind RestartButton after reveal")
 	var hl_y_restart: float = highlight_rect_main.position.y if highlight_rect_main != null else 0.0
 	menu_btn.grab_focus()
 	await create_timer(0.16).timeout
@@ -470,6 +475,7 @@ func _test_vis12_outcome_screen() -> void:
 	screen.set_outcome(false)
 	await process_frame
 	_assert(screen.is_intro_playing(), "ASSET-12: Repeated set_outcome(false) restarts Defeat storyboard")
+	_assert(highlight_rect_main != null and not highlight_rect_main.visible, "MOTION-FIX-01 MT-05: Brush highlight hidden during Defeat intro animation")
 	_assert(easel_layer_main != null and easel_layer_main.visible and easel_rect_main != null and easel_rect_main.texture == screen.outcome_panel_texture, "ASSET-13: EaselLayer uses Quinta's easel on Defeat as well")
 	_assert(title_lbl != null and title_lbl.text == "Defeat", "ASSET-13: Final artist Defeat label displays 'Defeat'")
 	_assert(hero_actor != null and hero_actor.texture == screen.defeat_player_texture and screen.defeat_player_texture.resource_path == "res://assets/sprites/player/player_idle.png", "ASSET-12 Amendment: Defeat reuses existing player_idle.png per Quinta direction")
@@ -558,6 +564,55 @@ func _test_vis12_outcome_screen() -> void:
 	_assert(easel_layer != null and not easel_layer.visible, "ASSET-13: Clearing outcome_panel_texture cleanly restores native fallback panel")
 
 	timed_screen.queue_free()
+	await process_frame
+
+	# MOTION-FIX-01 Option B: Verify split narrative Victory lifecycle, MT-01..MT-05, and idempotent unblock.
+	var split_screen: OutcomeScreen = scene.instantiate() as OutcomeScreen
+	split_screen.victory_zoom_duration = 0.05
+	split_screen.victory_letter_delay = 0.0
+	split_screen.victory_letter_stagger = 0.005
+	split_screen.victory_letter_bounce_duration = 0.03
+	split_screen.victory_hold_duration = 0.05
+	split_screen.victory_exit_duration = 0.06
+	split_screen.victory_panel_rise_duration = 0.06
+	split_screen.set_outcome(true)
+	split_screen.set_navigation_blocked(true)
+	var split_counts: Dictionary = {"intro": 0}
+	split_screen.intro_completed.connect(func() -> void: split_counts["intro"] = int(split_counts["intro"]) + 1)
+	root.add_child(split_screen)
+	await process_frame
+	var split_panel: Control = split_screen.find_child("PanelStage", true, false) as Control
+	var split_hero: TextureRect = split_screen.find_child("OutcomeHeroActor", true, false) as TextureRect
+	var split_mascot: TextureRect = split_screen.find_child("OutcomeMascotActor", true, false) as TextureRect
+	var split_hl: TextureRect = split_screen.find_child("OutcomeButtonHighlight", true, false) as TextureRect
+	_assert(split_screen.is_intro_playing() and split_panel != null and not split_panel.visible
+		and split_hl != null and not split_hl.visible,
+		"MOTION-FIX-01 MT-01/MT-05: Split Victory hides easel and highlight during celebration")
+	await create_timer(0.18).timeout
+	_assert(not split_screen.is_intro_playing() and int(split_counts["intro"]) == 1
+		and not split_screen.is_post_ending_playing() and not split_screen.is_navigation_ready(),
+		"MOTION-FIX-01 Option B: Beats 1-2 complete and emit intro_completed once while holding for Ending")
+	_assert(split_hero != null and split_hero.is_visible_in_tree()
+		and split_mascot != null and split_mascot.is_visible_in_tree()
+		and split_panel != null and not split_panel.visible,
+		"MOTION-FIX-01 MT-01/MT-03: Okayo and Kuroneko remain visible with easel hidden during Ending hold")
+	split_screen.set_navigation_blocked(false)
+	await process_frame
+	_assert(split_screen.is_post_ending_playing() and not split_screen.is_navigation_ready()
+		and split_hl != null and not split_hl.visible,
+		"MOTION-FIX-01 Option B: Unblocking after Ending triggers Beat 3 exit + Beat 4 easel rise once")
+	await create_timer(0.06).timeout
+	_assert(split_mascot != null and split_mascot.position.x >= root.get_visible_rect().size.x,
+		"MOTION-FIX-01 MT-02: Kuroneko exits completely past right viewport edge")
+	await create_timer(0.14).timeout
+	_assert(not split_screen.is_post_ending_playing() and split_screen.is_navigation_ready()
+		and split_panel != null and split_panel.visible and split_hl != null and split_hl.visible,
+		"MOTION-FIX-01 Option B: Post-ending finishes cleanly with easel and highlight enabled")
+	split_screen.set_navigation_blocked(false)
+	await process_frame
+	_assert(not split_screen.is_post_ending_playing() and int(split_counts["intro"]) == 1,
+		"MOTION-FIX-01: Repeated unblock is idempotent and never replays post-ending or duplicates callbacks")
+	split_screen.queue_free()
 	await process_frame
 
 

@@ -361,13 +361,36 @@ func _run() -> void:
 	_mouse(false)
 	_expect(ending_text.text == "YEAH WE DID IT!!", "A fresh click still advances Ending dialogue")
 	var restart: Button = victory.find_child("RestartButton", true, false) as Button
-	_expect(restart != null and not restart.is_visible_in_tree(), "The easel remains hidden during ending dialogue")
+	var hero_actor: Control = victory.find_child("OutcomeHeroActor", true, false) as Control
+	var mascot_actor: Control = victory.find_child("OutcomeMascotActor", true, false) as Control
+	var highlight_rect: Control = victory.find_child("OutcomeButtonHighlight", true, false) as Control
+	_expect(hero_actor != null and hero_actor.is_visible_in_tree()
+		and mascot_actor != null and mascot_actor.is_visible_in_tree(),
+		"MOTION-FIX-01 MT-03: Okayo and Kuroneko remain visible during Ending dialogue")
+	_expect(restart != null and not restart.is_visible_in_tree()
+		and highlight_rect != null and not highlight_rect.visible,
+		"MOTION-FIX-01 MT-01/MT-05: Easel and highlight remain hidden during ending dialogue")
 	if restart != null:
 		restart.pressed.emit()
 	_skip_dialogue()
 	await _frames(2)
 	_expect(_screen(session) == victory and victory.get_node_or_null(^"EndingDialogue") == null
-		and restart != null and restart.is_visible_in_tree(), "Ending skip enables the easel without navigating")
+		and bool(victory.call(&"is_post_ending_playing")) and restart != null and not restart.is_visible_in_tree()
+		and highlight_rect != null and not highlight_rect.visible,
+		"MOTION-FIX-01 Option B: Ending skip starts post-ending character exit before revealing the easel")
+	if restart != null:
+		restart.pressed.emit()
+	_repeat_combat_stroke()
+	_key(KEY_ESCAPE, true)
+	_expect(_screen(session) == victory and bool(victory.call(&"is_post_ending_playing")),
+		"MOTION-FIX-01: Strokes, button emits, and echoed Escape cannot skip or navigate during post-ending")
+	_key(KEY_ESCAPE)
+	_key(KEY_ESCAPE, false, false)
+	await _frames(2)
+	_expect(_screen(session) == victory and not bool(victory.call(&"is_post_ending_playing"))
+		and bool(victory.call(&"is_navigation_ready")) and restart != null and restart.is_visible_in_tree()
+		and highlight_rect != null and highlight_rect.visible,
+		"Fresh Escape skips post-ending cleanly to enable the easel and highlight without navigating")
 	_repeat_outcome_navigation(victory, true)
 	await _frames(4)
 	var fresh: Node = _screen(session)
@@ -502,10 +525,11 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 			return
 		var finished: Array[bool] = []
 		voice.finished.connect(func() -> void: finished.append(true), CONNECT_ONE_SHOT)
-		var intro_duration: float = outcome.call(&"get_victory_intro_duration") if is_victory \
+		var intro_duration: float = outcome.call(&"get_victory_celebration_duration") if is_victory \
 			else outcome.call(&"get_defeat_intro_duration")
 		var clip_duration: float = voice.stream.get_length()
 		var observed_start_ms: int = Time.get_ticks_msec()
+		var highlight_during_anim: Control = outcome.find_child("OutcomeButtonHighlight", true, false) as Control
 		# The audio driver and SceneTree timer can advance at different rates under load.
 		var deadline_ms: int = observed_start_ms + ceili((maxf(intro_duration, clip_duration) + 2.0) * 1000.0)
 		var next_spam_ms: int = observed_start_ms
@@ -521,6 +545,8 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 					_key(KEY_TAB)
 					_key(KEY_RIGHT)
 					_expect(bool(outcome.call(&"is_intro_playing")), "Drawing and focus navigation cannot skip the storyboard")
+					_expect(highlight_during_anim == null or not highlight_during_anim.visible,
+						"MOTION-FIX-01 MT-05: Easel highlight remains hidden while %s animates" % cue)
 					if not is_victory:
 						_mouse(true)
 			await process_frame
@@ -530,10 +556,20 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 			session.queue_free()
 			await _frames(3)
 			return
+		var celebration_elapsed_ms: int = Time.get_ticks_msec() - observed_start_ms
 		if is_victory:
+			_expect(celebration_elapsed_ms >= 3850,
+				"MOTION-FIX-01 Option B: Victory Beats 1-2 play for the approved 4.00s celebration before Ending")
+			var hero_nat: Control = outcome.find_child("OutcomeHeroActor", true, false) as Control
+			var mascot_nat: Control = outcome.find_child("OutcomeMascotActor", true, false) as Control
+			var panel_nat: Control = outcome.find_child("PanelStage", true, false) as Control
 			var ending: DialogueOverlay = outcome.get_node_or_null(^"EndingDialogue") as DialogueOverlay
 			_expect(ending != null and ending.sequence.is_active(),
-				"Natural Victory opens the ending dialogue")
+				"Natural Victory opens the ending dialogue after the 4.00s celebration")
+			_expect(hero_nat != null and hero_nat.is_visible_in_tree()
+				and mascot_nat != null and mascot_nat.is_visible_in_tree()
+				and panel_nat != null and not panel_nat.visible,
+				"MOTION-FIX-01 MT-01/MT-03: Characters stay visible and easel stays hidden during natural Ending")
 			if ending != null:
 				var line_label: Label = ending.find_child("DialogueText", true, false) as Label
 				_expect(line_label != null and line_label.text == "WE DID IT!!",
@@ -542,18 +578,47 @@ func _test_natural_outcome_playback(source: PackedScene, audio: AUDIO_SCRIPT) ->
 					_key(KEY_SPACE)
 					_key(KEY_SPACE, false, false)
 				await _frames(2)
-				_expect(_screen(session) == outcome and outcome.get_node_or_null(^"EndingDialogue") == null,
-					"Ending completion leaves the final easel active")
+				_expect(_screen(session) == outcome and outcome.get_node_or_null(^"EndingDialogue") == null
+					and bool(outcome.call(&"is_post_ending_playing")),
+					"MOTION-FIX-01 Option B: Ending completion triggers post-ending Beat 3 exit + Beat 4 easel rise")
+				var post_start_ms: int = Time.get_ticks_msec()
+				var post_duration: float = outcome.call(&"get_victory_post_ending_duration")
+				var post_deadline_ms: int = post_start_ms + ceili((post_duration + 2.0) * 1000.0)
+				var checked_post_input: bool = false
+				var captured_exit_x: float = 0.0
+				while (is_instance_valid(outcome) and Time.get_ticks_msec() < post_deadline_ms
+					and bool(outcome.call(&"is_post_ending_playing"))):
+					var elapsed_post: int = Time.get_ticks_msec() - post_start_ms
+					if mascot_nat != null and mascot_nat.is_visible_in_tree():
+						captured_exit_x = maxf(captured_exit_x, mascot_nat.position.x)
+					if not checked_post_input and elapsed_post >= 500:
+						checked_post_input = true
+						_repeat_combat_stroke()
+						_key(KEY_TAB)
+						# Repeated unblock call must remain idempotent and never restart post-ending.
+						outcome.call(&"set_navigation_blocked", false)
+						_expect(bool(outcome.call(&"is_post_ending_playing"))
+							and not bool(outcome.call(&"is_navigation_ready"))
+							and (highlight_during_anim == null or not highlight_during_anim.visible),
+							"MOTION-FIX-01: Post-ending blocks premature navigation and keeps highlight hidden")
+					await process_frame
+				var post_elapsed_ms: int = Time.get_ticks_msec() - post_start_ms
+				_expect(checked_post_input and post_elapsed_ms >= 2150
+					and not bool(outcome.call(&"is_post_ending_playing"))
+					and bool(outcome.call(&"is_navigation_ready")),
+					"MOTION-FIX-01 Option B: Post-ending Beat 3 exit + Beat 4 easel rise complete naturally (2.30s)")
+				_expect(mascot_nat != null and not mascot_nat.is_visible_in_tree()
+					and (captured_exit_x >= root.get_visible_rect().size.x - 120.0 or mascot_nat.position.x >= root.get_visible_rect().size.x),
+					"MOTION-FIX-01 MT-02: Kuroneko clears the viewport cleanly on Beat 3 exit")
 		var menu_button: Button = outcome.find_child("MainMenuButton", true, false) as Button
-		if is_victory:
-			_expect(Time.get_ticks_msec() - observed_start_ms >= 6150,
-				"Victory keeps playing for its full storyboard, allowing three setup frames")
 		_expect(_screen(session) == outcome and not bool(outcome.call(&"is_intro_playing"))
-			and menu_button != null and not menu_button.disabled,
-			"The %s intro finishes naturally with navigation enabled" % cue)
+			and bool(outcome.call(&"is_navigation_ready"))
+			and menu_button != null and not menu_button.disabled and menu_button.is_visible_in_tree()
+			and (highlight_during_anim == null or highlight_during_anim.visible),
+			"The %s choreography finishes naturally with navigation and highlight enabled" % cue)
 		_expect(finished == [true] and not _has_effect(audio, cue) and _cues.get(cue, 0) == emitted_before + 1,
 			"The complete %s cue finishes naturally without replaying" % cue)
-		print("OUTCOME PLAYBACK: %s intro %.2fs, cue %.2fs" % [cue, intro_duration, clip_duration])
+		print("OUTCOME PLAYBACK: %s celebration/intro %.2fs, cue %.2fs" % [cue, intro_duration, clip_duration])
 		if menu_button == null:
 			session.queue_free()
 			await _frames(3)
