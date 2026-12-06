@@ -5,9 +5,13 @@ extends CanvasLayer
 
 signal dismiss_requested()
 
+const MODAL_LAYER: int = 30
+const CAPTION_LAYER: int = 15
+
 @export var blocks_input: bool = true:
 	set(value):
 		blocks_input = value
+		layer = MODAL_LAYER if value else CAPTION_LAYER
 		if _controls != null:
 			_controls.visible = value
 			_layout_controls()
@@ -29,7 +33,7 @@ var _skip_armed: bool = false
 
 
 func _ready() -> void:
-	layer = 30
+	layer = MODAL_LAYER if blocks_input else CAPTION_LAYER
 	_preference = get_node("/root/Localization") as LanguagePreference
 	_preference.language_changed.connect(_on_language_changed)
 	sequence.line_changed.connect(_show_line)

@@ -51,8 +51,9 @@ func _run() -> void:
 	var guide: Node = stage.get_node(^"ControlsGuide")
 	var tutorial: Label = stage.find_child("TutorialHint", true, false) as Label
 	var tutorial_dialogue: DialogueOverlay = stage.get_node_or_null(^"Tutorial/TutorialDialogue") as DialogueOverlay
-	_expect(tutorial_dialogue != null and tutorial_dialogue.sequence.is_active() and not bool(player.get(&"input_enabled")),
-		"Opening completion enters the blocking tutorial dialogue in the production stage")
+	_expect(tutorial_dialogue != null and tutorial_dialogue.sequence.is_active()
+		and tutorial_dialogue.layer == DialogueOverlay.MODAL_LAYER and not bool(player.get(&"input_enabled")),
+		"Opening completion enters the blocking tutorial dialogue on the modal layer in the production stage")
 	_key(KEY_H)
 	_expect(not paused and not bool(guide.call(&"is_expanded")), "Blocking dialogue takes precedence over the collapsed guide")
 	var initial_casts: int = _cast_count
@@ -204,6 +205,25 @@ func _run() -> void:
 	_key(KEY_H)
 	_expect(not paused and tutorial_dialogue.visible and not bool(guide.call(&"is_expanded")),
 		"Closing the guide restores the active caption and collapsed state")
+	var stage_pause: PauseMenu = null
+	for child: Node in stage.get_children():
+		if child is PauseMenu:
+			stage_pause = child as PauseMenu
+			break
+	_expect(tutorial_dialogue.layer == DialogueOverlay.CAPTION_LAYER and stage_pause != null and stage_pause.layer == 20,
+		"Non-blocking tutorial caption renders below the pause button and pause overlay layers")
+	_key(KEY_ESCAPE)
+	await _frames(3)
+	var pause_adapter: Node = session.get_node_or_null(^"PauseOverlay")
+	var pause_overlay_view: PauseMenu = pause_adapter.get_child(0) as PauseMenu if pause_adapter != null and pause_adapter.get_child_count() > 0 else null
+	_expect(paused and pause_overlay_view != null and stage_pause != null
+		and pause_overlay_view.layer > stage_pause.layer
+		and pause_overlay_view.layer > tutorial_dialogue.layer,
+		"Pause overlay renders strictly above both the stage pause button and non-blocking tutorial caption")
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	_expect(not paused and tutorial_dialogue.visible and stage_pause != null and stage_pause.get_pause_button().visible,
+		"Resuming from pause preserves both the active tutorial caption and corner pause button")
 	await _frames(42)
 	_expect(is_instance_valid(_shot_from(scout)), "The production scout fires after the safe lesson")
 	_expect(second_scout.position.distance_to(player.position) < second_spawn.distance_to(player.position),
