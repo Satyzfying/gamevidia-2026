@@ -10,6 +10,8 @@ signal action_rejected(message: String)
 @export_range(1, 400, 1) var lightning_damage: int = 180
 @export_range(1, 100, 1) var heal_cost: int = 25
 @export_range(1, 100, 1) var heal_amount: int = 35
+## QA-17: Shared cooldown (seconds) applied after an accepted Horizontal or Vertical Basic Attack.
+@export_range(0.0, 2.0, 0.01, "suffix:s") var basic_attack_cooldown: float = 0.35
 ## POWER granted exactly once per basic hit that deals positive damage to a
 ## living enemy. DaytimeStage assigns its single exported balance value here.
 var basic_hit_charge: int = 15
@@ -19,6 +21,27 @@ var selector: TargetSelector
 var feedback: CombatFeedback
 var enemy_roster: Node2D
 var lightning_enabled: bool = true
+
+var _basic_cooldown_left: float = 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if _basic_cooldown_left > 0.0:
+		_basic_cooldown_left = maxf(0.0, _basic_cooldown_left - delta)
+		if _basic_cooldown_left <= 0.0001:
+			_basic_cooldown_left = 0.0
+
+
+func get_basic_cooldown_remaining() -> float:
+	return _basic_cooldown_left
+
+
+func is_basic_on_cooldown() -> bool:
+	return _basic_cooldown_left > 0.0
+
+
+func reset_basic_cooldown() -> void:
+	_basic_cooldown_left = 0.0
 
 
 func resolve_spell(spell: StringName) -> bool:
@@ -37,6 +60,8 @@ func resolve_spell(spell: StringName) -> bool:
 
 
 func _strike(spell: StringName, damage: int) -> bool:
+	if _basic_cooldown_left > 0.0:
+		return _reject("Basic attack cooling down.")
 	var target: Node2D = selector.current_target
 	if not is_instance_valid(target) or not selector.is_eligible(target):
 		return _reject("No target in range.")
@@ -44,6 +69,8 @@ func _strike(spell: StringName, damage: int) -> bool:
 	var enemy: Enemy = target as Enemy
 	if enemy == null or not _damage_enemy(enemy, spell, damage):
 		return false
+	if basic_attack_cooldown > 0.0:
+		_basic_cooldown_left = basic_attack_cooldown
 	if basic_hit_charge > 0:
 		player.add_ultimate(basic_hit_charge)
 	action_resolved.emit(spell)

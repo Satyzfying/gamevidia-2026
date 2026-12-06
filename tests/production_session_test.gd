@@ -110,7 +110,7 @@ func _run() -> void:
 	var platform_start_global: Vector2 = platform_sprite.global_position
 	var starting_position: Vector2 = player.position
 	Input.action_press(&"move_right")
-	await _frames(12)
+	await _frames(22)
 	Input.action_release(&"move_right")
 	_expect(player.position.x > starting_position.x + 10.0, "Actual WASD action moves the assembled player")
 	_expect(platform_sprite.global_position.is_equal_approx(platform_start_global + (player.position - starting_position))
@@ -228,6 +228,7 @@ func _run() -> void:
 	_expect(damage_label != null and damage_label.global_position.y < scout.global_position.y - 50.0,
 		"Damage text starts above the enlarged scout")
 
+	await _frames(22)
 	scout.position = player.position + Vector2(150.0, 0.0)
 	_draw_stroke(PackedVector2Array([Vector2(560, 255), Vector2(560, 410)]))
 	_expect(scout.get(&"current_hp") == 6 and player.get(&"ultimate_points") == 30,
@@ -295,6 +296,7 @@ func _run() -> void:
 		"The first projectile spawns outside the scaled scout collider")
 	_bus.spell_casted.emit(&"vertical")
 	_expect(target_hp_label.visible and target_hp_label.text == "HP 30 / 60", "Combat hit updates reactive target HP")
+	await _frames(22)
 	_bus.spell_casted.emit(&"vertical")
 	_expect(player.get(&"ultimate_points") == 60 and binding.get(&"current_ult_points") == 60,
 		"The lethal basic hit grants exactly one on-hit reward and no kill bonus")
@@ -317,7 +319,7 @@ func _run() -> void:
 
 	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
-		await _frames(3)
+		await _frames(22)
 	_expect(player.get(&"ultimate_points") == 65 and binding.get(&"current_ult_points") == 65,
 		"Both on-hit rewards from the second scout reach the HUD")
 	for remaining: Node in opponents.get_children():
@@ -386,6 +388,7 @@ func _run() -> void:
 	boss.call(&"take_damage", 180)
 	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
+		await _frames(22)
 	_key(KEY_W, false, true, true)
 	_draw_stroke(PackedVector2Array([Vector2(560, 255), Vector2(560, 410)]))
 	var lethal_cast_count: int = _cast_count
@@ -564,6 +567,7 @@ func _run() -> void:
 	await _test_enemy_contact_and_spacing()
 	await _test_projectile_lifecycle()
 	await _test_distributed_lightning()
+	await _test_basic_attack_cooldown(source)
 	await _test_wave_four_pressure()
 	await _test_contact_damage(source)
 	await _test_tutorial_skip()
@@ -847,7 +851,7 @@ func _check_and_clear_wave(session: Node, stage: Node, count: int, hp: int, expe
 	# COMBAT-POWER-01: earn POWER from real hits; defeats themselves award nothing.
 	for index: int in range(2):
 		_bus.spell_casted.emit(&"vertical")
-		await _frames(2)
+		await _frames(22)
 	shooter.call(&"die")
 	_expect(bool(spawned[3].get(&"attacks_enabled")), "A waiting scout takes the open attack slot")
 	for index: int in range(1, spawned.size()):
@@ -909,10 +913,12 @@ func _test_on_hit_power_rules() -> void:
 	var player: Node = stage.get_node(^"Player")
 	var opponents: Node = stage.get_node(^"Opponents")
 	var scout: Node = opponents.get_child(0)
+	scout.set(&"attacks_enabled", false)
 	_expect(opponents.get_child_count() == 1 and scout.get(&"current_hp") == 300,
 		"The isolated POWER fixture spawns one durable scout")
 	for index: int in range(7):
 		_bus.spell_casted.emit(&"vertical")
+		await _frames(22)
 	_expect(player.get(&"ultimate_points") == 100 and scout.get(&"current_hp") == 90,
 		"Seven on-hit rewards from zero fill the meter and clamp it at 100")
 	var ready_cues: int = _cues.get(&"ult_ready", 0)
@@ -924,7 +930,7 @@ func _test_on_hit_power_rules() -> void:
 	_bus.spell_casted.emit(&"lightning")
 	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 0,
 		"Lethal Lightning spends the gauge and awards no on-hit or kill POWER")
-	await _frames(3)
+	await _frames(22)
 	_bus.spell_casted.emit(&"horizontal")
 	_expect(player.get(&"ultimate_points") == 0,
 		"An attack without a living target grants no POWER")
@@ -963,7 +969,7 @@ func _test_training_clear_starts_combat() -> void:
 	for hit: int in range(4):
 		_expect(bool(tutorial.call(&"blocks_aggression")), "Training remains safe through early practice hits")
 		_draw_stroke(vertical_stroke)
-		await _frames(3)
+		await _frames(22)
 	_expect(opponents.get_child_count() == 0 and player.get(&"ultimate_points") == 60,
 		"Four vertical Basic Attacks clear Training and earn exactly 60 POWER")
 	_expect(not bool(tutorial.call(&"blocks_aggression")),
@@ -1152,6 +1158,99 @@ func _test_distributed_lightning() -> void:
 	await _frames(3)
 
 
+func _test_basic_attack_cooldown(source: PackedScene) -> void:
+	var session: Node = source.instantiate()
+	root.add_child(session)
+	await _frames(3)
+	_screen(session).emit_signal(&"play_requested")
+	await _finish_opening(session, true)
+	await _frames(3)
+	_key(KEY_T)
+	await _frames(45)
+	var stage: Node = _screen(session)
+	var player: Node = stage.get_node(^"Player")
+	var combat: Node = stage.get(&"_combat") as Node
+	var opponents: Node = stage.get_node(^"Opponents")
+	var scout: Node = opponents.get_child(0)
+	var player_visual: PlayerVisual = player.get_node(^"PlayerVisual") as PlayerVisual
+	var spell_notice: Label = stage.find_child("SpellNotice", true, false) as Label
+
+	# 1. Accepted Horizontal starts shared 0.35s cooldown; Vertical & Horizontal rejected during cooldown.
+	_bus.spell_casted.emit(&"horizontal")
+	_expect(scout.get(&"current_hp") == 36 and player.get(&"ultimate_points") == 15
+		and bool(combat.call(&"is_basic_on_cooldown"))
+		and is_equal_approx(float(combat.call(&"get_basic_cooldown_remaining")), 0.35),
+		"QA-17: Accepted Horizontal deals 24 HP, grants +15 POWER, and starts 0.35s shared cooldown")
+	var resolved_before: int = _cues.get(&"attack_impact", 0)
+	_bus.spell_casted.emit(&"vertical")
+	_bus.spell_casted.emit(&"horizontal")
+	_expect(scout.get(&"current_hp") == 36 and player.get(&"ultimate_points") == 15
+		and _cues.get(&"attack_impact", 0) == resolved_before
+		and spell_notice.visible and spell_notice.text == "Basic attack cooling down.",
+		"QA-17: Rejected basics during cooldown deal 0 damage, grant 0 POWER, and emit concise rejection feedback")
+
+	# 2. Healing and Lightning remain independent during active basic cooldown.
+	player.call(&"take_damage", 1)
+	player.call(&"add_ultimate", 25)
+	_bus.spell_casted.emit(&"love")
+	_expect(player.get(&"current_hp") == 5 and player_visual.get_current_pose() == PlayerVisual.Pose.HEAL_JOY,
+		"QA-17: Healing resolves independently while basic attack cooldown is active")
+	player.call(&"add_ultimate", 100)
+	_bus.spell_casted.emit(&"lightning")
+	_expect(player.get(&"ultimate_points") == 0 and scout.get(&"current_hp") == 0,
+		"QA-17: Lightning resolves independently while basic attack cooldown is active")
+
+	# Wait for cooldown expiration and confirm rejected attacks were NEVER queued.
+	await _frames(45)
+	var selector: Node = player.get_node(^"TargetSelector")
+	scout = selector.get(&"current_target") as Node
+	var hp_after_wait: int = int(scout.get(&"current_hp"))
+	_expect(not bool(combat.call(&"is_basic_on_cooldown")) and hp_after_wait == 75,
+		"QA-17: Cooldown expires cleanly without executing previously rejected queued attacks")
+
+	# 3. Pause Menu and Moveset Guide freeze cooldown progression.
+	_bus.spell_casted.emit(&"vertical")
+	_expect(scout.get(&"current_hp") == 45 and bool(combat.call(&"is_basic_on_cooldown")),
+		"QA-17: Vertical accepted immediately after cooldown expiration (30 HP)")
+	await _frames(4)
+	_key(KEY_ESCAPE)
+	await _frames(3)
+	var before_pause_cd: float = float(combat.call(&"get_basic_cooldown_remaining"))
+	await _frames(10)
+	_expect(paused and before_pause_cd > 0.0
+		and is_equal_approx(float(combat.call(&"get_basic_cooldown_remaining")), before_pause_cd),
+		"QA-17: Pause Menu freezes Basic Attack cooldown progression")
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	_key(KEY_H)
+	await _frames(2)
+	var before_guide_cd: float = float(combat.call(&"get_basic_cooldown_remaining"))
+	await _frames(10)
+	_expect(paused and before_guide_cd > 0.0
+		and is_equal_approx(float(combat.call(&"get_basic_cooldown_remaining")), before_guide_cd),
+		"QA-17: Moveset Guide modal pause freezes Basic Attack cooldown progression")
+	_key(KEY_H)
+	await _frames(23)
+	_expect(not bool(combat.call(&"is_basic_on_cooldown")),
+		"QA-17: Cooldown resumes and expires normally after unpausing")
+
+	# 4. Restart resets cooldown state cleanly.
+	_bus.spell_casted.emit(&"horizontal")
+	_expect(bool(combat.call(&"is_basic_on_cooldown")), "Active cooldown set before Restart check")
+	_bus.game_over.emit()
+	await _frames(4)
+	var outcome: Node = _screen(session)
+	outcome.emit_signal(&"restart_requested")
+	await _frames(4)
+	var restarted_stage: Node = _screen(session)
+	var restarted_combat: Node = restarted_stage.get(&"_combat") as Node
+	_expect(not bool(restarted_combat.call(&"is_basic_on_cooldown"))
+		and is_zero_approx(float(restarted_combat.call(&"get_basic_cooldown_remaining"))),
+		"QA-17: Restart resets Basic Attack cooldown state to 0.0s")
+	session.queue_free()
+	await _frames(4)
+
+
 func _test_wave_four_pressure() -> void:
 	var scene: PackedScene = load("res://src/levels/daytime_stage.tscn") as PackedScene
 	var stage: Node = scene.instantiate()
@@ -1260,7 +1359,7 @@ func _test_tutorial_skip() -> void:
 	var contact_position: Vector2 = player.position + Vector2(50.0, 0.0)
 	scout.position = contact_position
 	Input.action_press(&"move_right")
-	await _frames(12)
+	await _frames(22)
 	Input.action_release(&"move_right")
 	_expect(scout.position == contact_position, "Walking into a safe scout does not push it away from its position")
 	_expect(tutorial != null and tutorial.text == HORIZONTAL_HINT,
@@ -1316,7 +1415,7 @@ func _test_optional_advanced() -> void:
 	_expect(scout.get(&"current_hp") == 30 and hint.text.begins_with("Move with WASD"),
 		"Out-of-order positive hits are observed without bypassing movement")
 	Input.action_press(&"move_right")
-	await _frames(12)
+	await _frames(22)
 	Input.action_release(&"move_right")
 	_expect(hint.text == HORIZONTAL_HINT, "One target waives E and retains the earlier vertical hit")
 	combat.set(&"horizontal_damage", 0)
@@ -1341,6 +1440,7 @@ func _test_optional_advanced() -> void:
 	scout = opponents.get_child(0)
 	for index: int in range(5):
 		_bus.spell_casted.emit(&"vertical")
+		await _frames(22)
 	_expect(player.get(&"ultimate_points") == 100 and scout.get(&"current_hp") == 150
 		and "Full POWER" in hint.text and not ("3-stroke" in hint.text.to_lower()),
 		"Only earned full POWER unlocks actionable Lightning guidance without misleading 3-stroke copy")
@@ -1417,7 +1517,7 @@ func _test_contextual_healing_tutorial(source: PackedScene) -> void:
 	var vertical_stroke: PackedVector2Array = PackedVector2Array([Vector2(560, 255), Vector2(560, 410)])
 	for _hit: int in range(4):
 		_draw_stroke(vertical_stroke)
-		await _frames(2)
+		await _frames(22)
 	await _frames(2)
 	_expect(not tutorial_overlay.sequence.is_active() and not hint.visible,
 		"The completion transition has no contextual caption or hint")
